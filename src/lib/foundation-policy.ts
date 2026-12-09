@@ -1,0 +1,5 @@
+export function foundationProbeEnabled(value: unknown) {
+  const config = value as { probe?: unknown; environment?: unknown; projectId?: unknown } | undefined;
+  return config?.probe === true && config.environment === 'staging' &&
+    config.projectId === 'gymcoach-19790-staging';
+}

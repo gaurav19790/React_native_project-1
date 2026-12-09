@@ -2,12 +2,13 @@ import { useEffect } from 'react';
 import { Platform } from 'react-native';
 import Constants from 'expo-constants';
 import { isRunningInExpoGo } from 'expo';
+import { isFoundationProbe } from '../lib/foundation-mode';
 
 let started = false;
 export function FirebaseFoundationProbe() {
   useEffect(() => {
     const config = Constants.expoConfig?.extra?.firebaseFoundation;
-    if (!config?.probe || started || config.environment !== 'staging' || Platform.OS !== 'android' || isRunningInExpoGo()) return;
+    if (!isFoundationProbe || started || Platform.OS !== 'android' || isRunningInExpoGo()) return;
     started = true;
     void import('../lib/firebase-foundation').then(({ runFirebaseFoundationProbe }) =>
       runFirebaseFoundationProbe(config.projectId),

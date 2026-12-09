@@ -17,10 +17,10 @@ The free-first foundation scope is established. The owner authorized new project
 | Public native configuration | Downloaded through the Firebase CLI, with project/package guards. Separate Foundation test app registration permits side-by-side installation. |
 | Source control | Local `main` branch with baseline commit; secrets and build output excluded. No remote has been created or pushed. |
 | CI | Read-only GitHub Actions workflow prepared with pinned action revisions, Node 22, Java 21 and no deployment credentials. Hosted execution awaits a repository remote. |
-| Local source checks | TypeScript, lint and 40 unit/database tests passed. |
+| Local source checks | TypeScript, lint and 41 unit/database tests passed, including staging-only isolation. |
 | Security tests | Two Firebase emulator suites passed, including cross-user rejection, malformed writes, entitlement escalation and production denial. |
 | Live staging | Temporary authentication and private write/read passed. Cross-user, guest and entitlement-write requests were denied. Temporary records and accounts were cleaned up. |
-| Production rules | **Unresolved:** compiler validation succeeds, but ruleset creation returns HTTP 400 `INVALID_ARGUMENT`. The Console shows the database on Spark while its Rules panel remains loading. |
+| Production rules | **Unresolved:** compiler validation succeeds, but ruleset creation returns HTTP 400 `INVALID_ARGUMENT`. The Console shows the database on Spark while its Rules panel remains loading. A temporary authenticated account was denied reads and writes (HTTP 403) and removed successfully, confirming current default access is closed. |
 | Native runtime proof | Separate Android Foundation build and physical-device test are being prepared. Do not count this as passed until a successful device result is recorded. |
 
 ## Recovery resource
@@ -37,6 +37,6 @@ App Check enforcement and crash monitoring must be established before customer r
 
 ## Rules service investigation
 
-The same locked rules source was accepted as an unreleased ruleset in staging, while production and the recovery project rejected ruleset creation. API enablement and cloud resource existence were checked; project-number addressing, explicit database attachment and source simplification did not resolve the error. The owner account and Spark plan were also inspected in Chrome. No wider data access was published as a workaround.
+The same locked rules source was accepted as an unreleased ruleset in staging, while production and the recovery project rejected ruleset creation. API enablement and cloud resource existence were checked; project-number addressing, explicit database attachment and source simplification did not resolve the error. The account has the required ruleset-create and release-create/update permissions. The owner account and Spark plan were also inspected in Chrome. No wider data access was published as a workaround.
 
 If the service error persists, give Firebase support the project ID, CLI version `15.38.1`, the small production rules file, the failing endpoint and the UTC failure time from the private deployment log. Do not include OAuth tokens, password-hash configuration, API secrets or account exports. No support message has been sent automatically.

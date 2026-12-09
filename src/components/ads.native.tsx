@@ -27,11 +27,12 @@ import {
 import { useMembership } from './membership-provider';
 import { AdsContext, useWorkoutAds } from './ads-context';
 import { ui } from './ui';
+import { isFoundationProbe } from '../lib/foundation-mode';
 
 type SDK = typeof import('react-native-google-mobile-ads');
 type Consent = Awaited<ReturnType<SDK['AdsConsent']['gatherConsent']>>;
 const enabled =
-  Platform.OS === 'android' && !isRunningInExpoGo();
+  Platform.OS === 'android' && !isRunningInExpoGo() && !isFoundationProbe;
 const testAds = shouldUseTestAds(__DEV__, process.env.EXPO_PUBLIC_ADMOB_USE_TEST_ADS);
 const ledgerKey = 'gymcoach:ads:frequency:v1';
 const Runtime = createContext<{

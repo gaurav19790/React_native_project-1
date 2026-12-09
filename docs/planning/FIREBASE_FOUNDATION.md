@@ -45,6 +45,7 @@ Sources: [Firebase plans](https://firebase.google.com/docs/projects/billing/fire
 - A staging-only native probe verifies anonymous test login, a private probe write/read, cross-user rejection and entitlement-write rejection, then removes its temporary record and user. It does not sign the customer into Firebase or alter their Supabase session.
 - A dedicated `firebase-foundation` internal build profile uses staging and test ads. Production builds do not run the probe.
 - The internal probe uses `com.gaurav19790.gymcoach.foundation`, registered separately in staging, so it can be installed alongside the existing Play app. The real Android package remains `com.gaurav19790.gymcoach`.
+- The explicit staging probe mode disables the Supabase client, RevenueCat startup and AdMob requests even if public production settings are present in the developer environment. It never enables for a production project. The normal customer app keeps its existing behavior.
 
 ## Security rules
 

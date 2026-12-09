@@ -1,10 +1,11 @@
 import 'react-native-url-polyfill/auto';
 import AsyncStorage from './device-storage';
 import { createClient } from '@supabase/supabase-js';
+import { isFoundationProbe } from './foundation-mode';
 
 const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
 const key = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY;
-export const cloudConfigured = Boolean(url && key);
+export const cloudConfigured = !isFoundationProbe && Boolean(url && key);
 export const supabase = cloudConfigured
   ? createClient(url!, key!, {
       auth: {

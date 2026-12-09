@@ -1,5 +1,7 @@
 {
   "androidPackage": "com.gaurav19790.gymcoach",
+  "testAndroidPackage": "com.gaurav19790.gymcoach.foundation",
+  "testAndroidAppId": "1:282223196272:android:0d41a2d5f6912e952a5cb5",
   "databaseEdition": "standard",
   "databaseRegion": "asia-south1",
   "billingPlan": "SPARK",

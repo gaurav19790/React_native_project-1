@@ -2,6 +2,8 @@
 
 An Expo / React Native fitness app for web, Android, and iOS. This upgrade adds a deployable SaaS foundation to the existing workout, food, weight, and challenge tracker.
 
+**Firebase free-first work:** see the [foundation decisions and developer setup](docs/planning/FIREBASE_FOUNDATION.md). The existing customer flow still uses Supabase while Firebase staging and migration safeguards are prepared. Cloud Functions, Cloud Storage and paid AI remain outside the zero-budget foundation.
+
 ## Try it now
 
 ```powershell

@@ -1,0 +1,732 @@
+import ReportAI from './report-ai';
+import AsyncStorage from '../lib/device-storage';
+import { ComponentRef, useEffect, useRef, useState } from 'react';
+import {
+  ActivityIndicator,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+  useWindowDimensions,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { UserProfile, getNutritionTargets } from '../data/default-profile';
+import { ageFromBirthDate, profileSchema } from '../lib/profile';
+import { buildPlan } from '../lib/planner';
+import {
+  FITNESS_GOALS,
+  goalLabel,
+  goalNutritionGuide,
+  selectFitnessGoal,
+  trainingGuide,
+} from '../lib/fitness-goals';
+import { callService } from '../lib/supabase';
+import { useSession } from './session-provider';
+import { ui } from './ui';
+
+const steps = [
+  'The introduction',
+  'Your direction',
+  'Your starting point',
+  'Your routine',
+  'Food & wellbeing',
+  'Your personal plan',
+];
+const titles = [
+  'First, let’s meet.',
+  'What are you working toward?',
+  'Every journey has a starting point.',
+  'Make room for you.',
+  'A plan for real life.',
+  'Meet your next chapter.',
+];
+const subtitles = [
+  'A few details to make this feel a little more personal.',
+  'Tell us in your own words, or choose a goal below.',
+  'These details help estimate your daily energy needs.',
+  'The best routine is the one that fits your week.',
+  'Your preferences matter as much as your goals.',
+  'Review your details. You can change your plan whenever life changes.',
+];
+
+export default function PersonalOnboarding({
+  initialProfile,
+  onComplete,
+}: {
+  initialProfile: UserProfile;
+  onComplete: (p: UserProfile) => void;
+}) {
+  const { session } = useSession();
+  const draftKey = `gymcoach:onboarding:${session?.user.id ?? 'demo'}`;
+  const [draft, setDraft] = useState(initialProfile);
+  const [step, setStep] = useState(0);
+  const [loaded, setLoaded] = useState(false);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [suggestion, setSuggestion] = useState<{
+    fitnessGoal: UserProfile['fitnessGoal'];
+    explanation: string;
+  } | null>(null);
+  const { width, height } = useWindowDimensions();
+  const wide = width >= 850;
+  const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  useEffect(() => {
+    scroll.current?.scrollTo({ y: 0, animated: false });
+  }, [step]);
+  useEffect(() => {
+    let active = true;
+    AsyncStorage.getItem(draftKey)
+      .then((raw) => {
+        if (raw && active) {
+          try {
+            const saved = JSON.parse(raw);
+            setDraft({ ...initialProfile, ...saved.profile });
+            setStep(Math.max(0, Math.min(5, Number(saved.step) || 0)));
+          } catch {}
+        }
+      })
+      .finally(() => {
+        if (active) setLoaded(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, [draftKey, initialProfile]);
+  useEffect(() => {
+    if (loaded)
+      AsyncStorage.setItem(draftKey, JSON.stringify({ profile: draft, step })).catch(() => {});
+  }, [draft, step, loaded, draftKey]);
+  const patch = (p: Partial<UserProfile>) => {
+    setDraft((current) => ({ ...current, ...p }));
+    setError('');
+  };
+  const text = (
+    label: string,
+    key: 'name' | 'dateOfBirth' | 'city' | 'country' | 'goalDescription' | 'healthNotes',
+    placeholder: string,
+    multiline = false,
+  ) => (
+    <View key={key} style={{ gap: 8, marginBottom: 12 }}>
+      <Text style={ui.label}>{label}</Text>
+      <TextInput
+        accessibilityLabel={label}
+        style={[ui.input, multiline && { minHeight: 100, textAlignVertical: 'top' }]}
+        value={draft[key]}
+        onChangeText={(value) => patch({ [key]: value })}
+        placeholder={placeholder}
+        multiline={multiline}
+        maxLength={multiline ? 1000 : key === 'name' ? 80 : 100}
+      />
+    </View>
+  );
+  const number = (label: string, key: 'heightCm' | 'weightKg' | 'targetWeightKg') => (
+    <View style={{ flex: 1, minWidth: 130 }} key={key}>
+      <Text style={ui.label}>{label}</Text>
+      <TextInput
+        accessibilityLabel={label}
+        style={ui.input}
+        keyboardType="decimal-pad"
+        value={Number.isNaN(draft[key]) ? '' : String(draft[key])}
+        onChangeText={(value) =>
+          patch({ [key]: value.trim() ? Number(value.replace(',', '.')) : NaN })
+        }
+      />
+    </View>
+  );
+  const chips = <T extends string | number>(
+    values: { value: T; label: string }[],
+    selected: T,
+    onChange: (value: T) => void,
+  ) => (
+    <View style={ui.row}>
+      {values.map((v) => (
+        <Pressable
+          key={v.value}
+          accessibilityRole="button"
+          aria-pressed={selected === v.value}
+          accessibilityState={{ selected: selected === v.value }}
+          onPress={() => onChange(v.value)}
+          style={[ui.chip, selected === v.value && ui.chipActive]}
+        >
+          <Text style={[ui.chipText, selected === v.value && ui.chipTextActive]}>{v.label}</Text>
+        </Pressable>
+      ))}
+    </View>
+  );
+  const check = (label: string, checked: boolean, action: () => void) => (
+    <Pressable
+      key={label}
+      accessibilityRole="checkbox"
+      accessibilityState={{ checked }}
+      style={s.checkRow}
+      onPress={action}
+    >
+      <View style={[s.checkbox, checked && { backgroundColor: '#19251c' }]}>
+        <Text style={{ color: '#d9f36a' }}>{checked ? '✓' : ''}</Text>
+      </View>
+      <Text style={[ui.body, { flex: 1 }]}>{label}</Text>
+    </Pressable>
+  );
+  const next = () => {
+    const candidate = { ...draft, age: ageFromBirthDate(draft.dateOfBirth) };
+    const result = profileSchema.safeParse(candidate);
+    const fields =
+      step === 0
+        ? ['name', 'dateOfBirth', 'city', 'country']
+        : step === 1
+          ? ['goalDescription']
+          : step === 2
+            ? ['heightCm', 'weightKg', 'targetWeightKg']
+            : step === 3
+              ? ['workoutDaysPerWeek', 'sessionDurationMinutes']
+              : step === 4
+                ? ['foodAllergies', 'healthNotes']
+                : null;
+    if (!result.success) {
+      const issue = result.error.issues.find((i) => !fields || fields.includes(String(i.path[0])));
+      if (issue) {
+        setError(issue.message);
+        return;
+      }
+    }
+    setError('');
+    if (step === 5 && result.success) {
+      onComplete(result.data);
+      void AsyncStorage.removeItem(draftKey);
+    } else {
+      setDraft(candidate);
+      setStep(step + 1);
+    }
+  };
+  const interpret = async () => {
+    if (busy) return;
+    if (!session) {
+      setError('Sign in to use AI. You can still choose your goal below in the demo.');
+      return;
+    }
+    if (!draft.aiConsent) {
+      setError('Enable AI assistance below before sending your goal.');
+      return;
+    }
+    if (draft.goalDescription.trim().length < 10) {
+      setError('Tell us a little more about your goal first.');
+      return;
+    }
+    setBusy(true);
+    setError('');
+    try {
+      setSuggestion(
+        await callService('ai-coach', {
+          action: 'interpret',
+          goal: draft.goalDescription,
+          consent: true,
+        }),
+      );
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'AI is unavailable. Choose a goal below.');
+    } finally {
+      setBusy(false);
+    }
+  };
+  const targets = getNutritionTargets(draft);
+  const plan = buildPlan(draft);
+  return (
+    <SafeAreaView style={ui.safe}>
+      <View style={s.shell}>
+        {wide && (
+          <View style={s.sidebar}>
+            <View style={s.brand}>
+              <View style={ui.logo}>
+                <Text style={ui.logoText}>g.</Text>
+              </View>
+              <Text style={s.brandName}>gymcoach</Text>
+            </View>
+            <Text style={s.sidebarTitle}>
+              Your body.{'\n'}Your goals.{'\n'}Your coach.
+            </Text>
+            <Text style={s.sidebarBody}>
+              A little about you. A whole new way to show up for yourself.
+            </Text>
+            <View style={{ gap: 17, marginTop: 26 }}>
+              {steps.map((label, i) => (
+                <View key={label} style={s.stepRow}>
+                  <View style={[s.stepCircle, i <= step && s.stepCircleActive]}>
+                    <Text style={[s.stepNumber, i <= step && { color: '#18231b' }]}>
+                      {i < step ? '✓' : `0${i + 1}`}
+                    </Text>
+                  </View>
+                  <Text style={{ color: i <= step ? '#f2f6ed' : '#899485', fontSize: 13 }}>
+                    {label}
+                  </Text>
+                </View>
+              ))}
+            </View>
+            <View style={{ flex: 1 }} />
+            {height > 880 && (
+              <View style={s.quote}>
+                <Text style={s.quoteText}>Small steps.{'\n'}Stronger every day.</Text>
+                <Text style={s.sidebarBody}>BUILT FOR YOUR EVERYDAY</Text>
+              </View>
+            )}
+          </View>
+        )}
+        <KeyboardAvoidingView
+          style={{ flex: 1 }}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        >
+          <ScrollView
+            ref={scroll}
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={[s.content, wide && { paddingHorizontal: 64 }]}
+          >
+            <View style={s.top}>
+              <Text style={s.wordmark}>
+                gymcoach<Text style={{ color: '#739045' }}>.</Text>
+              </Text>
+              <Text style={ui.caption}>YOUR PERSONAL BLUEPRINT</Text>
+            </View>
+            <View style={s.progress}>
+              {steps.map((v, i) => (
+                <View
+                  key={v}
+                  style={[s.progressSegment, i <= step && { backgroundColor: '#58733d' }]}
+                />
+              ))}
+            </View>
+            <Text style={[ui.eyebrow, { marginTop: 30 }]}>
+              STEP 0{step + 1} / 06 · {steps[step].toUpperCase()}
+            </Text>
+            <Text
+              style={[
+                ui.largeTitle,
+                { marginTop: 12, fontSize: wide ? 38 : 31, lineHeight: wide ? 44 : 37 },
+              ]}
+            >
+              {titles[step]}
+            </Text>
+            <Text style={[ui.subtitle, { marginTop: 12, marginBottom: 26 }]}>
+              {subtitles[step]}
+            </Text>
+            {step === 0 && (
+              <>
+                {text('What should we call you?', 'name', 'Your name')}
+                {text('Date of birth', 'dateOfBirth', 'YYYY-MM-DD')}
+                <Text style={ui.caption}>For adults aged 18 and over.</Text>
+                <View style={ui.row}>
+                  <View style={{ flex: 1 }}>{text('City', 'city', 'e.g. Bengaluru')}</View>
+                  <View style={{ flex: 1 }}>{text('Country', 'country', 'e.g. India')}</View>
+                </View>
+                <View style={s.note}>
+                  <Text style={ui.body}>
+                    Your plan starts with your life. Your name, birth date, and city are kept out of
+                    AI requests.
+                  </Text>
+                </View>
+              </>
+            )}
+            {step === 1 && (
+              <>
+                {text(
+                  'Describe your ideal outcome',
+                  'goalDescription',
+                  'I want to get stronger and gain muscle while training three days a week…',
+                  true,
+                )}
+                {check(
+                  'Use AI to interpret my goal and explain my plan. My goal and selected fitness details will be sent to OpenAI when I request assistance.',
+                  draft.aiConsent,
+                  () => patch({ aiConsent: !draft.aiConsent }),
+                )}
+                <Pressable
+                  disabled={busy}
+                  accessibilityRole="button"
+                  style={ui.secondary}
+                  onPress={interpret}
+                >
+                  {busy ? (
+                    <ActivityIndicator color="#30472b" />
+                  ) : (
+                    <Text style={ui.secondaryText}>✦ Help me choose with AI</Text>
+                  )}
+                </Pressable>
+                {suggestion && (
+                  <View style={s.note}>
+                    <Text style={ui.body}>{suggestion.explanation}</Text>
+                    <ReportAI source="goal" content={suggestion.explanation} />
+                    <Pressable
+                      accessibilityRole="button"
+                      onPress={() => {
+                        patch(selectFitnessGoal(draft, suggestion.fitnessGoal));
+                        setSuggestion(null);
+                      }}
+                    >
+                      <Text style={ui.link}>
+                        Use this goal: {goalLabel(suggestion.fitnessGoal)} →
+                      </Text>
+                    </Pressable>
+                  </View>
+                )}
+                <Text style={ui.label}>Choose your focus</Text>
+                {FITNESS_GOALS.map((g) => (
+                  <Pressable
+                    key={g.value}
+                    accessibilityRole="button"
+                    aria-pressed={draft.fitnessGoal === g.value}
+                    accessibilityState={{ selected: draft.fitnessGoal === g.value }}
+                    onPress={() => patch(selectFitnessGoal(draft, g.value))}
+                    style={[s.goal, draft.fitnessGoal === g.value && s.goalSelected]}
+                  >
+                    <Text style={s.goalIcon}>{g.symbol}</Text>
+                    <View style={{ flex: 1 }}>
+                      <Text style={s.goalTitle}>{g.label}</Text>
+                      <Text style={ui.caption}>{g.detail}</Text>
+                    </View>
+                    <Text>{draft.fitnessGoal === g.value ? '●' : '○'}</Text>
+                  </Pressable>
+                ))}
+                <Text style={ui.caption}>
+                  These are training goals, not fixed body types. You can change your focus as you
+                  progress.
+                </Text>
+                <View style={s.note}>
+                  <Text style={ui.body}>{goalNutritionGuide(draft.fitnessGoal)}</Text>
+                </View>
+              </>
+            )}
+            {step === 2 && (
+              <>
+                <View style={ui.row}>
+                  {number('Height · cm', 'heightCm')}
+                  {number('Current weight · kg', 'weightKg')}
+                  {number('Target weight · kg', 'targetWeightKg')}
+                </View>
+                <Text style={ui.label}>Sex used for energy estimate</Text>
+                {chips(
+                  [
+                    { value: 'male', label: 'Male' },
+                    { value: 'female', label: 'Female' },
+                  ],
+                  draft.gender,
+                  (v) => patch({ gender: v }),
+                )}
+                <Text style={ui.caption}>
+                  Used only as an input to the calorie formula. Targets are estimates.
+                </Text>
+                <Text style={ui.label}>Training experience</Text>
+                {chips(
+                  ['beginner', 'intermediate', 'advanced'].map((v) => ({
+                    value: v as UserProfile['experienceLevel'],
+                    label: v[0].toUpperCase() + v.slice(1),
+                  })),
+                  draft.experienceLevel,
+                  (v) => patch({ experienceLevel: v }),
+                )}
+                <View style={s.note}>
+                  <Text style={ui.body}>
+                    Focus on habits and strength alongside the scale. Your target is a direction,
+                    with no promised deadline.
+                  </Text>
+                  <Text style={ui.caption}>
+                    {draft.fitnessGoal === 'lean_muscle'
+                      ? 'Lean muscle can start at your current weight. If your previous target was lower, it has been set to your current weight; review and edit it above.'
+                      : 'Your target weight is a direction you can review and change.'}
+                  </Text>
+                  <Text style={ui.caption}>{trainingGuide(draft).recovery}</Text>
+                </View>
+              </>
+            )}
+            {step === 3 && (
+              <>
+                <Text style={ui.label}>Where will you train?</Text>
+                {chips(
+                  [
+                    { value: 'gym', label: 'At the gym' },
+                    { value: 'home', label: 'At home' },
+                  ],
+                  draft.workoutLocation,
+                  (v) =>
+                    patch({
+                      workoutLocation: v,
+                      availableEquipment:
+                        v === 'home' ? [] : ['dumbbells', 'barbell', 'cable_machine'],
+                    }),
+                )}
+                <Text style={ui.label}>Days of movement per week</Text>
+                {chips(
+                  [2, 3, 4, 5, 6, 7].map((v) => ({ value: v, label: String(v) })),
+                  draft.workoutDaysPerWeek,
+                  (v) => patch({ workoutDaysPerWeek: v }),
+                )}
+                <Text style={ui.caption}>
+                  Six- and seven-day routines include gentle recovery sessions.
+                </Text>
+                <Text style={ui.label}>Time per session</Text>
+                {chips(
+                  [15, 30, 45, 60, 75, 90].map((v) => ({ value: v, label: `${v} min` })),
+                  draft.sessionDurationMinutes,
+                  (v) => patch({ sessionDurationMinutes: v }),
+                )}
+                <Text style={ui.label}>Available equipment</Text>
+                {['dumbbells', 'barbell', 'cable_machine'].map((v) =>
+                  check(v.replace('_', ' '), draft.availableEquipment.includes(v), () =>
+                    patch({
+                      availableEquipment: draft.availableEquipment.includes(v)
+                        ? draft.availableEquipment.filter((x) => x !== v)
+                        : [...draft.availableEquipment, v],
+                    }),
+                  ),
+                )}
+                <Text style={ui.caption}>
+                  No equipment? Leave all options unchecked for bodyweight training.
+                </Text>
+                <Text style={ui.label}>Outside training, my days are…</Text>
+                {chips(
+                  [
+                    { value: 'sedentary', label: 'Mostly sitting' },
+                    { value: 'lightly_active', label: 'Lightly active' },
+                    { value: 'moderately_active', label: 'Moderately active' },
+                    { value: 'very_active', label: 'Very active' },
+                  ],
+                  draft.activityLevel,
+                  (v) => patch({ activityLevel: v }),
+                )}
+              </>
+            )}
+            {step === 4 && (
+              <>
+                <Text style={ui.label}>Food preference</Text>
+                {chips(
+                  [
+                    { value: 'vegetarian', label: 'Vegetarian' },
+                    { value: 'omnivore', label: 'No preference' },
+                  ],
+                  draft.dietPreference,
+                  (v) => patch({ dietPreference: v }),
+                )}
+                <Text style={ui.label}>Food allergies · optional</Text>
+                <TextInput
+                  accessibilityLabel="Food allergies"
+                  style={ui.input}
+                  placeholder="Separate with commas, e.g. peanuts, milk"
+                  value={draft.foodAllergies.join(',')}
+                  onChangeText={(v) =>
+                    patch({
+                      foodAllergies: v
+                        .split(',')
+                        .map((x) => x.trim())
+                        .slice(0, 20),
+                    })
+                  }
+                  onEndEditing={() => patch({ foodAllergies: draft.foodAllergies.filter(Boolean) })}
+                />
+                <Text style={ui.caption}>
+                  When allergies are listed, unverified meal suggestions are hidden.
+                </Text>
+                {text(
+                  'Anything that affects your training? · optional',
+                  'healthNotes',
+                  'Injuries, limitations, or movements you avoid…',
+                  true,
+                )}
+                <View style={s.note}>
+                  <Text style={ui.body}>
+                    If an injury or health condition affects exercise or nutrition, get a qualified
+                    professional’s guidance before following a starter plan. The app does not assess
+                    medical suitability.
+                  </Text>
+                </View>
+              </>
+            )}
+            {step === 5 && (
+              <>
+                <View style={s.planHero}>
+                  <Text style={[ui.eyebrow, { color: '#d9f36a' }]}>
+                    {draft.name.toUpperCase()}’S STARTER PLAN
+                  </Text>
+                  <Text style={s.planTitle}>
+                    {draft.fitnessGoal === 'lean_muscle'
+                      ? 'Grow at your own pace.'
+                      : draft.fitnessGoal === 'bulking'
+                        ? 'Build with purpose.'
+                        : draft.fitnessGoal === 'cutting'
+                          ? 'Find your stronger.'
+                          : 'Keep showing up.'}
+                  </Text>
+                  <Text style={s.sidebarBody}>
+                    {draft.workoutDaysPerWeek} days / week · {draft.sessionDurationMinutes} min ·{' '}
+                    {draft.workoutLocation}
+                  </Text>
+                  <View style={[ui.row, { marginTop: 22 }]}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={s.planMetric}>
+                        {Number.isFinite(targets.calories)
+                          ? targets.calories.toLocaleString()
+                          : '—'}
+                      </Text>
+                      <Text style={s.sidebarBody}>estimated kcal / day</Text>
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={s.planMetric}>{targets.protein}g</Text>
+                      <Text style={s.sidebarBody}>estimated protein / day</Text>
+                    </View>
+                  </View>
+                </View>
+                <Text style={ui.label}>Your week at a glance</Text>
+                <Text style={ui.caption}>
+                  {goalLabel(draft.fitnessGoal)} ·{' '}
+                  {plan.workout.split.filter((day) => day.focus !== 'Active recovery').length}{' '}
+                  strength sessions ·{' '}
+                  {plan.workout.split.filter((day) => day.focus === 'Active recovery').length}{' '}
+                  recovery sessions
+                </Text>
+                {plan.workout.split.map((day) => (
+                  <View key={day.day} style={s.reviewRow}>
+                    <Text style={ui.body}>{day.day}</Text>
+                    <Text style={[ui.body, { fontWeight: '700' }]}>{day.focus}</Text>
+                  </View>
+                ))}
+                <View style={s.note}>
+                  <Text style={ui.body}>
+                    A profile-based starter plan, with{' '}
+                    {draft.aiConsent
+                      ? 'optional AI guidance when you request it'
+                      : 'AI assistance turned off'}
+                    . Adjust exercise intensity to your ability. Nutrition targets and meal values
+                    are estimates.
+                  </Text>
+                </View>
+                <Text style={ui.caption}>
+                  {draft.city}, {draft.country} · {draft.weightKg} kg → {draft.targetWeightKg} kg ·{' '}
+                  {draft.dietPreference}
+                </Text>
+              </>
+            )}
+            {error ? (
+              <Text accessibilityRole="alert" style={[ui.message, { marginTop: 16 }]}>
+                {error}
+              </Text>
+            ) : null}
+            <View style={s.footer}>
+              {step > 0 && (
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => {
+                    setStep(step - 1);
+                    setError('');
+                  }}
+                  style={[ui.secondary, { minWidth: 80 }]}
+                >
+                  <Text style={ui.secondaryText}>Back</Text>
+                </Pressable>
+              )}
+              <Pressable
+                accessibilityRole="button"
+                disabled={!loaded || busy}
+                onPress={next}
+                style={[ui.button, { flex: 1 }]}
+              >
+                <Text style={ui.buttonText}>
+                  {step === 5 ? 'Start my journey →' : 'Continue →'}
+                </Text>
+              </Pressable>
+            </View>
+            <Text style={[ui.caption, { textAlign: 'center', marginTop: 16 }]}>
+              {session
+                ? 'Your draft is saved on this device. Your completed profile syncs to your account.'
+                : 'Local demo · Your progress stays on this device.'}
+            </Text>
+          </ScrollView>
+        </KeyboardAvoidingView>
+      </View>
+    </SafeAreaView>
+  );
+}
+const s = StyleSheet.create({
+  shell: { flex: 1, flexDirection: 'row' },
+  sidebar: { width: 340, backgroundColor: '#19251c', padding: 35 },
+  brand: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  brandName: { color: '#fff', fontSize: 23, fontWeight: '800', letterSpacing: -1 },
+  sidebarTitle: {
+    color: '#f6f8f0',
+    fontSize: 36,
+    lineHeight: 42,
+    fontWeight: '800',
+    letterSpacing: -1.8,
+    marginTop: 28,
+  },
+  sidebarBody: { color: '#a6b39b', fontSize: 12, lineHeight: 20, marginTop: 8 },
+  stepRow: { flexDirection: 'row', alignItems: 'center', gap: 15 },
+  stepCircle: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    borderWidth: 1,
+    borderColor: '#52604b',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  stepCircleActive: { backgroundColor: '#d9f36a', borderColor: '#d9f36a' },
+  stepNumber: { color: '#9eab95', fontSize: 10, fontWeight: '800' },
+  quote: { marginTop: 35, borderTopColor: '#3a4735', borderTopWidth: 1, paddingTop: 22 },
+  quoteText: { color: '#e5eccf', fontSize: 24, lineHeight: 30, fontWeight: '600' },
+  content: {
+    flexGrow: 1,
+    width: '100%',
+    maxWidth: 850,
+    alignSelf: 'center',
+    padding: 26,
+    paddingBottom: 40,
+    gap: 8,
+  },
+  top: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 12,
+    marginBottom: 18,
+  },
+  wordmark: { fontSize: 23, fontWeight: '900', color: '#19251c', letterSpacing: -1 },
+  progress: { flexDirection: 'row', gap: 5 },
+  progressSegment: { height: 4, flex: 1, backgroundColor: '#e0e5d9', borderRadius: 3 },
+  note: { padding: 17, backgroundColor: '#eaf0df', borderRadius: 14, marginVertical: 12 },
+  checkRow: { flexDirection: 'row', gap: 12, alignItems: 'center', paddingVertical: 11 },
+  checkbox: {
+    width: 24,
+    height: 24,
+    borderRadius: 7,
+    borderWidth: 1,
+    borderColor: '#b3bf9d',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  goal: {
+    backgroundColor: '#fff',
+    borderRadius: 17,
+    padding: 20,
+    borderWidth: 1,
+    borderColor: '#e0e5d9',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 16,
+    marginTop: 7,
+  },
+  goalSelected: { borderColor: '#7e9b50', backgroundColor: '#edf3df' },
+  goalIcon: { color: '#526c39', fontSize: 28 },
+  goalTitle: { color: '#19251c', fontSize: 15, fontWeight: '800', marginBottom: 4 },
+  footer: { flexDirection: 'row', gap: 14, marginTop: 24 },
+  planHero: { backgroundColor: '#19251c', borderRadius: 22, padding: 25, marginBottom: 16 },
+  planTitle: { color: '#fff', fontSize: 27, fontWeight: '800', marginTop: 14 },
+  planMetric: { color: '#d9f36a', fontSize: 30, fontWeight: '800' },
+  reviewRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingVertical: 13,
+    borderBottomWidth: 1,
+    borderBottomColor: '#e1e5da',
+  },
+});

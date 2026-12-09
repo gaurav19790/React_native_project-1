@@ -1,0 +1,6 @@
+{
+  "projects": {
+    "staging": "gymcoach-19790-staging",
+    "production": "gymcoach-19790-prod"
+  }
+}

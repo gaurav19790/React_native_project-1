@@ -1,0 +1,22 @@
+{
+  "androidPackage": "com.gaurav19790.gymcoach",
+  "databaseEdition": "standard",
+  "databaseRegion": "asia-south1",
+  "billingPlan": "SPARK",
+  "monthlyPaidBudgetINR": 0,
+  "cloudFunctionsEnabled": false,
+  "cloudStorageEnabled": false,
+  "paidAiEnabled": false,
+  "phoneOtpEnabled": false,
+  "customerMigrationEnabled": false,
+  "environments": {
+    "staging": {
+      "projectId": "gymcoach-19790-staging",
+      "androidAppId": "1:282223196272:android:48cae3d7c9d1327c2a5cb5"
+    },
+    "production": {
+      "projectId": "gymcoach-19790-prod",
+      "androidAppId": "1:980714449844:android:ec7fdf3447d0b05dc4a0e1"
+    }
+  }
+}

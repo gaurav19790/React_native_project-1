@@ -1,0 +1,152 @@
+import { useState } from 'react';
+import { Linking, Pressable, Text, View } from 'react-native';
+import {
+  landmark,
+  PoseCamera,
+  useCameraPermission,
+  worldLandmark,
+  type JointName,
+} from 'react-native-pose-detection';
+import { LivePoseProps } from './live-pose-types';
+import { ui } from './ui';
+
+export default function LivePosePanel({
+  exercise,
+  side,
+  active,
+  onActiveChange,
+  onSample,
+  onUnavailable,
+}: LivePoseProps) {
+  const permission = useCameraPermission();
+  const [facing, setFacing] = useState<'front' | 'back'>('front');
+  const [error, setError] = useState('');
+  const [requesting, setRequesting] = useState(false);
+  const start = async () => {
+    if (requesting) return;
+    setRequesting(true);
+    setError('');
+    try {
+      const result = permission.granted ? { granted: true } : await permission.request();
+      if (result.granted) onActiveChange(true);
+      else setError('Camera permission was not granted. You can use the guide without a camera.');
+    } catch {
+      setError('Live tracking needs a native development build with the pose-detection module.');
+    } finally {
+      setRequesting(false);
+    }
+  };
+  const joint = (name: string) => `${side}${name}` as JointName;
+  return (
+    <View style={ui.card}>
+      <Text style={ui.title}>On-device movement cues</Text>
+      {active && permission.granted ? (
+        <PoseCamera
+          style={{ height: 390, borderRadius: 20, overflow: 'hidden' }}
+          facing={facing}
+          profile="balanced"
+          analysisResolution="480p"
+          maxPoses={1}
+          minConfidence={0.7}
+          data={{
+            mode: 'throttled',
+            throttleMs: 150,
+            landmarks: true,
+            worldLandmarks: true,
+            angles: true,
+          }}
+          overlay={{
+            color: '#d9f36a',
+            lineWidth: 3,
+            pointRadius: 3,
+            angles: [
+              { joint: `${side}${exercise === 'Squat' ? 'Knee' : 'Elbow'}`, minVisibility: 0.7 },
+            ],
+          }}
+          onPose={(frame) => {
+            try {
+              const names =
+                exercise === 'Squat'
+                  ? ['Shoulder', 'Hip', 'Knee', 'Ankle']
+                  : ['Shoulder', 'Elbow', 'Wrist', 'Hip', 'Ankle'];
+              const world = (name: string) => {
+                const p = worldLandmark(frame, joint(name));
+                const visible = landmark(frame, joint(name));
+                return p && p.visibility >= 0.7 && visible.visibility >= 0.7 ? p : undefined;
+              };
+              onSample({
+                timestamp: frame.timestamp,
+                angle: frame.angles?.[`${side}${exercise === 'Squat' ? 'Knee' : 'Elbow'}`],
+                joints: names.map((name) => landmark(frame, joint(name))),
+                shoulder: world('Shoulder'),
+                hip: world('Hip'),
+                ankle: world('Ankle'),
+              });
+            } catch {
+              onUnavailable(
+                'The pose frame could not be interpreted. Reposition or restart the camera.',
+              );
+            }
+          }}
+          onError={() => {
+            onActiveChange(false);
+            onUnavailable(
+              'Camera or pose tracking is unavailable. Check permissions and use a native development build.',
+            );
+          }}
+        />
+      ) : (
+        <View style={{ backgroundColor: '#19251c', borderRadius: 18, padding: 25, gap: 12 }}>
+          <Text style={[ui.body, { color: '#d7e3cc' }]}>
+            {permission.error
+              ? 'A native development build is required for live pose tracking. The reference guide and optional photo review remain available.'
+              : 'Place the phone on a stable support, show one person side-on, and include the whole body in the frame.'}
+          </Text>
+          {!permission.error && (
+            <Pressable
+              accessibilityRole="button"
+              disabled={requesting || (!permission.granted && !permission.canAskAgain)}
+              onPress={start}
+              style={ui.button}
+            >
+              <Text style={ui.buttonText}>
+                {requesting ? 'Requesting camera…' : 'Start live camera'}
+              </Text>
+            </Pressable>
+          )}
+          {permission.status === 'blocked' && (
+            <Pressable accessibilityRole="button" onPress={() => void Linking.openSettings()}>
+              <Text style={[ui.link, { color: '#d9f36a' }]}>Open camera settings</Text>
+            </Pressable>
+          )}
+        </View>
+      )}
+      <View style={ui.row}>
+        {active && (
+          <Pressable
+            accessibilityRole="button"
+            style={ui.secondary}
+            onPress={() => onActiveChange(false)}
+          >
+            <Text style={ui.secondaryText}>Pause camera</Text>
+          </Pressable>
+        )}
+        <Pressable
+          accessibilityRole="button"
+          style={ui.secondary}
+          onPress={() => {
+            onActiveChange(false);
+            setFacing(facing === 'front' ? 'back' : 'front');
+          }}
+        >
+          <Text style={ui.secondaryText}>Camera: {facing} · switch</Text>
+        </Pressable>
+      </View>
+      {error ? <Text style={ui.message}>{error}</Text> : null}
+      <Text style={ui.caption}>
+        Frames stay on your device. Keep your head in position and review cues between sets. Camera
+        cues are experimental and cannot guarantee correct form or prevent injury.
+      </Text>
+    </View>
+  );
+}

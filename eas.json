@@ -1,0 +1,60 @@
+{
+  "cli": {
+    "appVersionSource": "remote"
+  },
+  "build": {
+    "development": {
+      "developmentClient": true,
+      "distribution": "internal"
+    },
+    "preview": {
+      "distribution": "internal",
+      "env": {
+        "EXPO_PUBLIC_REVENUECAT_USE_TEST_STORE": "false",
+        "EXPO_PUBLIC_ADMOB_USE_TEST_ADS": "true"
+      },
+      "android": {
+        "buildType": "apk"
+      },
+      "ios": {
+        "simulator": true
+      }
+    },
+    "production": {
+      "autoIncrement": true,
+      "env": {
+        "EXPO_PUBLIC_REVENUECAT_USE_TEST_STORE": "false",
+        "EXPO_PUBLIC_ADMOB_USE_TEST_ADS": "false"
+      },
+      "android": {
+        "buildType": "app-bundle"
+      }
+    },
+    "signing-check": {
+      "extends": "production",
+      "credentialsSource": "local",
+      "autoIncrement": false
+    },
+    "release-candidate": {
+      "extends": "production",
+      "credentialsSource": "local",
+      "autoIncrement": true,
+      "environment": "production"
+    },
+    "device-preview": {
+      "extends": "release-candidate",
+      "distribution": "internal",
+      "environment": "production",
+      "env": {
+        "EXPO_PUBLIC_REVENUECAT_USE_TEST_STORE": "false",
+        "EXPO_PUBLIC_ADMOB_USE_TEST_ADS": "true"
+      },
+      "android": {
+        "buildType": "apk"
+      }
+    }
+  },
+  "submit": {
+    "production": {}
+  }
+}

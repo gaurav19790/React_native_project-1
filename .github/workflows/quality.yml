@@ -1,0 +1,30 @@
+name: GymCoach quality checks
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: quality-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  application:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      CI: '1'
+      EXPO_NO_TELEMETRY: '1'
+      EXPO_PUBLIC_REVENUECAT_USE_TEST_STORE: 'false'
+      EXPO_PUBLIC_ADMOB_USE_TEST_ADS: 'true'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run check:secrets
+      - run: npm run check
+      - run: npm run build:web
+      - run: npm run build:native-bundles
+# No deployments, production secrets, or cloud billing changes run in CI.

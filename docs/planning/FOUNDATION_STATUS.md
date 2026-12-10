@@ -16,12 +16,12 @@ The free-first foundation scope is established. The owner authorized new project
 | Email authentication | Enabled in staging and production; this does not migrate existing Supabase users. |
 | Public native configuration | Downloaded through the Firebase CLI, with project/package guards. Separate Foundation test app registration permits side-by-side installation. |
 | Source control | Backed up to the owner's public `gaurav19790/React_native_project-1` repository on `codex/firebase-foundation-20261209`. Existing remote history is preserved; `master` and `main` were not changed. Secrets and build output are excluded. |
-| CI | Hosted GitHub Actions run `48289440391` passed for commit `e6e18e90f554ce726ac5a62ce4934f743cb528de`: source checks, rules suites, web export and Android/iOS JavaScript exports. This does not certify a native build or device behavior. |
+| CI | Hosted GitHub Actions run `48481031898` passed for commit `12e81e407b1482eb4ff232654c61718126ecb670`: source checks, rules suites, web export and Android/iOS JavaScript exports. Expo Doctor also passed all 20 checks locally. This does not certify a native build or device behavior. |
 | Local source checks | TypeScript, lint and 41 unit/database tests passed, including staging-only isolation. |
 | Security tests | Two Firebase emulator suites passed, including cross-user rejection, malformed writes, entitlement escalation and production denial. |
 | Live staging | Temporary authentication and private write/read passed. Cross-user, guest and entitlement-write requests were denied. Temporary records and accounts were cleaned up. |
 | Production rules | **Passed on 10 December:** the CLI retry published the locked rules and indexes successfully. API readback confirms the release. A temporary authenticated account was denied reads and writes (HTTP 403) and removed successfully. |
-| Native runtime proof | First cloud build failed because Firebase Auth 25 carries Kotlin 2.4 metadata, while Expo 58 compiles with Kotlin 2.2.10. All three Firebase modules are being aligned to 26.4.2, which ships Android BoM 34.18.0, instead of bypassing compiler checks. A successful replacement build and device result are still required. |
+| Native runtime proof | First cloud build failed because Firebase Auth 25 carries Kotlin 2.4 metadata, while Expo 58 compiles with Kotlin 2.2.10. All three Firebase modules are aligned to 26.4.2, which ships Android BoM 34.18.0. Replacement EAS build `03b30d90-dd6a-4395-8240-309a8b944ca8` succeeded. Its APK was inspected (separate package `com.gaurav19790.gymcoach.foundation`, target API 36) and installed on the connected Samsung phone. Native Firebase result remains pending; installation alone is not runtime proof. |
 
 ## Recovery resource
 
@@ -43,3 +43,8 @@ The 10 December audit reports three moderate entries in the `react-native-svg` â
 The same locked rules source was accepted as an unreleased ruleset in staging, while production and the recovery project rejected ruleset creation. API enablement and cloud resource existence were checked; project-number addressing, explicit database attachment and source simplification did not resolve the error. The account has the required ruleset-create and release-create/update permissions. The owner account and Spark plan were also inspected in Chrome. No wider data access was published as a workaround.
 
 The retry on 10 December succeeded without changing the rules or upgrading billing. This service issue is now resolved. No support message was sent.
+
+## Current working folder
+
+The owner relocated the project to `D:\fitness`. Git HEAD matches the verified foundation source (`12e81e4` before this report update). Continue development there. An earlier verified copy at `D:\Projects\GymCoach` is retained; its local Android bundle returned HTTP 200. Do not maintain two active source copies. The phone test server for `D:\fitness` is still starting; owner screen feedback was requested.
+

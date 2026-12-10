@@ -1,7 +1,7 @@
-const base = require('./app.json').expo;
 const foundation = require('./firebase/foundation.json');
 
-module.exports = () => {
+module.exports = ({ config }) => {
+  const base = config;
   const environment = process.env.GYMCOACH_FIREBASE_ENV ?? 'production';
   const selected = foundation.environments[environment];
   if (!selected) throw new Error('GYMCOACH_FIREBASE_ENV must be staging or production.');

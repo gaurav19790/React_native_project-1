@@ -1,6 +1,6 @@
 # Steps 0 and 1 execution status
 
-Updated 9 December 2026. This is an execution report, not a production approval.
+Updated 10 December 2026. This is an execution report, not a production approval.
 
 ## Step 0
 
@@ -15,13 +15,13 @@ The free-first foundation scope is established. The owner authorized new project
 | Databases | Standard edition, `(default)`, Mumbai; API readback reports the free tier enabled. |
 | Email authentication | Enabled in staging and production; this does not migrate existing Supabase users. |
 | Public native configuration | Downloaded through the Firebase CLI, with project/package guards. Separate Foundation test app registration permits side-by-side installation. |
-| Source control | Local `main` branch with baseline commit; secrets and build output excluded. No remote has been created or pushed. |
-| CI | Read-only GitHub Actions workflow prepared with pinned action revisions, Node 22, Java 21 and no deployment credentials. Hosted execution awaits a repository remote. |
+| Source control | Backed up to the owner's public `gaurav19790/React_native_project-1` repository on `codex/firebase-foundation-20261209`. Existing remote history is preserved; `master` and `main` were not changed. Secrets and build output are excluded. |
+| CI | Hosted GitHub Actions run `48289440391` passed for commit `e6e18e90f554ce726ac5a62ce4934f743cb528de`: source checks, rules suites, web export and Android/iOS JavaScript exports. This does not certify a native build or device behavior. |
 | Local source checks | TypeScript, lint and 41 unit/database tests passed, including staging-only isolation. |
 | Security tests | Two Firebase emulator suites passed, including cross-user rejection, malformed writes, entitlement escalation and production denial. |
 | Live staging | Temporary authentication and private write/read passed. Cross-user, guest and entitlement-write requests were denied. Temporary records and accounts were cleaned up. |
-| Production rules | **Unresolved:** compiler validation succeeds, but ruleset creation returns HTTP 400 `INVALID_ARGUMENT`. The Console shows the database on Spark while its Rules panel remains loading. A temporary authenticated account was denied reads and writes (HTTP 403) and removed successfully, confirming current default access is closed. |
-| Native runtime proof | Separate Android Foundation build and physical-device test are being prepared. Do not count this as passed until a successful device result is recorded. |
+| Production rules | **Passed on 10 December:** the CLI retry published the locked rules and indexes successfully. API readback confirms the release. A temporary authenticated account was denied reads and writes (HTTP 403) and removed successfully. |
+| Native runtime proof | First cloud build failed because Firebase Auth 25 carries Kotlin 2.4 metadata, while Expo 58 compiles with Kotlin 2.2.10. All three Firebase modules are being aligned to 26.4.2, which ships Android BoM 34.18.0, instead of bypassing compiler checks. A successful replacement build and device result are still required. |
 
 ## Recovery resource
 
@@ -29,14 +29,17 @@ One replacement production candidate was created to test whether the rules error
 
 ## What remains before Step 1 can be closed
 
-1. Resolve the production Security Rules upload and verify the released rules through the API and an authenticated negative-access test.
-2. Complete the separate native test build, install it on the connected phone, verify Firebase initialization/auth/private data access, and record cleanup.
-3. Disable temporary staging anonymous sign-in after the native check. Customer Google sign-in and account migration remain Step 2.
+1. Complete the separate native test build, install it on the connected phone, verify Firebase initialization/auth/private data access, and record cleanup.
+2. Disable temporary staging anonymous sign-in after the native check. Customer Google sign-in and account migration remain Step 2.
 
 App Check enforcement and crash monitoring must be established before customer rollout; they are not claimed by the current tests. Paid Cloud Functions, Storage and AI remain disabled. The existing Supabase app and Play release have not been migrated or replaced.
+
+## Dependency review
+
+The 10 December audit reports three moderate entries in the `react-native-svg` → `css-select` → `css-what` chain. The app renders authored SVG primitives and does not use the XML/CSS SVG loaders for untrusted input. A compatible upstream fix is still required before the release dependency review can be closed; forcing the newer ESM selector engine into an older CommonJS consumer is not treated as a verified fix.
 
 ## Rules service investigation
 
 The same locked rules source was accepted as an unreleased ruleset in staging, while production and the recovery project rejected ruleset creation. API enablement and cloud resource existence were checked; project-number addressing, explicit database attachment and source simplification did not resolve the error. The account has the required ruleset-create and release-create/update permissions. The owner account and Spark plan were also inspected in Chrome. No wider data access was published as a workaround.
 
-If the service error persists, give Firebase support the project ID, CLI version `15.38.1`, the small production rules file, the failing endpoint and the UTC failure time from the private deployment log. Do not include OAuth tokens, password-hash configuration, API secrets or account exports. No support message has been sent automatically.
+The retry on 10 December succeeded without changing the rules or upgrading billing. This service issue is now resolved. No support message was sent.

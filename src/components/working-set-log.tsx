@@ -14,6 +14,7 @@ import type { Exercise } from '../lib/planner';
 import { getLocalDateKey } from '../data/default-profile';
 import { describeTrainingSet, trainingLogSchema, type TrainingLog } from '../lib/training-log';
 import { ui } from './ui';
+import RestTimer from './rest-timer';
 
 type Row = { weight: string; amount: string; rir: string };
 export default function WorkingSetLog({
@@ -120,8 +121,20 @@ export default function WorkingSetLog({
                     {i + 1}. {describeTrainingSet(set, previous.mode)}
                   </Text>
                 ))}
+                {previous.mode === mode && (
+                  <Pressable accessibilityRole="button" style={ui.secondary} onPress={() => {
+                    setRows(previous.sets.map((set) => ({
+                      weight: String(set.weightKg), amount: String(set.amount),
+                      rir: set.rir === null ? '' : String(set.rir),
+                    })));
+                    setError('');
+                  }}>
+                    <Text style={ui.secondaryText}>Copy previous session</Text>
+                  </Pressable>
+                )}
               </View>
             )}
+            <RestTimer guidance={exercise.rest} />
             <Text style={ui.label}>Today’s working sets</Text>
             {rows.map((row, index) => (
               <View key={index} style={ui.card}>

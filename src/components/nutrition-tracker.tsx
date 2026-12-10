@@ -1,3 +1,4 @@
+import { AI_ENABLED, AI_DISABLED_MESSAGE } from '../lib/capabilities';
 import ReportAI from './report-ai';
 import { useMemo, useState } from 'react';
 import { ActivityIndicator, Linking, Pressable, Text, TextInput, View } from 'react-native';
@@ -144,6 +145,7 @@ export default function NutritionTracker({
     setMessage(editing ? 'Meal updated.' : 'Meal logged. Your daily totals are updated.');
   };
   const analyze = async () => {
+    if (!AI_ENABLED) { setMessage(AI_DISABLED_MESSAGE); return; }
     if (!session) {
       setMessage(
         'Sign in to use AI estimates. Manual logging and the food library work without an account.',

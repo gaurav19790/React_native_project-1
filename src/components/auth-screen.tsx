@@ -4,6 +4,7 @@ import WelcomeScreen from './welcome-screen';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
+  Linking,
   Platform,
   Pressable,
   ScrollView,
@@ -16,6 +17,7 @@ import { cloudConfigured, supabase } from '../lib/supabase';
 import { ui } from './ui';
 import { useSession } from './session-provider';
 import { getAuthRedirect, signInWithGoogle } from '../lib/auth-service';
+import { SUPPORT_EMAIL, supportUrl } from '../lib/support';
 
 export default function AuthScreen() {
   const { setDemo, authError } = useSession();
@@ -261,6 +263,11 @@ export default function AuthScreen() {
           <Text style={ui.caption}>
             Built around consistency. No extreme transformations, just your next step.
           </Text>
+          <Pressable accessibilityRole="link" onPress={() => {
+            void Linking.openURL(supportUrl('GymCoach sign-in help')).catch(() => setMessage(`Email ${SUPPORT_EMAIL} for help.`));
+          }}>
+            <Text style={ui.link}>Contact GymCoach support</Text>
+          </Pressable>
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>

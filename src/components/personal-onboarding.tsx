@@ -1,3 +1,4 @@
+import { AI_ENABLED, AI_DISABLED_MESSAGE } from '../lib/capabilities';
 import ReportAI from './report-ai';
 import AsyncStorage from '../lib/device-storage';
 import { ComponentRef, useEffect, useRef, useState } from 'react';
@@ -203,6 +204,7 @@ export default function PersonalOnboarding({
     }
   };
   const interpret = async () => {
+    if (!AI_ENABLED) { setError(AI_DISABLED_MESSAGE); return; }
     if (busy) return;
     if (!session) {
       setError('Sign in to use AI. You can still choose your goal below in the demo.');

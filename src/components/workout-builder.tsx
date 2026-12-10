@@ -1,3 +1,4 @@
+import { AI_ENABLED, AI_DISABLED_MESSAGE } from '../lib/capabilities';
 import ReportAI from './report-ai';
 import { Image } from 'expo-image';
 import { useEffect, useMemo, useState } from 'react';
@@ -111,6 +112,7 @@ export default function WorkoutBuilder({
   const updateEntry = (index: number, patch: Partial<WorkoutEntry>) =>
     setEntries((current) => current.map((e, i) => (i === index ? { ...e, ...patch } : e)));
   const request = async () => {
+    if (!AI_ENABLED) { setMessage(AI_DISABLED_MESSAGE); return; }
     if (!session) {
       setMessage('Sign in to request an AI workout. You can build one manually in the demo.');
       return;

@@ -64,7 +64,7 @@ test('food diary scales portions, edits once, separates days and persists', asyn
   await expect(page.getByLabel('665 calories logged')).toBeVisible();
 });
 
-test('photo selection is local and AI is not called without sign-in', async ({ page }) => {
+test('photo selection is local and disabled AI makes no remote request', async ({ page }) => {
   const remoteRequests: string[] = [];
   page.on('request', (req) => {
     if (req.url().includes('vision-assistant') || req.url().includes('api.openai.com'))
@@ -85,7 +85,7 @@ test('photo selection is local and AI is not called without sign-in', async ({ p
   });
   await expect(page.getByRole('img', { name: 'Photo selected for review' })).toBeVisible();
   await page.getByRole('button', { name: 'Estimate this meal with AI' }).click();
-  await expect(page.getByRole('alert')).toContainText('Sign in');
+  await expect(page.getByRole('alert')).toContainText('AI features are off');
   expect(remoteRequests).toEqual([]);
 });
 

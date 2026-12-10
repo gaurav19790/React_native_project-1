@@ -5,7 +5,7 @@ import { callService, supabase } from './supabase';
 import type { StoreMembership, StorePlan } from './store-billing-types';
 import { revenueCatApiKey } from './revenuecat-config';
 import { clearPendingMembership, membershipChanged } from './membership';
-import { isFoundationProbe } from './foundation-mode';
+import { isFoundationProbe, isSandboxUI } from './foundation-mode';
 
 const useTestStore = process.env.EXPO_PUBLIC_REVENUECAT_USE_TEST_STORE === 'true';
 export const isStoreTestMode = __DEV__ && useTestStore;
@@ -33,7 +33,7 @@ async function assertUser(userId: string) {
     throw new Error('Your account changed. Sign in and try again.');
 }
 async function configuredSdk(userId?: string) {
-  if (isFoundationProbe) throw new Error('Purchases are disabled in the Firebase Foundation test app.');
+  if (isFoundationProbe || isSandboxUI) throw new Error('Purchases are disabled in the isolated Android test app.');
   if (isRunningInExpoGo())
     throw new Error('Purchases require an installed development or release build, not Expo Go.');
   const apiKey = revenueCatApiKey(configuration);
@@ -56,7 +56,7 @@ async function sdkFor(userId: string) {
   return sdk;
 }
 export function initializeStore(): Promise<void> {
-  if (isFoundationProbe) return Promise.resolve();
+  if (isFoundationProbe || isSandboxUI) return Promise.resolve();
   // Initialization can register the SDK before account setup. Purchases still
   // require a Supabase account and server verification of its entitlement.
   if (!configuration.testApiKey && !configuration.androidApiKey && !configuration.iosApiKey)
@@ -129,7 +129,7 @@ export function restoreStorePurchases(userId: string): Promise<StoreMembership> 
   });
 }
 export function syncStoreMembership(userId: string): Promise<StoreMembership | null> {
-  if (isFoundationProbe) return Promise.resolve(null);
+  if (isFoundationProbe || isSandboxUI) return Promise.resolve(null);
   if (isRunningInExpoGo())
     return Promise.resolve(null);
   if (!useTestStore && !configuration.androidApiKey && !configuration.iosApiKey)

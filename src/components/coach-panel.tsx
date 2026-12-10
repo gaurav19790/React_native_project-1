@@ -1,3 +1,4 @@
+import { AI_ENABLED, AI_DISABLED_MESSAGE } from '../lib/capabilities';
 import ReportAI from './report-ai';
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, Text, View } from 'react-native';
@@ -21,6 +22,7 @@ export default function CoachPanel({
   const [error, setError] = useState('');
   const current = summary?.profileKey === profileKey(profile);
   const explain = async () => {
+    if (!AI_ENABLED) { setError(AI_DISABLED_MESSAGE); return; }
     if (busy) return;
     setBusy(true);
     setError('');
@@ -57,7 +59,7 @@ export default function CoachPanel({
           before exercising.
         </Text>
       ) : null}
-      {session && profile.aiConsent ? (
+      {AI_ENABLED && session && profile.aiConsent ? (
         <Pressable
           accessibilityRole="button"
           disabled={busy}
@@ -74,7 +76,7 @@ export default function CoachPanel({
         </Pressable>
       ) : (
         <Text style={ui.caption}>
-          {session
+          {!AI_ENABLED ? AI_DISABLED_MESSAGE : session
             ? 'Enable AI assistance in onboarding to request personalized explanations.'
             : 'Sign in and enable AI assistance for personalized explanations.'}
         </Text>

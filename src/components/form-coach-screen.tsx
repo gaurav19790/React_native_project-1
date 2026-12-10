@@ -1,3 +1,4 @@
+import { AI_ENABLED, AI_DISABLED_MESSAGE } from '../lib/capabilities';
 import ReportAI from './report-ai';
 import { useEffect, useRef, useState } from 'react';
 import { router } from 'expo-router';
@@ -178,6 +179,7 @@ export default function FormCoachScreen() {
     setMessage('');
   };
   const reviewPhoto = async () => {
+    if (!AI_ENABLED) { setMessage(AI_DISABLED_MESSAGE); return; }
     if (!session) {
       setMessage(
         'Sign in to request an AI photo review. The technique guide and on-device cues do not require AI.',

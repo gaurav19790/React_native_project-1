@@ -6,7 +6,7 @@ Android uses `react-native-google-mobile-ads` 17.4.0 with the supplied AdMob App
 
 Banners appear below content on Today and Progress, away from navigation and tracking controls. An interstitial can appear only when a free user explicitly completes a strength workout with every exercise checked. It must already be loaded; the action never waits for an ad to load. Frequency state is kept on-device: at least two distinct completed workout days, ten minutes in the current app session, ten minutes since any previous ad, and at most one interstitial per local calendar day. Repeated complete/undo taps cannot create another qualifying completion that day. Storage errors skip interstitials. Ad/network errors do not block tracking.
 
-There are no ads during onboarding, sign-in, checkout, profile/account management, exercise detail, working-set entry, custom workout editing or the form-checker camera. There are no launch ads. The rewarded unit ID is saved but not loaded or shown; adding rewards later requires a defined benefit and server-side verification if the benefit affects paid AI quotas.
+There are no ads during onboarding, sign-in, checkout, profile/account management, exercise detail, working-set entry, custom workout editing or the form-checker camera. There are no launch ads. A voluntary rewarded-ad control on banner screens grants 30 minutes without banners/interstitials only after the SDK earn event. Closing early earns nothing. The benefit is account/device scoped, stored through encrypted native storage and expires by wall time. It does not grant paid membership or AI quota. Paid/unknown memberships and pending purchases cannot request rewarded ads.
 
 ## Consent and data
 

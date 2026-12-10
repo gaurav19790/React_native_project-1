@@ -1,4 +1,5 @@
 import { z } from 'npm:zod@4';
+import { aiFeatureEnabled, AI_DISABLED_MESSAGE } from '../_shared/ai-policy.ts';
 import { authenticated, body, env, HttpError, json, serve } from '../_shared/http.ts';
 
 const photo = z
@@ -97,6 +98,7 @@ const formSchema = obj({
 });
 serve(async (req) => {
   const { admin, user } = await authenticated(req);
+  if (!aiFeatureEnabled(Deno.env.get('AI_ENABLED'))) throw new HttpError(AI_DISABLED_MESSAGE, 503);
   const parsed = inputSchema.safeParse(await body(req, 2900000));
   if (!parsed.success)
     throw new HttpError(

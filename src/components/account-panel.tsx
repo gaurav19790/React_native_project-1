@@ -10,6 +10,7 @@ import MembershipOffer from './membership-offer';
 import { manageStoreSubscription, syncStoreMembership } from '../lib/store-billing';
 import type { StoreMembership } from '../lib/store-billing-types';
 import { AdsPrivacyControl } from './ads';
+import { SUPPORT_EMAIL, supportUrl } from '../lib/support';
 
 type Membership = {
   status: string;
@@ -33,7 +34,6 @@ export default function AccountPanel({
   const [membershipAccount, setMembershipAccount] = useState<string | null>(null);
   const [storeMembership, setStoreMembership] = useState<StoreMembership | null>(null);
   const [checkedAt, setCheckedAt] = useState(() => Date.now());
-  const [usage, setUsage] = useState(0);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const [deleteWord, setDeleteWord] = useState('');
@@ -49,17 +49,11 @@ export default function AccountPanel({
         syncError = e instanceof Error ? e.message : 'Store verification is pending.';
       }
     }
-    const [sub, count, store] = await Promise.all([
+    const [sub, store] = await Promise.all([
       supabase
         .from('subscriptions')
         .select('status,current_period_end,cancel_at_period_end,stripe_subscription_id')
         .eq('user_id', session.user.id)
-        .maybeSingle(),
-      supabase
-        .from('ai_usage')
-        .select('count')
-        .eq('user_id', session.user.id)
-        .eq('month', new Date().toISOString().slice(0, 7))
         .maybeSingle(),
       supabase
         .from('store_memberships')
@@ -67,11 +61,10 @@ export default function AccountPanel({
         .eq('user_id', session.user.id)
         .maybeSingle(),
     ]);
-    if (sub.error || count.error || store.error)
+    if (sub.error || store.error)
       throw new Error('Could not load membership. Check your connection.');
     setMembership(sub.data);
     setMembershipAccount(session.user.id);
-    setUsage(count.data?.count ?? 0);
     setStoreMembership(store.data);
     setCheckedAt(Date.now());
     if (syncError) setMessage(syncError);
@@ -154,12 +147,10 @@ export default function AccountPanel({
       {session ? (
         <>
           <Text style={ui.body}>
-            {pro ? 'Coach Plus' : 'Starter'} · {accountMatches ? usage : 0}/{pro ? 60 : 3} AI
-            requests used this month (UTC)
+            {pro ? 'Coach Plus · Ad-free membership active' : 'Starter · Free with ads'}
           </Text>
           <Text style={ui.caption}>
-            Starter includes tracking, profile-based plans, and 3 AI requests per month. Coach Plus
-            includes 60. Pricing is shown at checkout.
+            Starter includes tracking and profile-based plans. Coach Plus removes ads. AI features are off. Pricing is shown at checkout.
           </Text>
           {accountMatches && membership?.cancel_at_period_end && (
             <Text style={ui.caption}>
@@ -252,7 +243,7 @@ export default function AccountPanel({
       ) : (
         <>
           <Text style={ui.body}>
-            Create an account to sync across devices and request AI guidance. Your demo data can be
+            Create an account to sync your workout and nutrition data across devices. Your demo data can be
             imported from your account later.
           </Text>
           <Pressable accessibilityRole="button" style={ui.button} onPress={() => setDemo(false)}>
@@ -306,6 +297,13 @@ export default function AccountPanel({
           </Pressable>
         </>
       )}
+      <Text style={ui.label}>Need help?</Text>
+      <Pressable accessibilityRole="link" style={ui.secondary} onPress={() => {
+        void Linking.openURL(supportUrl()).catch(() => setMessage(`Email ${SUPPORT_EMAIL} for help.`));
+      }}>
+        <Text style={ui.secondaryText}>Contact GymCoach support</Text>
+      </Pressable>
+      <Text selectable style={ui.caption}>{SUPPORT_EMAIL}</Text>
       {busy && <Text style={ui.caption}>Working…</Text>}
       {message ? (
         <Text accessibilityRole="alert" style={ui.message}>

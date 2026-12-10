@@ -40,7 +40,8 @@
       "autoIncrement": true,
       "env": {
         "EXPO_PUBLIC_REVENUECAT_USE_TEST_STORE": "false",
-        "EXPO_PUBLIC_ADMOB_USE_TEST_ADS": "false"
+        "EXPO_PUBLIC_ADMOB_USE_TEST_ADS": "false",
+        "EXPO_PUBLIC_AI_ENABLED": "false"
       },
       "android": {
         "buildType": "app-bundle"
@@ -67,6 +68,15 @@
       },
       "android": {
         "buildType": "apk"
+      }
+    },
+    "android-ui-test": {
+      "extends": "firebase-foundation",
+      "developmentClient": false,
+      "env": {
+        "GYMCOACH_FOUNDATION_CHECK": "0",
+        "GYMCOACH_SANDBOX_UI": "1",
+        "EXPO_PUBLIC_AI_ENABLED": "false"
       }
     }
   },

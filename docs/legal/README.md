@@ -2,7 +2,7 @@
 
 These HTML fragments are prepared from the implemented app behavior. They have not been published or enabled as the app's legal URLs. They are drafts for owner review, not confirmation of legal or Google Play approval.
 
-The supplied page at https://myguide2tech.blogspot.com/p/privacy-policy.html loads successfully, but is a website-only Myguide2tech policy. It explicitly excludes other channels and does not describe GymCoach's fitness/health data, cloud accounts, AI processing, store billing or mobile ads. Its public contact address is `gauravrajput19790@gmail.com`; the drafts use that address. Confirm that this is the correct, monitored GymCoach support contact and that the developer identity matches the Play listing.
+The supplied page at https://myguide2tech.blogspot.com/p/privacy-policy.html loads successfully, but is a website-only Myguide2tech policy. It explicitly excludes other channels and does not describe GymCoach's fitness/health data, cloud accounts, AI processing, store billing or mobile ads. Its public contact address is `gauravlaunchroom@gmail.com`; the drafts use that address. Confirm that this is the correct, monitored GymCoach support contact and that the developer identity matches the Play listing.
 
 ## Publish
 

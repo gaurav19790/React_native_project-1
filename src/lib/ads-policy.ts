@@ -6,6 +6,15 @@ export function mayRequestAds(status: MembershipStatus, consent: boolean, active
 export function shouldUseTestAds(development: boolean, setting?: string) {
   return development || setting !== 'false';
 }
+export const REWARDED_AD_FREE_MS = 30 * 60 * 1000;
+export function earnedAdFreeUntil(status: MembershipStatus, owner: string, currentOwner: string, now: number) {
+  return status === 'free' && owner === currentOwner && Number.isFinite(now)
+    ? now + REWARDED_AD_FREE_MS : 0;
+}
+export function restoreAdFreeUntil(raw: string | null, now: number) {
+  const until = Number(raw);
+  return Number.isFinite(until) && until > now && until <= now + REWARDED_AD_FREE_MS ? until : 0;
+}
 export type AdLedger = {
   completions: number;
   lastCompletedDay: string;

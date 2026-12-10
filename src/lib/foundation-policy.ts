@@ -3,3 +3,8 @@ export function foundationProbeEnabled(value: unknown) {
   return config?.probe === true && config.environment === 'staging' &&
     config.projectId === 'gymcoach-19790-staging';
 }
+export function sandboxUiEnabled(value: unknown) {
+  const config = value as { sandboxUI?: unknown; environment?: unknown; projectId?: unknown } | undefined;
+  return config?.sandboxUI === true && config.environment === 'staging' &&
+    config.projectId === 'gymcoach-19790-staging';
+}

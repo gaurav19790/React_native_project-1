@@ -1,4 +1,5 @@
 import { z } from 'npm:zod@4';
+import { aiFeatureEnabled, AI_DISABLED_MESSAGE } from '../_shared/ai-policy.ts';
 import { authenticated, body, env, HttpError, json, serve } from '../_shared/http.ts';
 
 const context = z
@@ -34,6 +35,7 @@ const requestSchema = z.discriminatedUnion('action', [
 
 serve(async (req) => {
   const { admin, user } = await authenticated(req);
+  if (!aiFeatureEnabled(Deno.env.get('AI_ENABLED'))) throw new HttpError(AI_DISABLED_MESSAGE, 503);
   const parsed = requestSchema.safeParse(await body(req));
   if (!parsed.success)
     throw new HttpError('Review your profile and enable AI consent before requesting guidance.');

@@ -11,7 +11,7 @@ import {
   type ReactNode,
 } from 'react';
 import { AppState, Platform, Pressable, Text, View } from 'react-native';
-import type { InterstitialAd } from 'react-native-google-mobile-ads';
+import type { InterstitialAd, RewardedAd } from 'react-native-google-mobile-ads';
 import config from '../data/admob.json';
 import { getLocalDateKey } from '../data/default-profile';
 import {
@@ -22,28 +22,51 @@ import {
   recordAdShown,
   restoreAdLedger,
   shouldUseTestAds,
+  earnedAdFreeUntil,
+  restoreAdFreeUntil,
   type AdLedger,
 } from '../lib/ads-policy';
 import { useMembership } from './membership-provider';
 import { AdsContext, useWorkoutAds } from './ads-context';
 import { ui } from './ui';
-import { isFoundationProbe } from '../lib/foundation-mode';
+import { isFoundationProbe, isSandboxUI } from '../lib/foundation-mode';
+import { useSession } from './session-provider';
+import { watchRewardedAd } from '../lib/rewarded-ad';
 
 type SDK = typeof import('react-native-google-mobile-ads');
 type Consent = Awaited<ReturnType<SDK['AdsConsent']['gatherConsent']>>;
 const enabled =
   Platform.OS === 'android' && !isRunningInExpoGo() && !isFoundationProbe;
-const testAds = shouldUseTestAds(__DEV__, process.env.EXPO_PUBLIC_ADMOB_USE_TEST_ADS);
+const testAds = shouldUseTestAds(__DEV__ || isSandboxUI, process.env.EXPO_PUBLIC_ADMOB_USE_TEST_ADS);
 const ledgerKey = 'gymcoach:ads:frequency:v1';
 const Runtime = createContext<{
   sdk: SDK | null;
   ready: boolean;
   privacyRequired: boolean;
   openPrivacy: () => Promise<void>;
-}>({ sdk: null, ready: false, privacyRequired: false, openPrivacy: async () => {} });
+  rewardEligible: boolean;
+  rewardUntil: number;
+  rewardBusy: boolean;
+  rewardMessage: string;
+  requestReward: () => void;
+}>({ sdk: null, ready: false, privacyRequired: false, openPrivacy: async () => {},
+  rewardEligible: false, rewardUntil: 0, rewardBusy: false, rewardMessage: '', requestReward: () => {} });
 
 export function AdsProvider({ children }: { children: ReactNode }) {
   const { status } = useMembership();
+  const { session } = useSession();
+  const owner = session?.user.id ?? 'guest';
+  const ownerRef = useRef(owner);
+  const statusRef = useRef(status);
+  const [reward, setReward] = useState({ owner: '', until: 0, loaded: false });
+  const [clock, setClock] = useState(Date.now);
+  const [rewardBusy, setRewardBusy] = useState(false);
+  const [rewardMessage, setRewardMessage] = useState('');
+  const rewardInFlight = useRef(false);
+  const disposeReward = useRef<(() => void) | null>(null);
+  const rewardKey = `gymcoach:ads:reward:v1:${owner}`;
+  const rewardLoaded = reward.owner === owner && reward.loaded;
+  const rewardUntil = reward.owner === owner && reward.until > clock ? reward.until : 0;
   const [screenActive, setScreenActive] = useState(false);
   const [foreground, setForeground] = useState(AppState.currentState === 'active');
   const [runtime, setRuntime] = useState<{ sdk: SDK; consent: Consent } | null>(null);
@@ -63,14 +86,32 @@ export function AdsProvider({ children }: { children: ReactNode }) {
   const actionBusy = useRef(false);
   const allowed = enabled && screenActive && foreground && status === 'free' && !privacyOpen;
   const ready =
-    allowed &&
+    allowed && rewardLoaded && !rewardUntil &&
     mayRequestAds(status, consentReady && Boolean(runtime?.consent.canRequestAds), foreground);
   useLayoutEffect(() => {
     allowedRef.current = ready;
-  }, [ready]);
+    ownerRef.current = owner;
+    statusRef.current = status;
+  }, [ready, owner, status]);
+  useEffect(() => {
+    let alive = true;
+    void AsyncStorage.getItem(rewardKey).then((raw) => {
+      if (alive) {
+        setRewardMessage('');
+        setReward({ owner, loaded: true, until: restoreAdFreeUntil(raw, Date.now()) });
+      }
+    }).catch(() => { if (alive) setRewardMessage('Ads paused while device storage is unavailable.'); });
+    return () => { alive = false; disposeReward.current?.(); };
+  }, [owner, rewardKey]);
+  useEffect(() => {
+    if (!rewardUntil) return;
+    const timer = setTimeout(() => setClock(Date.now()), Math.max(0, rewardUntil - Date.now()));
+    return () => clearTimeout(timer);
+  }, [rewardUntil]);
   useEffect(() => {
     const event = AppState.addEventListener('change', (state) => {
       setForeground(state === 'active');
+      setClock(Date.now());
       if (state !== 'active') {
         allowedRef.current = false;
         consent.current = null;
@@ -161,10 +202,11 @@ export function AdsProvider({ children }: { children: ReactNode }) {
       adLoaded.current = false;
       interstitial.current = null;
       showing.current = false;
+      ad.destroy();
     };
   }, [ready, runtime]);
   const workoutCompleted = useCallback(async () => {
-    if (!allowedRef.current || !ledgerReady.current || actionBusy.current || showing.current)
+    if (!allowedRef.current || !ledgerReady.current || actionBusy.current || showing.current || rewardInFlight.current)
       return;
     actionBusy.current = true;
     try {
@@ -194,6 +236,56 @@ export function AdsProvider({ children }: { children: ReactNode }) {
       actionBusy.current = false;
     }
   }, [startedAt]);
+  const requestReward = () => {
+    if (!ready || !runtime || !allowedRef.current || rewardInFlight.current || showing.current) return;
+    rewardInFlight.current = true;
+    showing.current = true;
+    setRewardBusy(true);
+    setRewardMessage('');
+    const { sdk } = runtime;
+    let ad: RewardedAd;
+    try {
+      ad = sdk.RewardedAd.createForAdRequest(
+        testAds ? sdk.TestIds.REWARDED : config.android.rewarded,
+        { requestNonPersonalizedAdsOnly: true },
+      );
+    } catch {
+      rewardInFlight.current = false;
+      showing.current = false;
+      setRewardBusy(false);
+      setRewardMessage('Rewarded ad unavailable. Try again later.');
+      return;
+    }
+    disposeReward.current = watchRewardedAd({
+      ad: {
+        listen: (event, callback) => {
+          if (event === 'loaded') return ad.addAdEventListener(sdk.RewardedAdEventType.LOADED, callback);
+          if (event === 'earned') return ad.addAdEventListener(sdk.RewardedAdEventType.EARNED_REWARD, callback);
+          return ad.addAdEventListener(event === 'closed' ? sdk.AdEventType.CLOSED : sdk.AdEventType.ERROR, callback);
+        },
+        load: () => ad.load(), show: () => ad.show(), destroy: () => ad.destroy(),
+      },
+      mayShow: () => allowedRef.current && ownerRef.current === owner && statusRef.current === 'free',
+      onEarn: () => {
+        const until = earnedAdFreeUntil(statusRef.current, owner, ownerRef.current, Date.now());
+        if (!until) return;
+        setClock(Date.now());
+        setReward({ owner, until, loaded: true });
+        void AsyncStorage.setItem(rewardKey, String(until)).catch(() => {
+          if (ownerRef.current === owner) setRewardMessage('Ad-free time is active for this session; saving it failed.');
+        });
+      },
+      onFinish: (result) => {
+        rewardInFlight.current = false;
+        showing.current = false;
+        setRewardBusy(false);
+        disposeReward.current = null;
+        if (ownerRef.current !== owner || result === 'canceled') return;
+        if (result === 'unavailable') setRewardMessage('Rewarded ad unavailable. Try again later; tracking stays free.');
+        if (result === 'closed') setRewardMessage('No reward earned. Complete the ad to unlock 30 minutes without ads.');
+      },
+    });
+  };
   const openPrivacy = async () => {
     if (!runtime || privacyOpen) return;
     allowedRef.current = false;
@@ -222,6 +314,8 @@ export function AdsProvider({ children }: { children: ReactNode }) {
           ready,
           privacyRequired: runtime?.consent.privacyOptionsRequirementStatus === 'REQUIRED',
           openPrivacy,
+          rewardEligible: allowed && rewardLoaded && consentReady && Boolean(runtime?.consent.canRequestAds),
+          rewardUntil, rewardBusy, rewardMessage, requestReward,
         }}
       >
         {children}
@@ -250,7 +344,8 @@ export function FreeUserAdBanner({ visible }: { visible: boolean }) {
     const retry = setTimeout(() => setFailed(false), 45000);
     return () => clearTimeout(retry);
   }, [failed, visible, ready]);
-  if (!visible || !ready || !sdk || failed) return null;
+  if (!visible) return null;
+  if (!ready || !sdk || failed) return <RewardedAdControl />;
   const Banner = sdk.BannerAd;
   return (
     <View
@@ -271,6 +366,28 @@ export function FreeUserAdBanner({ visible }: { visible: boolean }) {
         requestOptions={{ requestNonPersonalizedAdsOnly: true }}
         onAdFailedToLoad={() => setFailed(true)}
       />
+      <RewardedAdControl />
+    </View>
+  );
+}
+function RewardedAdControl() {
+  const { rewardEligible, rewardUntil, rewardBusy, rewardMessage, requestReward } = useContext(Runtime);
+  if (!rewardEligible) return null;
+  return (
+    <View style={[ui.card, { marginTop: 12 }]}>
+      {rewardUntil ? (
+        <Text accessibilityRole="text" style={ui.body}>
+          Ads paused until {new Date(rewardUntil).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}.
+        </Text>
+      ) : (
+        <>
+          <Pressable accessibilityRole="button" disabled={rewardBusy} style={ui.secondary} onPress={requestReward}>
+            <Text style={ui.secondaryText}>{rewardBusy ? 'Loading rewarded ad…' : 'Watch an ad · 30 minutes ad-free'}</Text>
+          </Pressable>
+          <Text style={ui.caption}>Optional. Complete the ad to pause banner and interstitial ads on this account and device for 30 minutes.</Text>
+        </>
+      )}
+      {rewardMessage ? <Text accessibilityRole="alert" style={ui.message}>{rewardMessage}</Text> : null}
     </View>
   );
 }

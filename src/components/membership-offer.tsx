@@ -111,7 +111,7 @@ export default function MembershipOffer({
         if (membership?.active) {
           await refreshMembership();
           setSubscribed(true);
-          setNotice('Coach Plus is active. Your account now includes 60 AI requests per month.');
+          setNotice('Coach Plus is active. Ads are removed for this account.');
         }
         return;
       }
@@ -166,15 +166,14 @@ export default function MembershipOffer({
               close.
             </Text>
             <Text style={[ui.body, { color: '#c4d1b8' }]}>
-              Your starter plan is yours to keep. Coach Plus gives you more room for AI guidance as
-              your goals evolve.
+              Coach Plus removes banner and workout-completion ads. Core workout and nutrition tracking stays free.
             </Text>
           </View>
-          <Text style={ui.title}>A little extra guidance.</Text>
+          <Text style={ui.title}>Your routine, without ads.</Text>
           {[
             [
-              '60 AI requests / month',
-              'Meal estimates, form-photo observations, goals, and workout suggestions.',
+              'Core tools stay free',
+              'Workout plans, exercise instructions and manual food tracking stay available on Starter.',
             ],
             [
               'An ad-free routine',
@@ -182,7 +181,7 @@ export default function MembershipOffer({
             ],
             [
               'You stay in control',
-              'Review suggestions before saving. Manage or cancel your subscription anytime.',
+              'Manage or cancel your subscription anytime. Your subscription removes ads; it does not include AI services.',
             ],
           ].map(([title, detail]) => (
             <View key={title} style={{ flexDirection: 'row', gap: 13 }}>
@@ -339,13 +338,11 @@ export default function MembershipOffer({
             <Text style={ui.secondaryText}>Continue with Starter — free</Text>
           </Pressable>
           <Text style={ui.caption}>
-            Starter includes workout and meal tracking, the exercise library, saved workouts, and 3
-            AI requests per month when signed in.{' '}
+            Starter includes workout and meal tracking, the exercise library and saved workouts. AI features are off in this release.{' '}
             {native
               ? 'Store confirmation shows any eligible introductory offer and renewal terms.'
               : 'No free trial is included in this offer.'}{' '}
-            Payment methods and applicable taxes appear at checkout. Failed AI attempts count toward
-            the monthly allowance.
+            Payment methods and applicable taxes appear at checkout.
           </Text>
           <View style={ui.row}>
             {privacyUrl?.startsWith('https://') && (

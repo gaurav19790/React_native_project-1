@@ -2,30 +2,10 @@ import AsyncStorage from '../lib/device-storage';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, INITIAL_STATE } from '../data/default-profile';
 import { supabase } from '../lib/supabase';
-import { restoreWorkouts } from '../lib/exercises';
-import { restoreTrainingLogs } from '../lib/training-log';
+import { restoreState } from '../lib/state-recovery';
 
 type Snapshot = { state: AppState; revision: number; dirty: boolean };
-export function restoreState(raw: Partial<AppState>): AppState {
-  const array = (v: unknown) => (Array.isArray(v) ? v : []);
-  return {
-    ...INITIAL_STATE,
-    ...raw,
-    savedWorkouts: restoreWorkouts(raw.savedWorkouts),
-    trainingLogs: restoreTrainingLogs(raw.trainingLogs),
-    activeWorkoutId: typeof raw.activeWorkoutId === 'string' ? raw.activeWorkoutId : null,
-    profile: { ...INITIAL_STATE.profile, ...raw.profile },
-    completedExercises: array(raw.completedExercises),
-    completedWorkoutDays: array(raw.completedWorkoutDays),
-    meals: array(raw.meals),
-    weighIns:
-      Array.isArray(raw.weighIns) && raw.weighIns.length ? raw.weighIns : INITIAL_STATE.weighIns,
-    challengeCheckIns: array(raw.challengeCheckIns),
-    onboardingComplete:
-      raw.onboardingComplete === true &&
-      Boolean(raw.profile?.name && raw.profile?.dateOfBirth && raw.profile?.city),
-  };
-}
+export { restoreState } from '../lib/state-recovery';
 export function useFitnessStore(userId?: string) {
   const key = userId ? `gymcoach:user:${userId}:v2` : 'fitform:mvp-state:v1';
   const [state, setState] = useState<AppState>(INITIAL_STATE);

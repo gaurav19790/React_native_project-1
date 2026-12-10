@@ -21,16 +21,15 @@ The free-first foundation scope is established. The owner authorized new project
 | Security tests | Two Firebase emulator suites passed, including cross-user rejection, malformed writes, entitlement escalation and production denial. |
 | Live staging | Temporary authentication and private write/read passed. Cross-user, guest and entitlement-write requests were denied. Temporary records and accounts were cleaned up. |
 | Production rules | **Passed on 10 December:** the CLI retry published the locked rules and indexes successfully. API readback confirms the release. A temporary authenticated account was denied reads and writes (HTTP 403) and removed successfully. |
-| Native runtime proof | First cloud build failed because Firebase Auth 25 carries Kotlin 2.4 metadata, while Expo 58 compiles with Kotlin 2.2.10. All three Firebase modules are aligned to 26.4.2, which ships Android BoM 34.18.0. Replacement EAS build `03b30d90-dd6a-4395-8240-309a8b944ca8` succeeded. Its APK was inspected (separate package `com.gaurav19790.gymcoach.foundation`, target API 36) and installed on the connected Samsung phone. Native Firebase result remains pending; installation alone is not runtime proof. |
+| Native runtime proof | Passed on physical Samsung Android 14 phone. EAS build 03b30d90-dd6a-4395-8240-309a8b944ca8 succeeded; separate package targets API 36. Native log confirms authentication, private save/read, cross-user denial, entitlement-write denial and cleanup. |
 
 ## Recovery resource
 
 One replacement production candidate was created to test whether the rules error was project-specific. It failed at the same ruleset-creation step. It is named **GymCoach Recovery Unused**, project ID `gymcoach-19790-live`; billing is disabled. It is not selected by `.firebaserc`, the app or the active foundation manifest. No existing project was deleted.
 
-## What remains before Step 1 can be closed
+## Foundation closure
 
-1. Complete the separate native test build, install it on the connected phone, verify Firebase initialization/auth/private data access, and record cleanup.
-2. Disable temporary staging anonymous sign-in after the native check. Customer Google sign-in and account migration remain Step 2.
+Planning and native foundation checks passed. Temporary staging anonymous sign-in is being disabled and must be confirmed before closure. Customer Google sign-in and account migration remain Step 2.
 
 App Check enforcement and crash monitoring must be established before customer rollout; they are not claimed by the current tests. Paid Cloud Functions, Storage and AI remain disabled. The existing Supabase app and Play release have not been migrated or replaced.
 
@@ -46,5 +45,4 @@ The retry on 10 December succeeded without changing the rules or upgrading billi
 
 ## Current working folder
 
-The owner relocated the project to `D:\fitness`. Git HEAD matches the verified foundation source (`12e81e4` before this report update). Continue development there. An earlier verified copy at `D:\Projects\GymCoach` is retained; its local Android bundle returned HTTP 200. Do not maintain two active source copies. The phone test server for `D:\fitness` is still starting; owner screen feedback was requested.
-
+The owner relocated the project to `D:\fitness`. Git HEAD matches the verified foundation source (`12e81e4` before this report update). Continue development there. An earlier verified copy at `D:\Projects\GymCoach` is retained; its local Android bundle returned HTTP 200. Do not maintain two active source copies. The D-drive test server now serves the Android bundle successfully. Restarting the separate test app resolved the connection error and produced the native Firebase pass result.

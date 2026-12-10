@@ -6,7 +6,7 @@
     "indexes": "firebase/firestore.indexes.json"
   },
   "auth": {
-    "providers": { "anonymous": true, "emailPassword": true }
+    "providers": { "anonymous": false, "emailPassword": true }
   },
   "emulators": {
     "auth": { "host": "127.0.0.1", "port": 9099 },

@@ -28,6 +28,7 @@ assert.equal(production.auth.providers.anonymous, false);
 assert.equal(production.auth.providers.emailPassword, true);
 for (const path of ['firebase.json', 'firebase.staging.json']) {
   const config = read(path);
+  assert.equal(config.auth.providers.anonymous, false, 'Temporary guest sign-in must be disabled after foundation checks.');
   assert.equal(config.functions, undefined, 'No paid Cloud Functions deploy target allowed.');
   assert.equal(config.storage, undefined, 'No Cloud Storage provisioning on Spark.');
   for (const service of ['auth', 'firestore']) assert.equal(config.emulators[service].host, '127.0.0.1');

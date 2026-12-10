@@ -75,7 +75,7 @@ $env:GYMCOACH_FOUNDATION_CHECK='1'
 npx expo prebuild --platform android --no-install
 ```
 
-The native probe needs a fresh staging test installation and an internet connection. Temporary anonymous sign-in should be disabled again after testing. Do not enable the probe on an installation with a real Firebase user; it deliberately refuses that case.
+The native probe needs a fresh staging test installation and an internet connection. Anonymous sign-in is disabled in both committed deployment configurations. To rerun the live probe, temporarily enable anonymous sign-in in staging only, run the probe, then disable it in Firebase Console and verify the cloud setting. The current CLI deployment only enabled selected providers; false in the deployment file did not switch off an already enabled provider. Do not commit the temporary enablement. Do not enable the probe on an installation with a real Firebase user; it deliberately refuses that case.
 
 Production locking configuration:
 

@@ -2,7 +2,7 @@
 
 These HTML fragments are prepared from the implemented app behavior. They have not been published or enabled as the app's legal URLs. They are drafts for owner review, not confirmation of legal or Google Play approval.
 
-The supplied page at https://myguide2tech.blogspot.com/p/privacy-policy.html loads successfully, but is a website-only Myguide2tech policy. It explicitly excludes other channels and does not describe GymCoach's fitness/health data, cloud accounts, AI processing, store billing or mobile ads. Its public contact address is `gauravlaunchroom@gmail.com`; the drafts use that address. Confirm that this is the correct, monitored GymCoach support contact and that the developer identity matches the Play listing.
+The previous review of https://myguide2tech.blogspot.com/p/privacy-policy.html found a website-only Myguide2tech policy rather than an app-specific GymCoach policy. Do not configure it for this release without reconciling the actual app's data handling. The owner has confirmed operator **Gaurav Singh** and support **gauravlaunchroom@gmail.com** for these drafts.
 
 ## Publish
 
@@ -17,7 +17,7 @@ Keep the website policy if the blog still needs it. A dedicated app policy avoid
 
 ## Firebase release review — 12 December 2026
 
-Privacy and deletion HTML still contain legacy Supabase/AI statements and are explicitly marked unsafe to publish. Reconcile them against [the Firebase handoff](../planning/FIREBASE_CUSTOMER_HANDOFF.md): Firebase Auth/Firestore, AI off, optional Crashlytics, retained deletion marker, and no automatic RevenueCat deletion. Confirm provider-deletion support procedures, operator identity, effective date and actual retention periods before publishing. These files are not configured as live policies.
+Drafts now describe Firebase Auth/Firestore, AI off, optional Crashlytics, the retained deletion marker and no automatic RevenueCat deletion. Owner confirmed public operator **Gaurav Singh** and support **gauravlaunchroom@gmail.com**. Confirm provider-deletion support procedures, effective date and actual retention periods before publishing. These files are not configured as live policies. See [the Firebase handoff](../planning/FIREBASE_CUSTOMER_HANDOFF.md).
 
 ## Remaining payment setup observed
 

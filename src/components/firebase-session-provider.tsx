@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { AppState } from 'react-native';
-import { observeAccount, reloadAccountUser } from '../lib/account-auth';
+import { logoutAccount, observeAccount, reloadAccountUser } from '../lib/account-auth';
+import { invalidAccountSession } from '../lib/session-policy';
 import type { AccountSession, AccountUser } from '../lib/account-types';
 import { firebaseErrorMessage } from '../lib/firebase-errors';
 import { disconnectStore, initializeStore } from '../lib/store-billing';
@@ -15,12 +16,23 @@ export default function FirebaseSessionProvider({ children }: { children: React.
   const [verificationEmail, setVerificationEmail] = useState<string | null>(null);
   const update = useCallback((user: AccountUser | null) => {
     setVerificationEmail(user && !user.emailVerified ? user.email : null);
-    setSession(user?.emailVerified ? { user: { id: user.id, email: user.email ?? undefined } } : null);
+    setSession(user?.emailVerified ? { user: { id: user.id, email: user.email ?? undefined,
+      displayName: user.displayName ?? undefined } } : null);
     setLoading(false);
     setAuthError('');
     if (user?.emailVerified) setDemo(false);
   }, []);
-  const reloadAccount = useCallback(async () => { update(await reloadAccountUser()); }, [update]);
+  const reloadAccount = useCallback(async () => {
+    try { update(await reloadAccountUser()); }
+    catch (error) {
+      if (!invalidAccountSession(error)) throw error;
+      try { await logoutAccount(); } finally {
+        update(null);
+        setDemo(false);
+        setAuthError('Your session has ended. Sign in again to continue.');
+      }
+    }
+  }, [update]);
   useEffect(() => {
     let alive = true;
     let stop: (() => void) | undefined;

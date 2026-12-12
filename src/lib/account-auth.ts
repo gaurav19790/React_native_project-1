@@ -6,6 +6,7 @@ import { firebaseApp } from './firebase-client';
 import type { AccountUser } from './account-types';
 const auth = () => getAuth(firebaseApp());
 const map = (user: User | null): AccountUser | null => user ? ({ id: user.uid, email: user.email,
+  displayName: user.displayName,
   emailVerified: user.emailVerified, providers: user.providerData.map((item) => item.providerId) }) : null;
 export const currentAccount = async () => map(auth().currentUser);
 export async function observeAccount(listener: (user: AccountUser | null) => void) {
@@ -28,7 +29,11 @@ export async function reloadAccountUser() {
   if (user) { await reload(user); await getIdToken(user, true); }
   return map(auth().currentUser);
 }
-export const googleAccountLogin = () => signInWithPopup(auth(), new GoogleAuthProvider()).then(() => {});
+export const googleAccountLogin = () => {
+  const provider = new GoogleAuthProvider();
+  provider.setCustomParameters({ prompt: 'select_account' });
+  return signInWithPopup(auth(), provider).then(() => {});
+};
 export async function linkGoogleAccount() {
   const user = auth().currentUser;
   if (!user) throw new Error('Sign in first.');

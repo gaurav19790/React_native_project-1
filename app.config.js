@@ -20,11 +20,15 @@ module.exports = ({ config }) => {
   if (sdk.project_info.project_id !== selected.projectId ||
       !sdk.client.some((client) => client.client_info.android_client_info.package_name === androidPackage))
     throw new Error('Firebase configuration does not match the selected project and Android package.');
+  // Phone-only fixtures do not need additional emulator/32-bit native builds.
+  const basePlugins = base.plugins.map((plugin) => fixture && Array.isArray(plugin) && plugin[0] === 'expo-build-properties'
+    ? [plugin[0], { ...plugin[1], android: { ...plugin[1].android, buildArchs: ['arm64-v8a'] } }]
+    : plugin);
   return {
     ...base,
     name: fixture ? 'GymCoach Test' : base.name,
     android: { ...base.android, package: androidPackage, googleServicesFile, ...(fixture ? { versionCode: 1 } : {}) },
-    plugins: [...base.plugins, '@react-native-firebase/app', '@react-native-firebase/auth', '@react-native-google-signin/google-signin',
+    plugins: [...basePlugins, '@react-native-firebase/app', '@react-native-firebase/auth', '@react-native-google-signin/google-signin',
       '@react-native-firebase/crashlytics', '@react-native-firebase/app-check'],
     extra: {
       ...base.extra,

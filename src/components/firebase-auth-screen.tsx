@@ -78,6 +78,7 @@ export default function FirebaseAuthScreen() {
               {mode !== 'reset' && <Pressable accessibilityRole="button" disabled={busy} style={ui.secondary} onPress={() => void run(googleAccountLogin)}>
                 <Text style={ui.secondaryText}>Continue with Google</Text>
               </Pressable>}
+              {mode !== 'reset' && <Text style={ui.caption}>Choose the Google account you want to use. Google handles its authentication securely.</Text>}
               <Pressable accessibilityRole="button" disabled={busy} onPress={() => { setMode(mode === 'login' ? 'signup' : 'login'); setMessage(''); }}>
                 <Text style={ui.link}>{mode === 'login' ? 'New here? Create an account' : 'Already a member? Sign in'}</Text>
               </Pressable>

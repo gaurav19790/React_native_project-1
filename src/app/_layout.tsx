@@ -1,4 +1,5 @@
 import { Stack } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { SessionProvider } from '../components/session-provider';
 import { MembershipProvider } from '../components/membership-provider';
@@ -9,6 +10,7 @@ import { DiagnosticsInitializer } from '../components/diagnostics-initializer';
 export default function RootLayout() {
   return (
     <SafeAreaProvider>
+      <StatusBar style="dark" />
       <FirebaseFoundationProbe />
       <DiagnosticsInitializer />
       <SessionProvider>

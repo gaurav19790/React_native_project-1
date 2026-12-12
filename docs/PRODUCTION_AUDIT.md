@@ -40,15 +40,24 @@ These are feature comparisons, not evidence of greater accuracy, results or cust
 | Check | Result / scope |
 | --- | --- |
 | Initial source baseline | TypeScript, lint and 41 tests passed. |
-| Updated source | Final 12 December TypeScript, lint and all 59 tests passed with the Firebase customer implementation and diagnostics integration. |
+| Updated source | Follow-up 12 December TypeScript, lint and all 62 tests passed, including Google profile prefilling and invalid-session handling. |
 | Production web browser flows | Final 12 December export passed all 20 desktop/mobile-layout tests. Auth endpoints were mocked, so these do not establish real Google login or email delivery. |
+| Login follow-up browser checks | All six focused desktop/mobile auth checks passed after Google profile and account-selection changes. Verified identity prefills a blank name and shows email; birth date remains empty for the user to supply. Google popup/account-picker behavior still requires the replacement native APK. |
 | Customer security rules | Three emulator suites passed, including ownership, unverified access, revisions and deletion replay. Customer rules deployed only to staging. |
 | Existing backend access | 20 public access checks passed; anonymous/invalid-token user endpoints rejected. Does not prove signed-in journeys. |
 | Firebase native foundation | Physical Android auth, private write/read, cross-user denial, entitlement-write denial and cleanup passed. |
+| Minified customer APK | EAS build `f28f0bd6-067a-4b8c-90e9-9dc5738b4a80` succeeded. Signature/package/API36, 16KB ZIP alignment and 74 packaged 64-bit ELF libraries passed. Installed fixture on the physical Samsung phone; cold launch showed the customer login screen, process stayed alive, and scoped logs showed no startup exceptions. Actual Google login, customer sync, ad rewards and crash-report receipt remain separate checks. |
+| Google user and cloud presence | Owner confirmed Google login reaches onboarding on the minified APK. Read-only Auth API check found one verified Google user with name/email in staging and zero production users. Firestore field-mask check confirmed one account and one fitness snapshot at revision 1 without reading the health payload. Later workout/food persistence still needs verification. |
 | Production Firestore boundary | Locked rules deployed and authenticated read/write denial verified. New customer paths must be tested before opening them. |
 | Rewarded ads | Event/controller and policy tests pass. Actual Google SDK impression/reward and native paid-user suppression still need device proof. |
 
 ## Remaining release gates
+
+Dependency audit on 12 December reports three moderate findings (`react-native-svg` → `css-select` → `css-what`), with no high/critical findings. The suggested automatic fix downgrades `react-native-svg` to 10.0.0 and is not safe to apply blindly to this Expo/RN stack. The application does not load user-supplied SVG/CSS selectors; review reachability and a compatible upstream fix before release. EAS doctor also recommends five newer Expo package versions; the installed versions match the locked Expo 58.1.2 bundled manifest. Evaluate that patch set as a separate validated change.
+
+The fixture showed low-contrast status-bar icons on its light background. A dark status-bar style is now set in source; this small visual correction is not included in the downloaded fixture and must be checked in the next candidate. R8 reported Google Play Services Auth stack-map warnings without failing the build. Owner confirmed Google sign-in worked on that minified fixture; retain the warnings for follow-up when updating the native stack.
+
+Owner feedback identified missing Google-name autofill and confusing account reuse. Source now carries the Google display name into a blank onboarding name, displays signed-in email/identity, requests account selection on fresh Google login, clears Google SDK state on logout, and ends disabled/revoked sessions while retaining offline access on network errors. A valid persisted Firebase session remains signed in when reopening the app. These follow-up changes need their own updated APK/device verification; the previous APK does not contain them.
 
 The current Firebase design uses a bounded 200,000-character private JSON snapshot per account, with revisions and an encrypted native offline cache. It does not provide unlimited history. Deletion removes authentication and the fitness snapshot while retaining a minimal UID/deletion tombstone to block stale-session recreation. RevenueCat and store financial records are not automatically erased by this client flow. Public legal drafts must match these behaviors before publication. Production still selects the legacy backend and locked Firestore rules until staging validation and an explicit cutover.
 

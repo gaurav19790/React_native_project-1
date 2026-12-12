@@ -27,6 +27,7 @@ import {
 } from '../lib/fitness-goals';
 import { callService } from '../lib/supabase';
 import { useSession } from './session-provider';
+import { prefillAccountName } from '../lib/account-profile';
 import { ui } from './ui';
 
 const steps = [
@@ -65,7 +66,7 @@ export default function PersonalOnboarding({
 }) {
   const { session } = useSession();
   const draftKey = `gymcoach:onboarding:${session?.user.id ?? 'demo'}`;
-  const [draft, setDraft] = useState(initialProfile);
+  const [draft, setDraft] = useState(() => prefillAccountName(initialProfile, session?.user.displayName));
   const [step, setStep] = useState(0);
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState('');
@@ -87,18 +88,21 @@ export default function PersonalOnboarding({
         if (raw && active) {
           try {
             const saved = JSON.parse(raw);
-            setDraft({ ...initialProfile, ...saved.profile });
+            setDraft(prefillAccountName({ ...initialProfile, ...saved.profile }, session?.user.displayName));
             setStep(Math.max(0, Math.min(5, Number(saved.step) || 0)));
           } catch {}
         }
       })
       .finally(() => {
-        if (active) setLoaded(true);
+        if (active) {
+          setDraft(current => prefillAccountName(current, session?.user.displayName));
+          setLoaded(true);
+        }
       });
     return () => {
       active = false;
     };
-  }, [draftKey, initialProfile]);
+  }, [draftKey, initialProfile, session?.user.displayName]);
   useEffect(() => {
     if (loaded)
       AsyncStorage.setItem(draftKey, JSON.stringify({ profile: draft, step })).catch(() => {});
@@ -320,7 +324,9 @@ export default function PersonalOnboarding({
             </Text>
             {step === 0 && (
               <>
+                {session?.user.email && <Text style={ui.caption}>Signed in as {session.user.email}</Text>}
                 {text('What should we call you?', 'name', 'Your name')}
+                <Text style={ui.caption}>Google can supply your name and email. Enter your birth date and fitness details below.</Text>
                 {text('Date of birth', 'dateOfBirth', 'YYYY-MM-DD')}
                 <Text style={ui.caption}>For adults aged 18 and over.</Text>
                 <View style={ui.row}>

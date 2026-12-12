@@ -55,7 +55,9 @@ export default function FirebaseAccountPanel({ state, syncStatus, onSync }: {
       <MembershipOffer visible={offer} onClose={() => setOffer(false)} name={state.profile.name}
         onAccount={() => { setOffer(false); setDemo(false); }} />
       <Text style={ui.title}>Your account</Text>
+      {session?.user.displayName && <Text style={ui.label}>{session.user.displayName}</Text>}
       <Text style={ui.body}>{session?.user.email ?? 'Local demo'}</Text>
+      {session && <Text style={ui.caption}>Verified account{providers.includes('google.com') ? ' · Google sign-in' : ''}</Text>}
       <Text style={ui.caption}>{syncStatus}</Text>
       <AdsPrivacyControl />
       <DiagnosticsControl />
@@ -81,7 +83,7 @@ export default function FirebaseAccountPanel({ state, syncStatus, onSync }: {
         {!providers.includes('google.com') && <Pressable accessibilityRole="button" disabled={busy} onPress={() => void run(async () => {
           await linkGoogleAccount(); setProviders((await currentAccount())?.providers ?? []); setMessage('Google linked to this account. Your data stays in the same account.');
         })}><Text style={ui.link}>Link Google account</Text></Pressable>}
-        <Pressable accessibilityRole="button" disabled={busy} onPress={() => void run(logoutAccount)}><Text style={ui.link}>Sign out</Text></Pressable>
+        <Pressable accessibilityRole="button" disabled={busy} onPress={() => void run(logoutAccount)}><Text style={ui.link}>Sign out / switch account</Text></Pressable>
       </> : <>
         <Text style={ui.body}>Create an account to sync across devices. Your local plan can be imported after sign-in.</Text>
         <Pressable accessibilityRole="button" style={ui.button} onPress={() => setDemo(false)}><Text style={ui.buttonText}>Go to account setup →</Text></Pressable>

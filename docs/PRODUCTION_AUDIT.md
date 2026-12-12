@@ -41,7 +41,7 @@ These are feature comparisons, not evidence of greater accuracy, results or cust
 | --- | --- |
 | Initial source baseline | TypeScript, lint and 41 tests passed. |
 | Updated source | Final 12 December TypeScript, lint and all 59 tests passed with the Firebase customer implementation and diagnostics integration. |
-| Production web browser flows | 20 desktop/mobile-layout tests passed against the Firebase staging web export; final export rerun pending. Auth endpoints were mocked, so these do not establish real Google login or email delivery. |
+| Production web browser flows | Final 12 December export passed all 20 desktop/mobile-layout tests. Auth endpoints were mocked, so these do not establish real Google login or email delivery. |
 | Customer security rules | Three emulator suites passed, including ownership, unverified access, revisions and deletion replay. Customer rules deployed only to staging. |
 | Existing backend access | 20 public access checks passed; anonymous/invalid-token user endpoints rejected. Does not prove signed-in journeys. |
 | Firebase native foundation | Physical Android auth, private write/read, cross-user denial, entitlement-write denial and cleanup passed. |

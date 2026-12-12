@@ -9,7 +9,8 @@ Updated 12 December 2026. Android release remains blocked pending real-device an
 - Downloaded staging test Android SDK configuration after enabling Google, including the public web OAuth client. No private OAuth secrets belong in the app.
 - Customer auth, verified-email gate, private sync, export, reauthentication and deletion implemented behind `EXPO_PUBLIC_ACCOUNT_BACKEND=firebase`.
 - Three customer security-rule emulator suites passed. Staging rules deployed; no production customer access opened.
-- Source checks: TypeScript, lint and 59 tests passed. Earlier staging web export passed 20 browser checks with mocked auth requests.
+- Final 12 December checks: TypeScript, lint and 59 tests passed. Fresh staging web export passed all 20 browser checks with mocked auth requests.
+- Minified Android customer-preview build: `f28f0bd6-067a-4b8c-90e9-9dc5738b4a80`, submitted within the included free EAS allowance. Native result and device checks still pending.
 - `firebase-customer-preview` builds the separate `com.gaurav19790.gymcoach.foundation` test package. Google test ads only; production RevenueCat purchases disabled.
 
 ## Test order

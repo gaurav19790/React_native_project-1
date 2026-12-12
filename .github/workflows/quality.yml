@@ -16,6 +16,11 @@ jobs:
       EXPO_NO_TELEMETRY: '1'
       EXPO_PUBLIC_REVENUECAT_USE_TEST_STORE: 'false'
       EXPO_PUBLIC_ADMOB_USE_TEST_ADS: 'true'
+      EXPO_PUBLIC_AI_ENABLED: 'false'
+      EXPO_PUBLIC_ACCOUNT_BACKEND: firebase
+      GYMCOACH_FIREBASE_ENV: staging
+      GYMCOACH_STAGING_APP: '1'
+      E2E_EXPORT_DIR: dist
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -33,6 +38,9 @@ jobs:
           distribution: temurin
           java-version: '21'
       - run: npm run test:firebase-rules
+      - run: npm run test:firebase-customers
       - run: npm run build:web
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
       - run: npm run build:native-bundles
 # No deployments, production secrets, or cloud billing changes run in CI.

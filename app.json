@@ -45,6 +45,8 @@
         {
           "android": {
             "targetSdkVersion": 36,
+            "enableMinifyInReleaseBuilds": true,
+            "enableShrinkResourcesInReleaseBuilds": true,
             "extraProguardRules": "# WorkManager/Room instantiate these entry points through reflection.\n# AGP 9 / R8 full mode can remove no-arg constructors under older consumer rules.\n-keep class androidx.work.impl.WorkDatabase { *; }\n-keep class androidx.work.impl.WorkDatabase_Impl { *; }\n-keep class androidx.work.OverwritingInputMerger { public <init>(); }\n-keep class androidx.work.ArrayCreatingInputMerger { public <init>(); }\n"
           }
         }

@@ -10,6 +10,8 @@ import {
 import { syncStoreMembership } from '../lib/store-billing';
 import { supabase } from '../lib/supabase';
 import { useSession } from './session-provider';
+import { FIREBASE_ACCOUNTS } from '../lib/account-mode';
+import { isStagingApp } from '../lib/foundation-mode';
 
 const Context = createContext<{ status: MembershipStatus; refresh: () => Promise<void> }>({
   status: 'unknown',
@@ -37,6 +39,15 @@ export function MembershipProvider({ children }: { children: React.ReactNode }) 
         return;
       }
       try {
+        if (FIREBASE_ACCOUNTS) {
+          if (isStagingApp) { setSnapshot({ owner, status: 'free' }); return; } // Test package: no real purchases exist.
+          const store = Platform.OS === 'web' ? null : await syncStoreMembership(session.user.id);
+          if (request !== generation.current) return;
+          const next = Platform.OS === 'web' ? 'free' : store ? membershipStatus(null, store) : 'unknown';
+          if (next === 'paid') clearPendingMembership(session.user.id);
+          setSnapshot({ owner, status: next === 'free' && hasPendingMembership(session.user.id) ? 'unknown' : next });
+          return;
+        }
         if (!supabase) return;
         if (Platform.OS !== 'web' && verifyStore) await syncStoreMembership(session.user.id);
         const [stripe, store] = await Promise.all([

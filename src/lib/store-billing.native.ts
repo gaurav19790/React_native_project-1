@@ -5,7 +5,10 @@ import { callService, supabase } from './supabase';
 import type { StoreMembership, StorePlan } from './store-billing-types';
 import { revenueCatApiKey } from './revenuecat-config';
 import { clearPendingMembership, membershipChanged } from './membership';
-import { isFoundationProbe, isSandboxUI } from './foundation-mode';
+import { isFoundationProbe, isSandboxUI, isStagingApp } from './foundation-mode';
+import { FIREBASE_ACCOUNTS } from './account-mode';
+import { currentAccount } from './account-auth';
+import { verifiedStoreMembership } from './store-entitlement';
 
 const useTestStore = process.env.EXPO_PUBLIC_REVENUECAT_USE_TEST_STORE === 'true';
 export const isStoreTestMode = __DEV__ && useTestStore;
@@ -28,12 +31,17 @@ function exclusive<T>(action: () => Promise<T>): Promise<T> {
   return next;
 }
 async function assertUser(userId: string) {
+  if (FIREBASE_ACCOUNTS) {
+    const user = await currentAccount();
+    if (!user?.emailVerified || user.id !== userId) throw new Error('Your account changed. Sign in and try again.');
+    return;
+  }
   const session = await supabase?.auth.getSession();
   if (!session?.data.session || session.data.session.user.id !== userId)
     throw new Error('Your account changed. Sign in and try again.');
 }
 async function configuredSdk(userId?: string) {
-  if (isFoundationProbe || isSandboxUI) throw new Error('Purchases are disabled in the isolated Android test app.');
+  if (isFoundationProbe || isSandboxUI || isStagingApp) throw new Error('Purchases are disabled in the isolated Android test app.');
   if (isRunningInExpoGo())
     throw new Error('Purchases require an installed development or release build, not Expo Go.');
   const apiKey = revenueCatApiKey(configuration);
@@ -41,7 +49,8 @@ async function configuredSdk(userId?: string) {
   const { default: sdk, LOG_LEVEL } = await import('react-native-purchases');
   if (!configured) {
     await sdk.setLogLevel(__DEV__ ? LOG_LEVEL.VERBOSE : LOG_LEVEL.WARN);
-    sdk.configure({ apiKey, appUserID: userId });
+    sdk.configure({ apiKey, appUserID: userId,
+      entitlementVerificationMode: sdk.ENTITLEMENT_VERIFICATION_MODE.INFORMATIONAL });
     configured = true;
   } else if (userId && (await sdk.getAppUserID()) !== userId) {
     packages = [];
@@ -56,7 +65,7 @@ async function sdkFor(userId: string) {
   return sdk;
 }
 export function initializeStore(): Promise<void> {
-  if (isFoundationProbe || isSandboxUI) return Promise.resolve();
+  if (isFoundationProbe || isSandboxUI || isStagingApp) return Promise.resolve();
   // Initialization can register the SDK before account setup. Purchases still
   // require a Supabase account and server verification of its entitlement.
   if (!configuration.testApiKey && !configuration.androidApiKey && !configuration.iosApiKey)
@@ -68,6 +77,13 @@ export function initializeStore(): Promise<void> {
 }
 async function verify(userId: string) {
   await assertUser(userId);
+  if (FIREBASE_ACCOUNTS) {
+    const sdk = await sdkFor(userId);
+    const result = verifiedStoreMembership(await sdk.getCustomerInfo());
+    await assertUser(userId);
+    if (result.active) clearPendingMembership(userId);
+    return result;
+  }
   // The backend retrieves RevenueCat directly; client entitlement flags never grant AI quota.
   const result = await callService<StoreMembership>('revenuecat-sync', {});
   await assertUser(userId);
@@ -129,7 +145,7 @@ export function restoreStorePurchases(userId: string): Promise<StoreMembership> 
   });
 }
 export function syncStoreMembership(userId: string): Promise<StoreMembership | null> {
-  if (isFoundationProbe || isSandboxUI) return Promise.resolve(null);
+  if (isFoundationProbe || isSandboxUI || isStagingApp) return Promise.resolve(null);
   if (isRunningInExpoGo())
     return Promise.resolve(null);
   if (!useTestStore && !configuration.androidApiKey && !configuration.iosApiKey)
@@ -176,8 +192,12 @@ export function disconnectStore(): Promise<void> {
   return exclusive(async () => {
     packages = [];
     // A newer sign-in may already have happened while a store sheet was open.
-    const session = await supabase?.auth.getSession();
-    if (session?.data.session || !configured) return;
+    if (FIREBASE_ACCOUNTS) {
+      if (await currentAccount() || !configured) return;
+    } else {
+      const session = await supabase?.auth.getSession();
+      if (session?.data.session || !configured) return;
+    }
     const { default: sdk } = await import('react-native-purchases');
     if (!(await sdk.isAnonymous())) await sdk.logOut();
   });

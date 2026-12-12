@@ -12,7 +12,12 @@
           "package_name": "com.gaurav19790.gymcoach"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "282223196272-tq4rv226upgvtib7v6vijv3q4kq6jbg2.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyDA1Tr2cvskuD_o8eVWGjPqTqQuEigMzIw"
@@ -20,7 +25,12 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "282223196272-tq4rv226upgvtib7v6vijv3q4kq6jbg2.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
         }
       }
     },
@@ -31,7 +41,20 @@
           "package_name": "com.gaurav19790.gymcoach.foundation"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "282223196272-faphdfqt7mtqoj9nodjd3ldq87eahffr.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.gaurav19790.gymcoach.foundation",
+            "certificate_hash": "5e8f16062ea3cd2c4a0d547876baa6f38cabf625"
+          }
+        },
+        {
+          "client_id": "282223196272-tq4rv226upgvtib7v6vijv3q4kq6jbg2.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyDA1Tr2cvskuD_o8eVWGjPqTqQuEigMzIw"
@@ -39,7 +62,12 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "282223196272-tq4rv226upgvtib7v6vijv3q4kq6jbg2.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
         }
       }
     }

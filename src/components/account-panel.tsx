@@ -11,6 +11,9 @@ import { manageStoreSubscription, syncStoreMembership } from '../lib/store-billi
 import type { StoreMembership } from '../lib/store-billing-types';
 import { AdsPrivacyControl } from './ads';
 import { SUPPORT_EMAIL, supportUrl } from '../lib/support';
+import { FIREBASE_ACCOUNTS } from '../lib/account-mode';
+import FirebaseAccountPanel from './firebase-account-panel';
+import DiagnosticsControl from './diagnostics-control';
 
 type Membership = {
   status: string;
@@ -18,7 +21,11 @@ type Membership = {
   cancel_at_period_end: boolean;
   stripe_subscription_id: string | null;
 };
-export default function AccountPanel({
+export default function AccountPanel(props: { state: AppState; save: (state: AppState) => void;
+  syncStatus: string; onSync: () => Promise<void> }) {
+  return FIREBASE_ACCOUNTS ? <FirebaseAccountPanel {...props} /> : <LegacyAccountPanel {...props} />;
+}
+function LegacyAccountPanel({
   state,
   save,
   syncStatus,
@@ -144,6 +151,7 @@ export default function AccountPanel({
       </Text>
       <Text style={ui.caption}>{syncStatus}</Text>
       <AdsPrivacyControl />
+      <DiagnosticsControl />
       {session ? (
         <>
           <Text style={ui.body}>

@@ -1,8 +1,10 @@
 import AsyncStorage from '../lib/device-storage';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, INITIAL_STATE } from '../data/default-profile';
-import { supabase } from '../lib/supabase';
+import { accountCloudConfigured, loadCloudFitness, saveCloudFitness } from '../lib/cloud-fitness';
+import { accountIsDeleting, markAccountDeleting } from '../lib/account-deletion';
 import { restoreState } from '../lib/state-recovery';
+import { reconcileFitnessSnapshot } from '../lib/fitness-sync';
 
 type Snapshot = { state: AppState; revision: number; dirty: boolean };
 export { restoreState } from '../lib/state-recovery';
@@ -10,6 +12,7 @@ export function useFitnessStore(userId?: string) {
   const key = userId ? `gymcoach:user:${userId}:v2` : 'fitform:mvp-state:v1';
   const [state, setState] = useState<AppState>(INITIAL_STATE);
   const [ready, setReady] = useState(false);
+  const [cloudReady, setCloudReady] = useState(!userId);
   const [status, setStatus] = useState('Loading your data…');
   const [conflict, setConflict] = useState(false);
   const snapshot = useRef<Snapshot>({ state: INITIAL_STATE, revision: 0, dirty: false });
@@ -21,7 +24,7 @@ export function useFitnessStore(userId?: string) {
       const raw = JSON.stringify(userId ? value : value.state);
       storageQueue.current = storageQueue.current
         .catch(() => {})
-        .then(() => AsyncStorage.setItem(key, raw));
+        .then(() => accountIsDeleting(userId) ? undefined : AsyncStorage.setItem(key, raw));
       storageQueue.current.catch(() => {
         if (mounted.current) setStatus('Device storage unavailable. Keep this app open.');
       });
@@ -29,18 +32,29 @@ export function useFitnessStore(userId?: string) {
     [key, userId],
   );
 
-  const sync = useCallback(async () => {
-    if (!userId || !supabase || inFlight.current || !snapshot.current.dirty || conflict) return;
+  const sync = useCallback(async (pull = false) => {
+    if (!userId || !cloudReady || !accountCloudConfigured || accountIsDeleting(userId) || inFlight.current || (!snapshot.current.dirty && !pull) || conflict) return;
     inFlight.current = true;
     setStatus('Syncing…');
     const sent = snapshot.current;
     try {
-      const { data, error } = await supabase.rpc('save_fitness_state', {
-        payload: sent.state,
-        expected_revision: sent.revision,
-      });
-      if (error) {
-        if (error.message.includes('SYNC_CONFLICT')) {
+      if (!sent.dirty) {
+        const remote = await loadCloudFitness(userId);
+        if (!mounted.current) return;
+        const result = reconcileFitnessSnapshot(snapshot.current, remote);
+        snapshot.current = result.snapshot;
+        setConflict(result.conflict);
+        setState(result.snapshot.state);
+        persist(result.snapshot);
+        setStatus(result.conflict ? 'Another device has changes. Choose which copy to keep.'
+          : result.snapshot.dirty ? 'Changes waiting to sync' : 'Cloud refresh complete');
+        return;
+      }
+      let data: number;
+      try {
+        data = await saveCloudFitness(userId, sent.state, sent.revision);
+      } catch (error) {
+        if (String((error as { message?: string }).message).includes('SYNC_CONFLICT')) {
           setConflict(true);
           setStatus('Another device has changes. Choose which copy to keep.');
           return;
@@ -62,20 +76,22 @@ export function useFitnessStore(userId?: string) {
     } finally {
       inFlight.current = false;
     }
-  }, [userId, conflict, persist]);
+  }, [userId, conflict, persist, cloudReady]);
 
   useEffect(() => {
     mounted.current = true;
     const load = async () => {
       let local: Snapshot = { state: INITIAL_STATE, revision: 0, dirty: false };
+      let cached = false;
       try {
         const raw = await AsyncStorage.getItem(key);
         if (raw) {
+          cached = true;
           const parsed = JSON.parse(raw);
           local = userId
             ? {
                 state: restoreState(parsed.state),
-                revision: Number(parsed.revision) || 0,
+                revision: Number.isSafeInteger(Number(parsed.revision)) && Number(parsed.revision) >= 0 ? Number(parsed.revision) : 0,
                 dirty: parsed.dirty === true,
               }
             : { state: restoreState(parsed), revision: 0, dirty: false };
@@ -83,27 +99,30 @@ export function useFitnessStore(userId?: string) {
       } catch {
         /* A corrupt local cache must not prevent account recovery. */
       }
-      if (userId && supabase) {
+      snapshot.current = local;
+      if (mounted.current && (cached || !userId)) {
+        setState(local.state);
+        setReady(true);
+        if (userId) setStatus('Device copy ready · checking cloud…');
+      }
+      if (userId && accountCloudConfigured) {
         try {
-          const { data, error } = await supabase
-            .from('fitness_states')
-            .select('state, revision')
-            .eq('user_id', userId)
-            .maybeSingle();
-          if (error) throw error;
+          const data = await loadCloudFitness(userId);
           if (!mounted.current) return;
-          if (data && local.dirty && Number(data.revision) !== local.revision) {
+          const result = reconcileFitnessSnapshot(snapshot.current, data);
+          local = result.snapshot;
+          if (result.conflict) {
             setConflict(true);
             setStatus('Another device has changes. Choose which copy to keep.');
           } else if (data && !local.dirty) {
-            local = {
-              state: restoreState(data.state),
-              revision: Number(data.revision),
-              dirty: false,
-            };
             setStatus('All changes saved to your account');
           } else setStatus(local.dirty ? 'Changes waiting to sync' : 'Your account is ready');
-        } catch {
+        } catch (error) {
+          local = snapshot.current;
+          if (String((error as { message?: string }).message).includes('ACCOUNT_DELETION_PENDING')) {
+            markAccountDeleting(userId);
+            if (mounted.current) setStatus('Account deletion is pending. Open account settings to finish.');
+          } else
           if (mounted.current)
             setStatus('Offline. Changes stay on this device until sync reconnects.');
         }
@@ -113,6 +132,7 @@ export function useFitnessStore(userId?: string) {
         setState(local.state);
         persist(local);
         setReady(true);
+        setCloudReady(true);
       }
     };
     void load();
@@ -130,6 +150,7 @@ export function useFitnessStore(userId?: string) {
     };
   }, [state, ready, sync]);
   const save = (update: AppState | ((current: AppState) => AppState)) => {
+    if (accountIsDeleting(userId)) { setStatus('Account deletion is in progress. Retry from Profile or contact support.'); return; }
     const next = typeof update === 'function' ? update(snapshot.current.state) : update;
     snapshot.current = { ...snapshot.current, state: next, dirty: Boolean(userId) };
     setState(next);
@@ -137,17 +158,12 @@ export function useFitnessStore(userId?: string) {
     if (userId && !conflict) setStatus('Changes waiting to sync');
   };
   const resolveConflict = async (keep: 'local' | 'cloud') => {
-    if (!userId || !supabase || inFlight.current) return;
+    if (!userId || !accountCloudConfigured || accountIsDeleting(userId) || inFlight.current) return;
     try {
-      const { data, error } = await supabase
-        .from('fitness_states')
-        .select('state, revision')
-        .eq('user_id', userId)
-        .single();
-      if (error) throw error;
+      const data = await loadCloudFitness(userId);
       const next = {
-        state: keep === 'cloud' ? restoreState(data.state) : snapshot.current.state,
-        revision: Number(data.revision),
+        state: keep === 'cloud' ? restoreState(data?.state) : snapshot.current.state,
+        revision: Number(data?.revision ?? 0),
         dirty: keep === 'local',
       };
       snapshot.current = next;

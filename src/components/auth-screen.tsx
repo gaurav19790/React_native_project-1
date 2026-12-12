@@ -18,8 +18,13 @@ import { ui } from './ui';
 import { useSession } from './session-provider';
 import { getAuthRedirect, signInWithGoogle } from '../lib/auth-service';
 import { SUPPORT_EMAIL, supportUrl } from '../lib/support';
+import { FIREBASE_ACCOUNTS } from '../lib/account-mode';
+import FirebaseAuthScreen from './firebase-auth-screen';
 
 export default function AuthScreen() {
+  return FIREBASE_ACCOUNTS ? <FirebaseAuthScreen /> : <LegacyAuthScreen />;
+}
+function LegacyAuthScreen() {
   const { setDemo, authError } = useSession();
   const [welcome, setWelcome] = useState<boolean | null>(null);
   useEffect(() => {

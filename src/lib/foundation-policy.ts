@@ -8,3 +8,8 @@ export function sandboxUiEnabled(value: unknown) {
   return config?.sandboxUI === true && config.environment === 'staging' &&
     config.projectId === 'gymcoach-19790-staging';
 }
+export function stagingAppEnabled(value: unknown) {
+  const config = value as { stagingApp?: unknown; environment?: unknown; projectId?: unknown } | undefined;
+  return config?.stagingApp === true && config.environment === 'staging' &&
+    config.projectId === 'gymcoach-19790-staging';
+}

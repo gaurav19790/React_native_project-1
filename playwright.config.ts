@@ -6,7 +6,7 @@ export default defineConfig({
   fullyParallel: false,
   workers: 1,
   use: {
-    baseURL: process.env.E2E_BASE_URL ?? 'http://localhost:8081',
+    baseURL: process.env.E2E_BASE_URL ?? (process.env.E2E_EXPORT_DIR ? 'http://127.0.0.1:8094' : 'http://localhost:8081'),
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
   },
@@ -20,8 +20,8 @@ export default defineConfig({
   webServer: process.env.E2E_BASE_URL
     ? undefined
     : {
-        command: 'npm run web -- --port 8081',
-        url: process.env.E2E_BASE_URL ?? 'http://localhost:8081',
+        command: process.env.E2E_EXPORT_DIR ? 'node scripts/serve-export.mjs' : 'npm run web -- --port 8081',
+        url: process.env.E2E_EXPORT_DIR ? 'http://127.0.0.1:8094' : 'http://localhost:8081',
         reuseExistingServer: !process.env.CI,
         timeout: 120000,
       },

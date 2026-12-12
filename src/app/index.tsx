@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import {
   Alert,
   KeyboardAvoidingView,
+  Modal,
   Platform,
   Pressable,
   Share,
@@ -213,6 +214,7 @@ function FitnessApp({ userId }: { userId?: string }) {
   const [selectedDay, setSelectedDay] = useState<number | null>(null);
   const [builderOpen, setBuilderOpen] = useState(false);
   const [offerOpen, setOfferOpen] = useState(false);
+  const [accountOpen, setAccountOpen] = useState(false);
   const [exerciseDetail, setExerciseDetail] = useState<CatalogExercise | null>(null);
   const [loggingExercise, setLoggingExercise] = useState<Exercise | null>(null);
   const [focus, setFocus] = useState<FocusFilter>('All');
@@ -1086,7 +1088,7 @@ function FitnessApp({ userId }: { userId?: string }) {
     return (
       <>
         <Header eyebrow="YOUR DETAILS" title="Profile" />
-        <AccountPanel state={state} save={save} syncStatus={status} onSync={sync} />
+        <AccountPanel state={state} save={save} syncStatus={status} onSync={() => sync(true)} />
         <Button
           label="Update onboarding & preferences"
           secondary
@@ -1311,9 +1313,10 @@ function FitnessApp({ userId }: { userId?: string }) {
     );
   if (!state.onboardingComplete) {
     const onboarding = (
-      <OnboardingFlow initialProfile={profileForm} onComplete={completeOnboarding} />
+      <OnboardingFlow initialProfile={profileForm} onComplete={completeOnboarding}
+        onAccount={userId ? () => setAccountOpen(true) : undefined} />
     );
-    return userId && !state.profile.name ? (
+    const body = userId && !state.profile.name ? (
       <NewAccountImport
         onImport={(data) => {
           persistState(data);
@@ -1325,6 +1328,14 @@ function FitnessApp({ userId }: { userId?: string }) {
     ) : (
       onboarding
     );
+    return <>{body}{userId && <Modal visible={accountOpen} onRequestClose={() => setAccountOpen(false)} presentationStyle="fullScreen">
+      <SafeAreaView style={{ flex: 1, backgroundColor: '#f5f6f2' }}>
+        <ScrollView contentContainerStyle={{ padding: 24, gap: 20, maxWidth: 650, width: '100%', alignSelf: 'center' }}>
+          <Button label="Back to onboarding" onPress={() => setAccountOpen(false)} secondary />
+          <AccountPanel state={state} save={save} syncStatus={status} onSync={() => sync(true)} />
+        </ScrollView>
+      </SafeAreaView>
+    </Modal>}</>;
   }
 
   return (

@@ -1,21 +1,21 @@
-import { Session } from '@supabase/supabase-js';
-import { createContext, useContext, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { AppState } from 'react-native';
 import * as Linking from 'expo-linking';
 import { finishAuthCallback } from '../lib/auth-service';
 import { cloudConfigured, supabase } from '../lib/supabase';
 import { disconnectStore, initializeStore } from '../lib/store-billing';
+import { FIREBASE_ACCOUNTS } from '../lib/account-mode';
+import type { AccountSession } from '../lib/account-types';
+import FirebaseSessionProvider from './firebase-session-provider';
+import { SessionContext } from './account-context';
+export { useSession } from './account-context';
 
-const SessionContext = createContext<{
-  session: Session | null;
-  loading: boolean;
-  demo: boolean;
-  authError: string;
-  setDemo: (value: boolean) => void;
-}>({ session: null, loading: true, demo: false, authError: '', setDemo: () => {} });
-export const useSession = () => useContext(SessionContext);
 export function SessionProvider({ children }: { children: React.ReactNode }) {
-  const [session, setSession] = useState<Session | null>(null);
+  return FIREBASE_ACCOUNTS ? <FirebaseSessionProvider>{children}</FirebaseSessionProvider>
+    : <LegacySessionProvider>{children}</LegacySessionProvider>;
+}
+function LegacySessionProvider({ children }: { children: React.ReactNode }) {
+  const [session, setSession] = useState<AccountSession | null>(null);
   const [loading, setLoading] = useState(cloudConfigured);
   const [demo, setDemo] = useState(false);
   const [authError, setAuthError] = useState('');
@@ -70,7 +70,8 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
   return (
-    <SessionContext.Provider value={{ session, loading, demo, setDemo, authError }}>
+    <SessionContext.Provider value={{ session, loading, demo, setDemo, authError,
+      verificationEmail: null, reloadAccount: async () => {} }}>
       {children}
     </SessionContext.Provider>
   );

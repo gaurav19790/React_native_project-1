@@ -15,6 +15,10 @@ The supplied page at https://myguide2tech.blogspot.com/p/privacy-policy.html loa
 
 Keep the website policy if the blog still needs it. A dedicated app policy avoids conflicting with its current website-only scope.
 
+## Firebase release review — 12 December 2026
+
+Privacy and deletion HTML still contain legacy Supabase/AI statements and are explicitly marked unsafe to publish. Reconcile them against [the Firebase handoff](../planning/FIREBASE_CUSTOMER_HANDOFF.md): Firebase Auth/Firestore, AI off, optional Crashlytics, retained deletion marker, and no automatic RevenueCat deletion. Confirm provider-deletion support procedures, operator identity, effective date and actual retention periods before publishing. These files are not configured as live policies.
+
 ## Remaining payment setup observed
 
 The live Android offering check returned HTTP200 with `current_offering_id=default`, but its Android `packages` array was empty. In RevenueCat Product catalog → Offerings → default, attach Google Play products to the Monthly (`$rc_monthly`) and Annual (`$rc_annual`) package types. Attach both products to `coach_plus`. Test Store products do not populate the Android Google Play offering.

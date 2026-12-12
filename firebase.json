@@ -1,4 +1,8 @@
 {
+  "react-native": {
+    "crashlytics_auto_collection_enabled": false,
+    "crashlytics_debug_enabled": false
+  },
   "firestore": {
     "database": "(default)",
     "location": "asia-south1",

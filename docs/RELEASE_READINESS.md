@@ -1,4 +1,6 @@
-# GymCoach release readiness — 3 December 2026
+# Historical release checks — 3 December 2026
+
+> Superseded by [PRODUCTION_AUDIT.md](PRODUCTION_AUDIT.md). This document describes the old Supabase build, not the Firebase customer release. Do not use its AI setup instructions, dependency counts or artifact paths for the current launch. The 1.0.6/code8 build failed startup testing and must not be published.
 
 > **Native startup blocker discovered on 3 December 2026:** do not publish the 1.0.6/code8 AAB or APK. A physical Samsung Android14 test installed successfully, then crashed in WorkManager initialization because R8 removed reflective no-argument constructors. Its earlier signature/API/ELF checks did not establish startup viability. Source 1.0.7 adds explicit WorkDatabase/WorkDatabase_Impl and InputMerger keep rules. A replacement minified device-preview APK is being built and must pass device startup before release use. The preview uses test ads; production provider/legal setup remains a separate requirement.
 

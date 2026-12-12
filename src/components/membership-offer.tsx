@@ -12,6 +12,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { annualSavings, formatPrice, MembershipPrice } from '../lib/pricing';
 import { callService } from '../lib/supabase';
+import { FIREBASE_ACCOUNTS } from '../lib/account-mode';
 import {
   loadStorePlans,
   manageStoreSubscription,
@@ -57,6 +58,10 @@ export default function MembershipOffer({
       setStorePlans([]);
       setSubscribed(false);
       try {
+        if (FIREBASE_ACCOUNTS && Platform.OS === 'web') {
+          if (active) setNotice('Subscriptions are available in the Android app. Core tracking stays free here.');
+          return;
+        }
         if (Platform.OS !== 'web') {
           const plans = await loadStorePlans(session.user.id);
           const membership = await syncStoreMembership(session.user.id);

@@ -57,9 +57,11 @@ const subtitles = [
 export default function PersonalOnboarding({
   initialProfile,
   onComplete,
+  onAccount,
 }: {
   initialProfile: UserProfile;
   onComplete: (p: UserProfile) => void;
+  onAccount?: () => void;
 }) {
   const { session } = useSession();
   const draftKey = `gymcoach:onboarding:${session?.user.id ?? 'demo'}`;
@@ -238,6 +240,9 @@ export default function PersonalOnboarding({
   const plan = buildPlan(draft);
   return (
     <SafeAreaView style={ui.safe}>
+      {onAccount && <Pressable accessibilityRole="button" style={{ alignSelf: 'flex-end', padding: 14 }} onPress={onAccount}>
+        <Text style={ui.link}>Account & privacy</Text>
+      </Pressable>}
       <View style={s.shell}>
         {wide && (
           <View style={s.sidebar}>

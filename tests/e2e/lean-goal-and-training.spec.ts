@@ -1,0 +1,86 @@
+import { expect, test } from '@playwright/test';
+
+test.beforeEach(async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-11-20T12:00:00Z'));
+});
+
+test('lean muscle onboarding persists and working sets can be saved, updated and removed', async ({
+  page,
+}, testInfo) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Build my plan →' }).click();
+  await page.getByRole('textbox', { name: 'What should we call you?' }).fill('Jamie');
+  await page.getByRole('textbox', { name: 'Date of birth' }).fill('1996-06-15');
+  await page.getByRole('textbox', { name: 'City', exact: true }).fill('Pune');
+  await page.getByRole('button', { name: 'Continue →' }).click();
+  const leanGoal = page.getByRole('button', {
+    name: /Build lean muscle Gradual|Build lean muscle Build strength/,
+  });
+  await leanGoal.click();
+  await expect(leanGoal).toHaveAttribute('aria-pressed', 'true');
+  await page.screenshot({
+    path: `artifacts/lean-goal-${testInfo.project.name}.png`,
+    animations: 'disabled',
+    fullPage: true,
+    scale: 'css',
+  });
+  await page.getByRole('button', { name: 'Continue →' }).click();
+  await expect(page.getByRole('textbox', { name: 'Target weight · kg' })).toHaveValue('75');
+  await page.getByRole('button', { name: 'Beginner', exact: true }).click();
+  await page.getByRole('button', { name: 'Continue →' }).click();
+  await page.getByRole('button', { name: 'At home', exact: true }).click();
+  await page.getByRole('button', { name: '7', exact: true }).click();
+  await page.getByRole('button', { name: 'Continue →' }).click();
+  await page.getByRole('button', { name: 'Continue →' }).click();
+  await expect(
+    page.getByText(/Build lean muscle · 3 strength sessions · 4 recovery sessions/),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Start my journey →' }).click();
+  await page.getByRole('button', { name: 'Continue with Starter — free' }).click();
+  await expect(page.getByText('Build lean muscle', { exact: true })).toBeVisible();
+  await page.getByRole('tab', { name: 'Food' }).click();
+  await expect(page.getByText('Build lean muscle', { exact: true })).toBeVisible();
+  await page.getByRole('tab', { name: 'Workout' }).click();
+  await page.getByText('Mon', { exact: true }).click();
+  await expect(page.getByText('Your first weeks, made simple', { exact: true })).toBeVisible();
+  const logButton = page.getByRole('button', { name: /^Log sets for / }).first();
+  await logButton.click();
+  await page.getByRole('button', { name: 'Save working sets', exact: true }).click();
+  await expect(page.getByRole('alert')).toContainText('Complete every set');
+  await page.getByRole('textbox', { name: 'Set 1 weight kg', exact: true }).fill('10');
+  await page.getByRole('textbox', { name: 'Set 1 reps', exact: true }).fill('8');
+  await page.getByRole('textbox', { name: 'Set 1 reps in reserve', exact: true }).fill('3');
+  await page.getByRole('textbox', { name: 'Set 2 weight kg', exact: true }).fill('10');
+  await page.getByRole('textbox', { name: 'Set 2 reps', exact: true }).fill('8');
+  await page.getByRole('button', { name: 'Save working sets', exact: true }).click();
+  await expect(page.getByText(/Saved today/)).toBeVisible();
+  await page.reload();
+  await page.getByRole('button', { name: 'Explore local demo' }).click();
+  await page.getByRole('tab', { name: 'Workout' }).click();
+  await page.getByText('Mon', { exact: true }).click();
+  await page
+    .getByRole('button', { name: /^Log sets for / })
+    .first()
+    .click();
+  await expect(page.getByRole('textbox', { name: 'Set 1 weight kg', exact: true })).toHaveValue(
+    '10',
+  );
+  await page.getByRole('textbox', { name: 'Set 1 reps', exact: true }).fill('10');
+  await page.getByRole('button', { name: 'Save working sets', exact: true }).click();
+  await page
+    .getByRole('button', { name: /^Log sets for / })
+    .first()
+    .click();
+  await expect(page.getByRole('textbox', { name: 'Set 1 reps', exact: true })).toHaveValue('10');
+  await page.screenshot({
+    path: `artifacts/working-sets-${testInfo.project.name}.png`,
+    animations: 'disabled',
+    fullPage: true,
+    scale: 'css',
+  });
+  await page.getByRole('button', { name: 'Delete today’s set log', exact: true }).click();
+  await expect(page.getByText(/Saved today/)).toHaveCount(0);
+  expect(errors).toEqual([]);
+});

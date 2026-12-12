@@ -1,0 +1,96 @@
+{
+  "cli": {
+    "appVersionSource": "remote"
+  },
+  "build": {
+    "firebase-foundation": {
+      "extends": "device-preview",
+      "environment": "preview",
+      "developmentClient": true,
+      "autoIncrement": false,
+      "env": {
+        "GYMCOACH_FIREBASE_ENV": "staging",
+        "GYMCOACH_FOUNDATION_CHECK": "1",
+        "EXPO_PUBLIC_ADMOB_USE_TEST_ADS": "true"
+      },
+      "android": {
+        "buildType": "apk",
+        "withoutCredentials": true,
+        "resourceClass": "medium"
+      }
+    },
+    "development": {
+      "developmentClient": true,
+      "distribution": "internal"
+    },
+    "preview": {
+      "distribution": "internal",
+      "env": {
+        "EXPO_PUBLIC_REVENUECAT_USE_TEST_STORE": "false",
+        "EXPO_PUBLIC_ADMOB_USE_TEST_ADS": "true"
+      },
+      "android": {
+        "buildType": "apk"
+      },
+      "ios": {
+        "simulator": true
+      }
+    },
+    "production": {
+      "autoIncrement": true,
+      "env": {
+        "EXPO_PUBLIC_REVENUECAT_USE_TEST_STORE": "false",
+        "EXPO_PUBLIC_ADMOB_USE_TEST_ADS": "false",
+        "EXPO_PUBLIC_AI_ENABLED": "false"
+      },
+      "android": {
+        "buildType": "app-bundle"
+      }
+    },
+    "signing-check": {
+      "extends": "production",
+      "credentialsSource": "local",
+      "autoIncrement": false
+    },
+    "release-candidate": {
+      "extends": "production",
+      "credentialsSource": "local",
+      "autoIncrement": true,
+      "environment": "production"
+    },
+    "device-preview": {
+      "extends": "release-candidate",
+      "distribution": "internal",
+      "environment": "production",
+      "env": {
+        "EXPO_PUBLIC_REVENUECAT_USE_TEST_STORE": "false",
+        "EXPO_PUBLIC_ADMOB_USE_TEST_ADS": "true"
+      },
+      "android": {
+        "buildType": "apk"
+      }
+    },
+    "android-ui-test": {
+      "extends": "firebase-foundation",
+      "developmentClient": false,
+      "env": {
+        "GYMCOACH_FOUNDATION_CHECK": "0",
+        "GYMCOACH_SANDBOX_UI": "1",
+        "EXPO_PUBLIC_AI_ENABLED": "false"
+      }
+    },
+    "firebase-customer-preview": {
+      "extends": "firebase-foundation",
+      "developmentClient": false,
+      "env": {
+        "GYMCOACH_FOUNDATION_CHECK": "0",
+        "GYMCOACH_STAGING_APP": "1",
+        "EXPO_PUBLIC_ACCOUNT_BACKEND": "firebase",
+        "EXPO_PUBLIC_AI_ENABLED": "false"
+      }
+    }
+  },
+  "submit": {
+    "production": {}
+  }
+}

@@ -1,4 +1,11 @@
-// Learn more https://docs.expo.io/guides/customizing-metro
 const { getDefaultConfig } = require('expo/metro-config');
 
-module.exports = getDefaultConfig(__dirname);
+const config = getDefaultConfig(__dirname);
+const root = __dirname.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const existing = config.resolver.blockList;
+// Only generated folders at this project root. Dependency dist/ folders remain visible.
+config.resolver.blockList = [
+  ...(Array.isArray(existing) ? existing : existing ? [existing] : []),
+  new RegExp(`^${root}[/\\\\](?:artifacts|dist|native-dist|\\.expo-temp|test-results(?:-[^/\\\\]+)?)(?:[/\\\\]|$)`),
+];
+module.exports = config;

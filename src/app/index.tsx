@@ -1,0 +1,1898 @@
+import { StatusBar } from 'expo-status-bar';
+import { router, usePathname } from 'expo-router';
+import { useEffect, useMemo, useState } from 'react';
+import {
+  Alert,
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  Pressable,
+  Share,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import OnboardingFlow from '../components/personal-onboarding';
+import AuthScreen from '../components/auth-screen';
+import { useSession } from '../components/session-provider';
+import AccountPanel from '../components/account-panel';
+import CoachPanel from '../components/coach-panel';
+import NutritionTracker from '../components/nutrition-tracker';
+import WorkoutBuilder from '../components/workout-builder';
+import ExerciseDetail from '../components/exercise-detail';
+import MembershipOffer from '../components/membership-offer';
+import NewAccountImport from '../components/new-account-import';
+import { CatalogExercise, EXERCISE_MAP } from '../lib/exercises';
+import { useFitnessStore } from '../hooks/use-fitness-store';
+import { buildPlan, type Exercise } from '../lib/planner';
+import WorkingSetLog from '../components/working-set-log';
+import { saveTrainingLog } from '../lib/training-log';
+import { AdScreenGate, FreeUserAdBanner } from '../components/ads';
+import { useWorkoutAds } from '../components/ads-context';
+import { ageFromBirthDate, profileSchema } from '../lib/profile';
+import {
+  FITNESS_GOALS,
+  goalLabel,
+  goalNutritionGuide,
+  selectFitnessGoal,
+  trainingGuide,
+} from '../lib/fitness-goals';
+import {
+  AppState,
+  DietPreference,
+  UserProfile,
+  getLocalDateKey,
+  getNutritionTargets,
+} from '../data/default-profile';
+
+const COLORS = {
+  ink: '#111310',
+  muted: '#74786f',
+  line: '#e6e8e2',
+  paper: '#f5f6f2',
+  white: '#fff',
+  lime: '#d9f36a',
+  green: '#345620',
+  softGreen: '#eff5df',
+  red: '#a33b34',
+};
+type TabKey = 'Today' | 'Workout' | 'Food' | 'Progress' | 'Challenge' | 'Profile';
+type FocusFilter = 'All' | 'Push' | 'Pull' | 'Legs';
+
+function todayKey(date = new Date()) {
+  return getLocalDateKey(date);
+}
+function prettyDate(date: Date) {
+  return date.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
+}
+function shiftDateKey(key: string, days: number) {
+  const [year, month, day] = key.split('-').map(Number);
+  return getLocalDateKey(new Date(year, month - 1, day + days));
+}
+function dateDistance(from: string, to: string) {
+  const parse = (key: string) => {
+    const [year, month, day] = key.split('-').map(Number);
+    return Date.UTC(year, month - 1, day);
+  };
+  return Math.round((parse(to) - parse(from)) / 86_400_000);
+}
+function localTime(value?: string, fallback?: Date) {
+  const date = value ? new Date(value) : fallback;
+  return date ? date.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) : '';
+}
+function moneylessNumber(value: string) {
+  const n = Number(value.replace(',', '.'));
+  return Number.isFinite(n) ? n : 0;
+}
+
+function Button({
+  label,
+  onPress,
+  secondary = false,
+  compact = false,
+}: {
+  label: string;
+  onPress: () => void;
+  secondary?: boolean;
+  compact?: boolean;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.button,
+        secondary && styles.buttonSecondary,
+        compact && styles.buttonCompact,
+        pressed && styles.pressed,
+      ]}
+    >
+      <Text
+        style={[
+          styles.buttonText,
+          secondary && styles.buttonSecondaryText,
+          compact && styles.buttonCompactText,
+        ]}
+      >
+        {label}
+      </Text>
+    </Pressable>
+  );
+}
+
+function Pill({ label, active, onPress }: { label: string; active: boolean; onPress: () => void }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ selected: active }}
+      onPress={onPress}
+      style={[styles.pill, active && styles.pillActive]}
+    >
+      <Text style={[styles.pillText, active && styles.pillTextActive]}>{label}</Text>
+    </Pressable>
+  );
+}
+
+function Card({ children, style }: { children: React.ReactNode; style?: object }) {
+  return <View style={[styles.card, style]}>{children}</View>;
+}
+
+function ProgressBar({
+  value,
+  max,
+  color = COLORS.ink,
+}: {
+  value: number;
+  max: number;
+  color?: string;
+}) {
+  const width = `${Math.max(0, Math.min(100, max > 0 ? (value / max) * 100 : 0))}%` as `${number}%`;
+  return (
+    <View style={styles.progressTrack}>
+      <View style={[styles.progressFill, { width, backgroundColor: color }]} />
+    </View>
+  );
+}
+
+function Metric({ label, value, unit }: { label: string; value: string | number; unit?: string }) {
+  return (
+    <View style={styles.metric}>
+      <Text style={styles.metricValue}>
+        {value}
+        <Text style={styles.metricUnit}>{unit ? ` ${unit}` : ''}</Text>
+      </Text>
+      <Text style={styles.metricLabel}>{label}</Text>
+    </View>
+  );
+}
+
+function Header({ eyebrow, title, right }: { eyebrow: string; title: string; right?: string }) {
+  return (
+    <View style={styles.header}>
+      <View>
+        <Text style={styles.eyebrow}>{eyebrow.toUpperCase()}</Text>
+        <Text style={styles.pageTitle}>{title}</Text>
+      </View>
+      {right ? <Text style={styles.headerRight}>{right}</Text> : null}
+    </View>
+  );
+}
+
+export default function IndexRoute() {
+  const { session, loading, demo } = useSession();
+  if (loading)
+    return (
+      <View style={styles.loading}>
+        <Text style={styles.brand}>gymcoach.</Text>
+        <Text>Opening your account…</Text>
+      </View>
+    );
+  if (!session && !demo) return <AuthScreen />;
+  return <FitnessApp key={session?.user.id ?? 'demo'} userId={session?.user.id} />;
+}
+
+function FitnessApp({ userId }: { userId?: string }) {
+  const pathname = usePathname();
+  const { workoutCompleted } = useWorkoutAds();
+  const { setDemo } = useSession();
+  const {
+    state,
+    ready,
+    save: persistState,
+    status,
+    conflict,
+    resolveConflict,
+    sync,
+  } = useFitnessStore(userId);
+  const [profileDraft, setProfileForm] = useState<UserProfile | null>(null);
+  const profileForm = profileDraft ?? state.profile;
+  const [now, setNow] = useState(() => new Date());
+  const [tab, setTab] = useState<TabKey>('Today');
+  const [selectedDay, setSelectedDay] = useState<number | null>(null);
+  const [builderOpen, setBuilderOpen] = useState(false);
+  const [offerOpen, setOfferOpen] = useState(false);
+  const [accountOpen, setAccountOpen] = useState(false);
+  const [exerciseDetail, setExerciseDetail] = useState<CatalogExercise | null>(null);
+  const [loggingExercise, setLoggingExercise] = useState<Exercise | null>(null);
+  const [focus, setFocus] = useState<FocusFilter>('All');
+  const [weightEntry, setWeightEntry] = useState('');
+
+  useEffect(() => {
+    const timer = setInterval(() => setNow(new Date()), 30_000);
+    return () => clearInterval(timer);
+  }, []);
+
+  const save = (next: AppState) => {
+    persistState(next);
+    setProfileForm(next.profile);
+  };
+  const profileError = (candidate: UserProfile) => {
+    const parsed = profileSchema.safeParse(candidate);
+    if (!parsed.success) return parsed.error.issues[0].message;
+    if (!Number.isInteger(candidate.age) || candidate.age < 18 || candidate.age > 100)
+      return 'Enter an age from 18 to 100.';
+    if (candidate.heightCm < 100 || candidate.heightCm > 250)
+      return 'Enter a height from 100 to 250 cm.';
+    if (
+      candidate.weightKg < 25 ||
+      candidate.weightKg > 350 ||
+      candidate.targetWeightKg < 25 ||
+      candidate.targetWeightKg > 350
+    )
+      return 'Current and target weight must be between 25 and 350 kg.';
+    if (candidate.sessionDurationMinutes < 15 || candidate.sessionDurationMinutes > 180)
+      return 'Choose a session length from 15 to 180 minutes.';
+    if (candidate.workoutDaysPerWeek < 2 || candidate.workoutDaysPerWeek > 7)
+      return 'Choose 2 to 7 workout days each week.';
+    return null;
+  };
+  const patchProfileForm = (patch: Partial<UserProfile>) => {
+    const nextProfile = { ...profileForm, ...patch };
+    setProfileForm(nextProfile);
+    if (profileError(nextProfile)) return;
+    const weightChanged = nextProfile.weightKg !== state.profile.weightKg;
+    const weighIns = weightChanged
+      ? [
+          ...state.weighIns.filter((item) => item.date !== todayKey(now)),
+          {
+            id: `${now.getTime()}`,
+            weightKg: nextProfile.weightKg,
+            date: todayKey(now),
+            createdAt: now.toISOString(),
+          },
+        ].sort((a, b) => a.date.localeCompare(b.date))
+      : state.weighIns;
+    save({ ...state, profile: nextProfile, weighIns });
+  };
+  const completeOnboarding = (nextProfile: UserProfile) => {
+    const baseline =
+      state.weighIns.length === 1 && state.weighIns[0]?.id === 'baseline'
+        ? [
+            {
+              ...state.weighIns[0],
+              weightKg: nextProfile.weightKg,
+              date: todayKey(now),
+              createdAt: now.toISOString(),
+            },
+          ]
+        : state.weighIns;
+    save({ ...state, profile: nextProfile, weighIns: baseline, onboardingComplete: true });
+    setOfferOpen(true);
+  };
+  const profile = useMemo(
+    () => ({
+      ...state.profile,
+      age: state.profile.dateOfBirth
+        ? ageFromBirthDate(state.profile.dateOfBirth)
+        : state.profile.age,
+    }),
+    [state.profile],
+  );
+  const targets = useMemo(() => getNutritionTargets(profile), [profile]);
+  const plan = useMemo(() => buildPlan(profile), [profile]);
+  const todayMeals = state.meals.filter((meal) => meal.date === todayKey(now));
+  const caloriesConsumed = todayMeals.reduce((sum, meal) => sum + meal.calories, 0);
+  const proteinConsumed = todayMeals.reduce((sum, meal) => sum + (meal.protein ?? 0), 0);
+  const carbsConsumed = todayMeals.reduce((sum, meal) => sum + (meal.carbs ?? 0), 0);
+  const fatConsumed = todayMeals.reduce((sum, meal) => sum + (meal.fat ?? 0), 0);
+  const today = todayKey(now);
+  const scheduledDayIndex = (() => {
+    const weekday = now.toLocaleDateString('en-US', { weekday: 'long' }).toLowerCase();
+    const todayIndex = plan.workout.split.findIndex((item) => item.day.toLowerCase() === weekday);
+    if (todayIndex >= 0) return todayIndex;
+    const week = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
+    const weekdayIndex = week.indexOf(weekday);
+    let nextIndex = 0;
+    let shortestDistance = 8;
+    plan.workout.split.forEach((item, index) => {
+      const distance = (week.indexOf(item.day.toLowerCase()) - weekdayIndex + 7) % 7 || 7;
+      if (distance < shortestDistance) {
+        nextIndex = index;
+        shortestDistance = distance;
+      }
+    });
+    return nextIndex;
+  })();
+  const activeDayIndex = selectedDay === null || selectedDay < 0 ? scheduledDayIndex : selectedDay;
+  const activeWorkout = state.savedWorkouts.find((w) => w.id === state.activeWorkoutId);
+  const usingCustom = activeWorkout && (selectedDay === null || selectedDay === -2);
+  const workoutKey = usingCustom ? `custom:${activeWorkout.id}` : String(activeDayIndex);
+  const currentDay = usingCustom
+    ? {
+        day: 'My workout',
+        focus: activeWorkout.title,
+        exercises: activeWorkout.entries.map((e) => ({
+          exerciseId: e.exerciseId,
+          name: EXERCISE_MAP.get(e.exerciseId)!.name,
+          sets: e.sets,
+          reps: String(e.reps),
+          rest: `${e.restSeconds} sec`,
+        })),
+      }
+    : plan.workout.split[activeDayIndex % plan.workout.split.length];
+  const doneCount = state.completedExercises.filter((id) =>
+    id.startsWith(`${today}:${workoutKey}:`),
+  ).length;
+  const workoutDoneToday = state.completedWorkoutDays.includes(today);
+  const challengeDay = state.challengeStartDate
+    ? Math.max(1, dateDistance(state.challengeStartDate, today) + 1)
+    : 0;
+  const challengeProgressDay = Math.min(30, challengeDay);
+  const challengeCheckIns = state.challengeStartDate
+    ? state.challengeCheckIns.filter((date) => date >= state.challengeStartDate! && date <= today)
+    : [];
+  const checkedInToday = state.challengeCheckIns.includes(today);
+  const challengeStreak = (() => {
+    let cursor = checkedInToday ? today : shiftDateKey(today, -1);
+    let streak = 0;
+    while (state.challengeCheckIns.includes(cursor)) {
+      streak += 1;
+      cursor = shiftDateKey(cursor, -1);
+    }
+    return streak;
+  })();
+  const latestWeight = state.weighIns[state.weighIns.length - 1]?.weightKg ?? profile.weightKg;
+  const bmi =
+    profile.heightCm > 0 ? (latestWeight / (profile.heightCm / 100) ** 2).toFixed(1) : '—';
+
+  const toggleExercise = (id: string) => {
+    const completed = state.completedExercises.includes(id)
+      ? state.completedExercises.filter((item) => item !== id)
+      : [...state.completedExercises, id];
+    save({ ...state, completedExercises: completed });
+  };
+  const toggleWorkoutDay = () => {
+    const days = workoutDoneToday
+      ? state.completedWorkoutDays.filter((date) => date !== today)
+      : [...new Set([...state.completedWorkoutDays, today])].sort();
+    save({ ...state, completedWorkoutDays: days });
+    if (
+      !workoutDoneToday &&
+      currentDay.focus !== 'Active recovery' &&
+      doneCount === currentDay.exercises.length
+    )
+      void workoutCompleted();
+  };
+  const beginChallenge = () => save({ ...state, challengeStartDate: today, challengeCheckIns: [] });
+  const checkInChallenge = () => {
+    if (!state.challengeStartDate) return;
+    if (checkedInToday) return;
+    if (!workoutDoneToday && todayMeals.length === 0) {
+      Alert.alert(
+        'One small action first',
+        'Mark a workout done or log a meal, then come back to check in.',
+      );
+      return;
+    }
+    save({ ...state, challengeCheckIns: [...state.challengeCheckIns, today].sort() });
+  };
+  const shareMilestone = async (milestone: number) => {
+    const message = `I completed ${milestone} days of my fitness challenge with GymCoach! One day at a time. #GymCoach #FitnessJourney`;
+    try {
+      await Share.share({ title: `${milestone}-day GymCoach milestone`, message });
+    } catch {
+      Alert.alert('Sharing unavailable', 'You can still celebrate your progress in the app.');
+    }
+  };
+  const logWeight = () => {
+    const value = moneylessNumber(weightEntry);
+    if (value < 25 || value > 350) {
+      Alert.alert('Check your weight', 'Enter a weight between 25 and 350 kg.');
+      return;
+    }
+    const next = [
+      ...state.weighIns.filter((item) => item.date !== todayKey(now)),
+      { id: `${Date.now()}`, weightKg: value, date: todayKey(now), createdAt: now.toISOString() },
+    ].sort((a, b) => a.date.localeCompare(b.date));
+    save({ ...state, profile: { ...profile, weightKg: value }, weighIns: next });
+    setWeightEntry('');
+  };
+  const saveProfile = () => {
+    const error = profileError(profileForm);
+    if (error) {
+      Alert.alert('Check your profile', error);
+      return;
+    }
+    const weightChanged = profileForm.weightKg !== profile.weightKg;
+    const weighIns = weightChanged
+      ? [
+          ...state.weighIns.filter((item) => item.date !== todayKey(now)),
+          {
+            id: `${Date.now()}`,
+            weightKg: profileForm.weightKg,
+            date: todayKey(now),
+            createdAt: now.toISOString(),
+          },
+        ].sort((a, b) => a.date.localeCompare(b.date))
+      : state.weighIns;
+    save({ ...state, profile: profileForm, weighIns });
+    Alert.alert('Profile saved', 'Your workout and nutrition targets are updated.');
+  };
+
+  const renderToday = () => (
+    <>
+      <Header
+        eyebrow={prettyDate(now)}
+        title={profile.name ? `Hey, ${profile.name.split(' ')[0]}` : 'Hey, welcome back'}
+        right={localTime(undefined, now)}
+      />
+      <CoachPanel
+        profile={profile}
+        summary={state.coachSummary}
+        onSummary={(coachSummary) => persistState((current) => ({ ...current, coachSummary }))}
+      />
+      <Card style={styles.heroCard}>
+        <View style={styles.rowBetween}>
+          <View>
+            <Text style={styles.heroEyebrow}>YOUR DAILY TARGET</Text>
+            <Text style={styles.heroNumber}>
+              {targets.calories.toLocaleString()} <Text style={styles.heroUnit}>kcal</Text>
+            </Text>
+            <Text style={styles.heroSub}>
+              About {Math.max(0, targets.calories - caloriesConsumed)} kcal left today
+            </Text>
+          </View>
+          <View style={styles.calorieRing}>
+            <Text style={styles.ringNumber}>
+              {Math.min(100, Math.round((caloriesConsumed / targets.calories) * 100))}%
+            </Text>
+            <Text style={styles.ringLabel}>logged</Text>
+          </View>
+        </View>
+        <ProgressBar value={caloriesConsumed} max={targets.calories} color={COLORS.lime} />
+        <View style={[styles.rowBetween, { marginTop: 18 }]}>
+          <Text style={styles.lightSmall}>
+            Protein {proteinConsumed}/{targets.protein}g
+          </Text>
+          <Text style={styles.lightSmall}>
+            Carbs {carbsConsumed}/{targets.carbs}g
+          </Text>
+          <Text style={styles.lightSmall}>
+            Fat {fatConsumed}/{targets.fat}g
+          </Text>
+        </View>
+      </Card>
+      <View style={styles.sectionHeading}>
+        <Text style={styles.sectionTitle}>Your plan today</Text>
+        <Pressable onPress={() => setTab('Profile')}>
+          <Text style={styles.textLink}>Edit plan</Text>
+        </Pressable>
+      </View>
+      <Card>
+        <View style={styles.rowBetween}>
+          <View>
+            <Text style={styles.cardTitle}>{goalLabel(profile.fitnessGoal)}</Text>
+            <Text style={styles.cardHint}>
+              {profile.workoutDaysPerWeek} sessions / week · {profile.sessionDurationMinutes} min
+            </Text>
+          </View>
+          <View style={styles.goalBadge}>
+            <Text style={styles.goalBadgeText}>
+              {profile.weightKg} → {profile.targetWeightKg} kg
+            </Text>
+          </View>
+        </View>
+      </Card>
+      <View style={styles.sectionHeading}>
+        <Text style={styles.sectionTitle}>
+          {plan.workout.split.some(
+            (day) => day.day === now.toLocaleDateString('en-US', { weekday: 'long' }),
+          )
+            ? 'Today’s workout'
+            : 'Next workout · rest day today'}
+        </Text>
+        <Pressable onPress={() => setTab('Workout')}>
+          <Text style={styles.textLink}>See plan</Text>
+        </Pressable>
+      </View>
+      <Pressable
+        onPress={() => setTab('Workout')}
+        style={({ pressed }) => [styles.workoutCard, pressed && styles.pressed]}
+      >
+        <View style={styles.workoutIcon}>
+          <Text style={styles.workoutIconText}>↗</Text>
+        </View>
+        <View style={styles.flexOne}>
+          <Text style={styles.cardTitle}>{currentDay.focus}</Text>
+          <Text style={styles.cardHint}>
+            {currentDay.exercises.length} exercises · {profile.sessionDurationMinutes} min
+          </Text>
+        </View>
+        <Text style={styles.arrow}>›</Text>
+      </Pressable>
+      <View style={styles.sectionHeading}>
+        <Text style={styles.sectionTitle}>Meals today</Text>
+        <Pressable onPress={() => setTab('Food')}>
+          <Text style={styles.textLink}>Add a meal</Text>
+        </Pressable>
+      </View>
+      {todayMeals.length ? (
+        todayMeals.map((meal) => (
+          <View style={styles.mealLogRow} key={meal.id}>
+            <View style={styles.bullet} />
+            <Text style={styles.flexOne}>{meal.name}</Text>
+            <Text style={styles.mutedText}>
+              {localTime(meal.createdAt)} · {meal.calories} kcal
+            </Text>
+          </View>
+        ))
+      ) : (
+        <Text style={styles.emptyHint}>No meals logged yet. Open Food to add your first meal.</Text>
+      )}
+      <View style={styles.sectionHeading}>
+        <Text style={styles.sectionTitle}>This week</Text>
+      </View>
+      <Card>
+        <View style={styles.rowBetween}>
+          <Text style={styles.cardTitle}>
+            {state.completedExercises.length} exercises completed
+          </Text>
+          <Text style={styles.cardHint}>{state.weighIns.length} weigh-ins logged</Text>
+        </View>
+        <ProgressBar
+          value={state.completedExercises.length}
+          max={Math.max(1, profile.workoutDaysPerWeek * 4)}
+          color={COLORS.green}
+        />
+      </Card>
+      <Pressable
+        onPress={() => setTab('Challenge')}
+        style={({ pressed }) => [styles.challengeHomeCard, pressed && styles.pressed]}
+      >
+        <View style={styles.rowBetween}>
+          <View style={styles.flexOne}>
+            <Text style={styles.challengeEyebrow}>GYMCOACH CHALLENGE</Text>
+            <Text style={styles.challengeHomeTitle}>
+              {state.challengeStartDate
+                ? `Day ${challengeProgressDay} of 30`
+                : 'Start your 30-day challenge'}
+            </Text>
+            <Text style={styles.challengeHomeHint}>
+              {state.challengeStartDate
+                ? `${challengeCheckIns.length} daily check-ins · ${challengeStreak} day streak`
+                : 'Build consistency, one day at a time.'}
+            </Text>
+          </View>
+          <Text style={styles.challengeArrow}>›</Text>
+        </View>
+      </Pressable>
+    </>
+  );
+
+  const renderWorkout = () => {
+    const day = currentDay;
+    const filtered = day.exercises
+      .map((exercise, index) => ({ exercise, index }))
+      .filter(({ exercise }) => {
+        if (focus === 'All') return true;
+        const label = `${day.focus} ${exercise.name}`.toLowerCase();
+        if (focus === 'Push') return /chest|tricep|shoulder|press|push|fly/i.test(label);
+        if (focus === 'Pull') return /back|bicep|curl|row|pulldown|deadlift/i.test(label);
+        return /leg|squat|lunge|calf|plank|abs|treadmill/i.test(label);
+      });
+    return (
+      <>
+        <Header
+          eyebrow="TRAINING"
+          title="Your workout"
+          right={`${doneCount}/${day.exercises.length}`}
+        />
+        <Button
+          label={workoutDoneToday ? 'Mark workout as not done' : 'Mark workout complete'}
+          onPress={toggleWorkoutDay}
+          secondary={workoutDoneToday}
+        />
+        <View style={{ height: 12 }} />
+        <Button label="Check my form" onPress={() => router.push('/form-checker')} secondary />
+        <View style={{ height: 12 }} />
+        <Button
+          label="Exercise library & workout builder"
+          onPress={() => setBuilderOpen(true)}
+          secondary
+        />
+        <View style={{ height: 16 }} />
+        <Card>
+          <Text style={styles.cardTitle}>{trainingGuide(profile).title}</Text>
+          <Text style={styles.cardHint}>{goalLabel(profile.fitnessGoal)}</Text>
+          <Text style={[styles.cardHint, { marginVertical: 8 }]}>
+            {trainingGuide(profile).preparation}
+          </Text>
+          <Text style={[styles.cardHint, { marginVertical: 8 }]}>
+            {trainingGuide(profile).effort}
+          </Text>
+          <Text style={[styles.cardHint, { marginVertical: 8 }]}>
+            {trainingGuide(profile).progression}
+          </Text>
+          <Text style={styles.cardHint}>{trainingGuide(profile).recovery}</Text>
+          <Text style={styles.cardHint}>
+            Stop a movement if it causes sharp pain. Camera cues cover only limited visible
+            positions and cannot confirm safe technique.
+          </Text>
+        </Card>
+        <View style={{ height: 18 }} />
+        <Text style={styles.sectionTitle}>Choose your workout</Text>
+        <Text style={styles.cardHint}>
+          Follow the daily plan or pick any exercise from the full library.
+        </Text>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.horizontalPills}
+        >
+          {activeWorkout && (
+            <Pill
+              label={activeWorkout.title}
+              active={Boolean(usingCustom)}
+              onPress={() => setSelectedDay(-2)}
+            />
+          )}
+          {plan.workout.split.map((item, index) => (
+            <Pill
+              key={item.day}
+              label={item.day.slice(0, 3)}
+              active={!usingCustom && activeDayIndex === index}
+              onPress={() => setSelectedDay(index)}
+            />
+          ))}
+        </ScrollView>
+        <Card style={styles.workoutIntro}>
+          <Text style={styles.eyebrow}>
+            {day.day.toUpperCase()} · {day.exercises.length} MOVES
+          </Text>
+          <Text style={styles.titleLarge}>{day.focus}</Text>
+          <Text style={styles.cardHint}>
+            {profile.experienceLevel} plan · Follow each exercise’s rest guidance
+          </Text>
+          {'estimatedMinutes' in day && (
+            <Text style={styles.cardHint}>
+              About {String(day.estimatedMinutes)} min including warm-up. Take extra time when
+              needed.
+            </Text>
+          )}
+        </Card>
+        <Text style={styles.sectionTitle}>Pick a focus</Text>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.horizontalPills}
+        >
+          {(['All', 'Push', 'Pull', 'Legs'] as FocusFilter[]).map((item) => (
+            <Pill key={item} label={item} active={focus === item} onPress={() => setFocus(item)} />
+          ))}
+        </ScrollView>
+        <View style={styles.exerciseList}>
+          {filtered.map(({ exercise, index }) => {
+            const id = `${today}:${workoutKey}:${index}:${exercise.name}`;
+            const checked = state.completedExercises.includes(id);
+            return (
+              <View key={id}>
+                <Pressable
+                  onPress={() => toggleExercise(id)}
+                  style={({ pressed }) => [styles.exerciseRow, pressed && styles.pressed]}
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked }}
+                >
+                  <View style={[styles.checkCircle, checked && styles.checkCircleDone]}>
+                    <Text style={styles.checkMark}>{checked ? '✓' : `${index + 1}`}</Text>
+                  </View>
+                  <View style={styles.flexOne}>
+                    <Text style={[styles.exerciseName, checked && styles.struck]}>
+                      {exercise.name}
+                    </Text>
+                    <Text style={styles.cardHint}>
+                      {exercise.sets} sets · {exercise.reps} reps
+                      {'rest' in exercise && exercise.rest ? ` · ${exercise.rest} rest` : ''}
+                    </Text>
+                  </View>
+                  <Text style={styles.arrow}>{checked ? '✓' : '›'}</Text>
+                </Pressable>
+                {exercise.exerciseId && (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`Learn ${exercise.name}`}
+                    onPress={() =>
+                      setExerciseDetail(EXERCISE_MAP.get(exercise.exerciseId!) ?? null)
+                    }
+                    style={{ paddingVertical: 12, paddingHorizontal: 18 }}
+                  >
+                    <Text style={styles.textLink}>View photos & instructions →</Text>
+                  </Pressable>
+                )}
+                {day.focus !== 'Active recovery' && (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`Log sets for ${exercise.name}`}
+                    onPress={() => setLoggingExercise(exercise)}
+                    style={{ padding: 18 }}
+                  >
+                    <Text style={styles.textLink}>
+                      Log weight & {/sec|hold|min/i.test(exercise.reps) ? 'duration' : 'reps'}
+                      {state.trainingLogs.some(
+                        (log) =>
+                          log.date === today &&
+                          log.exerciseId === (exercise.exerciseId ?? `name:${exercise.name}`),
+                      )
+                        ? ' · Saved today'
+                        : ''}
+                    </Text>
+                  </Pressable>
+                )}
+              </View>
+            );
+          })}
+          {filtered.length === 0 ? (
+            <Text style={styles.emptyHint}>
+              No exercises match this focus for the selected day.
+            </Text>
+          ) : null}
+        </View>
+        <Text style={styles.smallDisclaimer}>
+          Tap an exercise when you finish it. Open the library to search movements and build your
+          own workout. Adjust the load to what feels safe and controlled.
+        </Text>
+      </>
+    );
+  };
+
+  const renderFood = () => (
+    <NutritionTracker
+      mealIdeas={plan.diet.meals}
+      profile={profile}
+      meals={state.meals}
+      today={today}
+      onSave={(meal) =>
+        persistState((current) => ({
+          ...current,
+          meals: [...current.meals.filter((m) => m.id !== meal.id), meal],
+        }))
+      }
+      onRemove={(id) =>
+        persistState((current) => ({ ...current, meals: current.meals.filter((m) => m.id !== id) }))
+      }
+    />
+  );
+
+  const renderProgress = () => {
+    const firstWeight = state.weighIns[0]?.weightKg ?? profile.weightKg;
+    const direction = profile.targetWeightKg >= firstWeight ? 1 : -1;
+    const diff = Math.max(0, (profile.targetWeightKg - latestWeight) * direction);
+    const ordered = [...state.weighIns].slice(-7);
+    return (
+      <>
+        <Header eyebrow="YOUR JOURNEY" title="Progress" />
+        <Card style={styles.progressHero}>
+          <Text style={styles.eyebrow}>CURRENT WEIGHT</Text>
+          <View style={styles.rowBetween}>
+            <Text style={styles.weightLarge}>
+              {latestWeight.toFixed(1)} <Text style={styles.weightUnit}>kg</Text>
+            </Text>
+            <View style={styles.goalBadge}>
+              <Text style={styles.goalBadgeText}>
+                {diff > 0 ? `${diff.toFixed(1)} kg to goal` : 'Goal reached'}
+              </Text>
+            </View>
+          </View>
+          <Text style={styles.cardHint}>
+            Starting {firstWeight} kg · Target {profile.targetWeightKg} kg
+          </Text>
+          <ProgressBar
+            value={Math.max(0, (latestWeight - firstWeight) * direction)}
+            max={Math.max(1, Math.abs(profile.targetWeightKg - firstWeight))}
+            color={COLORS.green}
+          />
+        </Card>
+        <View style={styles.metricGrid}>
+          <Card style={styles.metricCard}>
+            <Metric label="BMI estimate" value={bmi} />
+          </Card>
+          <Card style={styles.metricCard}>
+            <Metric label="Exercises done" value={state.completedExercises.length} />
+          </Card>
+        </View>
+        <Text style={styles.sectionTitle}>Log today’s weight</Text>
+        <Card>
+          <View style={styles.row}>
+            <TextInput
+              accessibilityLabel="Weight in kilograms"
+              keyboardType="decimal-pad"
+              placeholder={`${latestWeight} kg`}
+              placeholderTextColor="#a0a39b"
+              value={weightEntry}
+              onChangeText={setWeightEntry}
+              style={[styles.input, styles.weightInput]}
+            />
+            <Button label="Save weight" onPress={logWeight} />
+          </View>
+        </Card>
+        <View style={styles.sectionHeading}>
+          <Text style={styles.sectionTitle}>Recent weigh-ins</Text>
+          <Text style={styles.cardHint}>{state.weighIns.length} entries</Text>
+        </View>
+        <Card>
+          {ordered
+            .slice()
+            .reverse()
+            .map((entry) => (
+              <View key={entry.id} style={styles.historyRow}>
+                <Text style={styles.flexOne}>
+                  {entry.date === todayKey(now)
+                    ? 'Today'
+                    : new Date(`${entry.date}T12:00:00`).toLocaleDateString(undefined, {
+                        month: 'short',
+                        day: 'numeric',
+                      })}
+                  {entry.createdAt ? ` · ${localTime(entry.createdAt)}` : ''}
+                </Text>
+                <Text style={styles.cardTitle}>{entry.weightKg.toFixed(1)} kg</Text>
+              </View>
+            ))}
+        </Card>
+        <Card style={styles.weeklyCard}>
+          <Text style={styles.cardTitle}>Your weekly rhythm</Text>
+          <Text style={styles.cardHint}>
+            Your plan has {profile.workoutDaysPerWeek} training days, with recovery days between
+            sessions. Aim for 7–9 hours of sleep.
+          </Text>
+        </Card>
+      </>
+    );
+  };
+
+  const renderChallenge = () => {
+    const joined = Boolean(state.challengeStartDate);
+    const challengeFinished = joined && challengeDay > 30;
+    const challengeDates = joined
+      ? Array.from({ length: 30 }, (_, index) => shiftDateKey(state.challengeStartDate!, index))
+      : [];
+    return (
+      <>
+        <Header eyebrow="CONSISTENCY CHALLENGE" title="30 days, one step at a time" />
+        {!joined ? (
+          <>
+            <Card style={styles.challengeHero}>
+              <Text style={styles.challengeHeroEyebrow}>MY 30-DAY CHALLENGE</Text>
+              <Text style={styles.challengeHeroTitle}>Small habits add up.</Text>
+              <Text style={styles.challengeHeroBody}>
+                Follow your own workout and food plan, check in each day, and celebrate the
+                milestones you reach.
+              </Text>
+              <View style={styles.challengePreview}>
+                <Text style={styles.challengePreviewDay}>7</Text>
+                <Text style={styles.challengePreviewLabel}>day milestone</Text>
+                <Text style={styles.challengePreviewDivider}>·</Text>
+                <Text style={styles.challengePreviewDay}>14</Text>
+                <Text style={styles.challengePreviewLabel}>day milestone</Text>
+                <Text style={styles.challengePreviewDivider}>·</Text>
+                <Text style={styles.challengePreviewDay}>30</Text>
+                <Text style={styles.challengePreviewLabel}>day finish</Text>
+              </View>
+            </Card>
+            <View style={styles.sectionHeading}>
+              <Text style={styles.sectionTitle}>How it works</Text>
+            </View>
+            <Card>
+              <View style={styles.challengeStep}>
+                <Text style={styles.challengeStepNumber}>01</Text>
+                <View style={styles.flexOne}>
+                  <Text style={styles.cardTitle}>Do one healthy action</Text>
+                  <Text style={styles.cardHint}>Complete a workout or log a meal for the day.</Text>
+                </View>
+              </View>
+              <View style={styles.challengeStep}>
+                <Text style={styles.challengeStepNumber}>02</Text>
+                <View style={styles.flexOne}>
+                  <Text style={styles.cardTitle}>Check in</Text>
+                  <Text style={styles.cardHint}>
+                    Your calendar and streak update on this device.
+                  </Text>
+                </View>
+              </View>
+              <View style={styles.challengeStep}>
+                <Text style={styles.challengeStepNumber}>03</Text>
+                <View style={styles.flexOne}>
+                  <Text style={styles.cardTitle}>Share a milestone</Text>
+                  <Text style={styles.cardHint}>
+                    Celebrate at days 7, 14, and 30. Shared messages exclude your private stats.
+                  </Text>
+                </View>
+              </View>
+            </Card>
+            <Button label="Start my 30-day challenge" onPress={beginChallenge} />
+          </>
+        ) : (
+          <>
+            <Card style={styles.challengeHero}>
+              <View style={styles.rowBetween}>
+                <View>
+                  <Text style={styles.challengeHeroEyebrow}>
+                    {challengeFinished ? 'CHALLENGE FINISHED' : `DAY ${challengeProgressDay} OF 30`}
+                  </Text>
+                  <Text style={styles.challengeHeroTitle}>
+                    {challengeFinished ? 'You showed up.' : 'Keep your promise to yourself.'}
+                  </Text>
+                </View>
+                <View style={styles.streakBadge}>
+                  <Text style={styles.streakNumber}>{challengeStreak}</Text>
+                  <Text style={styles.streakLabel}>day streak</Text>
+                </View>
+              </View>
+              <Text style={styles.challengeHeroBody}>
+                {challengeCheckIns.length} check-ins completed since{' '}
+                {new Date(`${state.challengeStartDate}T12:00:00`).toLocaleDateString(undefined, {
+                  month: 'short',
+                  day: 'numeric',
+                })}
+                .
+              </Text>
+              <ProgressBar value={challengeProgressDay} max={30} color={COLORS.lime} />
+              <View style={styles.rowBetween}>
+                <Text style={styles.challengeLightText}>Challenge progress</Text>
+                <Text style={styles.challengeLightText}>
+                  {Math.min(challengeProgressDay, 30)} / 30 days
+                </Text>
+              </View>
+            </Card>
+            <Card style={styles.checkinCard}>
+              <View style={styles.rowBetween}>
+                <View style={styles.flexOne}>
+                  <Text style={styles.cardTitle}>Today’s check-in</Text>
+                  <Text style={styles.cardHint}>
+                    {checkedInToday
+                      ? 'You’re checked in. Nice work.'
+                      : 'Complete a workout or log a meal first.'}
+                  </Text>
+                </View>
+                <Text style={styles.checkinIcon}>{checkedInToday ? '✓' : '○'}</Text>
+              </View>
+              <View style={styles.checkinAction}>
+                {checkedInToday ? (
+                  <Button label="Checked in today" secondary onPress={() => undefined} />
+                ) : (
+                  <Button label="Check in for today" onPress={checkInChallenge} />
+                )}
+              </View>
+            </Card>
+            <View style={styles.sectionHeading}>
+              <Text style={styles.sectionTitle}>Your 30-day calendar</Text>
+              <Text style={styles.cardHint}>{challengeCheckIns.length} done</Text>
+            </View>
+            <Card>
+              <View style={styles.challengeCalendar}>
+                {challengeDates.map((date, index) => {
+                  const isDone = state.challengeCheckIns.includes(date);
+                  const isToday = date === today;
+                  const isPast = date < today;
+                  const color = isDone ? COLORS.green : isPast ? COLORS.red : '#eceee8';
+                  return (
+                    <View
+                      key={date}
+                      accessibilityLabel={`Day ${index + 1}, ${date}, ${isDone ? 'complete' : isPast ? 'missed' : 'upcoming'}`}
+                      style={[
+                        styles.challengeDayCell,
+                        { backgroundColor: color },
+                        isToday && styles.challengeDayToday,
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.challengeDayNumber,
+                          (isDone || isPast) && styles.challengeDayNumberLight,
+                        ]}
+                      >
+                        {index + 1}
+                      </Text>
+                    </View>
+                  );
+                })}
+              </View>
+              <View style={styles.legendRow}>
+                <View style={[styles.legendSquare, { backgroundColor: COLORS.green }]} />
+                <Text style={styles.legendText}>Complete</Text>
+                <View style={[styles.legendSquare, { backgroundColor: COLORS.red }]} />
+                <Text style={styles.legendText}>Missed</Text>
+                <View style={[styles.legendSquare, { backgroundColor: '#eceee8' }]} />
+                <Text style={styles.legendText}>Upcoming</Text>
+              </View>
+            </Card>
+            <View style={styles.sectionHeading}>
+              <Text style={styles.sectionTitle}>Milestones</Text>
+            </View>
+            {[7, 14, 30].map((milestone) => {
+              const achieved = challengeCheckIns.length >= milestone;
+              return (
+                <Card
+                  key={milestone}
+                  style={[styles.milestoneCard, achieved && styles.milestoneAchieved]}
+                >
+                  <View style={styles.rowBetween}>
+                    <View style={styles.flexOne}>
+                      <Text style={styles.cardTitle}>{milestone}-day milestone</Text>
+                      <Text style={styles.cardHint}>
+                        {achieved
+                          ? 'Earned through your daily check-ins.'
+                          : `${milestone - challengeCheckIns.length} more check-ins to unlock.`}
+                      </Text>
+                    </View>
+                    {achieved ? (
+                      <Button compact label="Share" onPress={() => shareMilestone(milestone)} />
+                    ) : (
+                      <Text style={styles.lockedMilestone}>○</Text>
+                    )}
+                  </View>
+                </Card>
+              );
+            })}
+            <View style={styles.infoNote}>
+              <Text style={styles.infoIcon}>i</Text>
+              <Text style={styles.infoText}>
+                Sharing includes only your milestone message. Your weight, food log, and photos are
+                not shared.
+              </Text>
+            </View>
+            {challengeFinished ? (
+              <Button secondary label="Start a new 30-day challenge" onPress={beginChallenge} />
+            ) : null}
+          </>
+        )}
+      </>
+    );
+  };
+
+  const renderProfile = () => {
+    const draftTargets = getNutritionTargets(profileForm);
+    const editNumber = (
+      label: string,
+      key: 'age' | 'heightCm' | 'weightKg' | 'targetWeightKg' | 'sessionDurationMinutes',
+      suffix: string,
+      decimal = false,
+    ) => (
+      <View style={styles.inputField} key={key}>
+        <Text style={styles.inputLabel}>{label}</Text>
+        <View style={styles.profileInputWrap}>
+          <TextInput
+            accessibilityLabel={label}
+            keyboardType={decimal ? 'decimal-pad' : 'number-pad'}
+            value={profileForm[key] ? String(profileForm[key]) : ''}
+            onChangeText={(text) =>
+              patchProfileForm({ [key]: moneylessNumber(text) } as Partial<UserProfile>)
+            }
+            style={styles.input}
+          />
+          <Text style={styles.profileSuffix}>{suffix}</Text>
+        </View>
+      </View>
+    );
+    return (
+      <>
+        <Header eyebrow="YOUR DETAILS" title="Profile" />
+        <AccountPanel state={state} save={save} syncStatus={status} onSync={() => sync(true)} />
+        <Button
+          label="Update onboarding & preferences"
+          secondary
+          onPress={() => save({ ...state, onboardingComplete: false })}
+        />
+        <Text style={styles.profileIntro}>
+          Personalize your workout schedule and nutrition targets. Valid changes save automatically.
+        </Text>
+        <Text style={styles.sectionTitle}>Your goal</Text>
+        <Card>
+          <View style={styles.profileChoices}>
+            {FITNESS_GOALS.map(({ value, label }) => (
+              <Pill
+                key={value}
+                label={label}
+                active={profileForm.fitnessGoal === value}
+                onPress={() => patchProfileForm(selectFitnessGoal(profileForm, value))}
+              />
+            ))}
+          </View>
+          <Text style={styles.cardHint}>{goalNutritionGuide(profileForm.fitnessGoal)}</Text>
+        </Card>
+        <Text style={styles.sectionTitle}>About you</Text>
+        <Card>
+          {(['name', 'dateOfBirth', 'city', 'country'] as const).map((key) => (
+            <View key={key}>
+              <Text style={styles.inputLabel}>
+                {key === 'dateOfBirth'
+                  ? 'Date of birth · YYYY-MM-DD'
+                  : key[0].toUpperCase() + key.slice(1)}
+              </Text>
+              <TextInput
+                accessibilityLabel={key === 'dateOfBirth' ? 'Date of birth' : key}
+                style={styles.profileInputWrap}
+                value={profileForm[key]}
+                onChangeText={(text) =>
+                  patchProfileForm(
+                    key === 'dateOfBirth'
+                      ? { dateOfBirth: text, age: ageFromBirthDate(text) }
+                      : { [key]: text },
+                  )
+                }
+              />
+            </View>
+          ))}
+          <View style={styles.inputGrid}>
+            {editNumber('Height', 'heightCm', 'cm')}
+            {editNumber('Current weight', 'weightKg', 'kg', true)}
+            {editNumber('Target weight', 'targetWeightKg', 'kg', true)}
+          </View>
+          <Text style={styles.inputLabel}>Gender</Text>
+          <View style={styles.profileChoices}>
+            {(['male', 'female'] as const).map((value) => (
+              <Pill
+                key={value}
+                label={value === 'male' ? 'Male' : 'Female'}
+                active={profileForm.gender === value}
+                onPress={() => patchProfileForm({ gender: value })}
+              />
+            ))}
+          </View>
+        </Card>
+        <Text style={styles.sectionTitle}>Training</Text>
+        <Card>
+          <View style={styles.rowBetween}>
+            <View>
+              <Text style={styles.cardTitle}>Days each week</Text>
+              <Text style={styles.cardHint}>Choose 2 to 7 sessions</Text>
+            </View>
+            <View style={styles.counter}>
+              <Pressable
+                accessibilityLabel="Fewer workout days"
+                onPress={() =>
+                  patchProfileForm({
+                    workoutDaysPerWeek: Math.max(2, profileForm.workoutDaysPerWeek - 1),
+                  })
+                }
+                style={styles.counterButton}
+              >
+                <Text style={styles.counterText}>−</Text>
+              </Pressable>
+              <Text style={styles.counterValue}>{profileForm.workoutDaysPerWeek}</Text>
+              <Pressable
+                accessibilityLabel="More workout days"
+                onPress={() =>
+                  patchProfileForm({
+                    workoutDaysPerWeek: Math.min(7, profileForm.workoutDaysPerWeek + 1),
+                  })
+                }
+                style={styles.counterButton}
+              >
+                <Text style={styles.counterText}>+</Text>
+              </Pressable>
+            </View>
+          </View>
+          <Text style={[styles.inputLabel, { marginTop: 17 }]}>Session length</Text>
+          <View style={styles.profileChoices}>
+            {[30, 45, 60, 75, 90].map((minutes) => (
+              <Pill
+                key={minutes}
+                label={`${minutes} min`}
+                active={profileForm.sessionDurationMinutes === minutes}
+                onPress={() => patchProfileForm({ sessionDurationMinutes: minutes })}
+              />
+            ))}
+          </View>
+          <Text style={styles.inputLabel}>Location</Text>
+          <View style={styles.profileChoices}>
+            {(['gym', 'home'] as const).map((value) => (
+              <Pill
+                key={value}
+                label={value === 'gym' ? 'Gym' : 'Home'}
+                active={profileForm.workoutLocation === value}
+                onPress={() =>
+                  patchProfileForm({
+                    workoutLocation: value,
+                    availableEquipment:
+                      value === 'home' ? [] : ['dumbbells', 'barbell', 'cable_machine'],
+                  })
+                }
+              />
+            ))}
+          </View>
+          <Text style={styles.inputLabel}>Experience</Text>
+          <View style={styles.profileChoices}>
+            {(['beginner', 'intermediate', 'advanced'] as const).map((value) => (
+              <Pill
+                key={value}
+                label={value[0].toUpperCase() + value.slice(1)}
+                active={profileForm.experienceLevel === value}
+                onPress={() => patchProfileForm({ experienceLevel: value })}
+              />
+            ))}
+          </View>
+        </Card>
+        <Text style={styles.sectionTitle}>Nutrition</Text>
+        <Card>
+          <Text style={styles.inputLabel}>Daily activity</Text>
+          <View style={styles.profileChoices}>
+            {(
+              [
+                ['sedentary', 'Mostly sitting'],
+                ['lightly_active', 'Light'],
+                ['moderately_active', 'Moderate'],
+                ['very_active', 'Very active'],
+              ] as [UserProfile['activityLevel'], string][]
+            ).map(([value, label]) => (
+              <Pill
+                key={value}
+                label={label}
+                active={profileForm.activityLevel === value}
+                onPress={() => patchProfileForm({ activityLevel: value })}
+              />
+            ))}
+          </View>
+          <Text style={styles.inputLabel}>Food preference</Text>
+          <View style={styles.profileChoices}>
+            {(
+              [
+                ['vegetarian', 'Vegetarian'],
+                ['omnivore', 'No restrictions'],
+              ] as [DietPreference, string][]
+            ).map(([value, label]) => (
+              <Pill
+                key={value}
+                label={label}
+                active={profileForm.dietPreference === value}
+                onPress={() => patchProfileForm({ dietPreference: value })}
+              />
+            ))}
+          </View>
+        </Card>
+        <Card style={styles.targetCard}>
+          <Text style={styles.cardTitle}>Estimated daily targets</Text>
+          <Text style={styles.cardHint}>These update when you save your profile.</Text>
+          <View style={styles.macroRow}>
+            <Metric label="Calories" value={draftTargets.calories} unit="kcal" />
+            <Metric label="Protein" value={draftTargets.protein} unit="g" />
+            <Metric
+              label="BMI"
+              value={
+                profileForm.heightCm > 0
+                  ? (profileForm.weightKg / (profileForm.heightCm / 100) ** 2).toFixed(1)
+                  : '—'
+              }
+            />
+          </View>
+        </Card>
+        <Text style={styles.smallDisclaimer}>
+          Calorie and macro targets are estimates, not medical advice. Adjust them with a qualified
+          health professional when needed.
+        </Text>
+        <Button label="Save profile" onPress={saveProfile} />
+      </>
+    );
+  };
+
+  const content: Record<TabKey, () => React.ReactNode> = {
+    Today: renderToday,
+    Workout: renderWorkout,
+    Food: renderFood,
+    Progress: renderProgress,
+    Challenge: renderChallenge,
+    Profile: renderProfile,
+  };
+  const nav: { key: TabKey; icon: string }[] = [
+    { key: 'Today', icon: '⌂' },
+    { key: 'Workout', icon: '↗' },
+    { key: 'Food', icon: '◉' },
+    { key: 'Progress', icon: '⌁' },
+    { key: 'Challenge', icon: '★' },
+    { key: 'Profile', icon: '○' },
+  ];
+
+  if (!ready)
+    return (
+      <View style={styles.loading}>
+        <StatusBar style="dark" />
+        <Text style={styles.brand}>fitform.</Text>
+        <Text style={styles.cardHint}>Getting your plan ready…</Text>
+      </View>
+    );
+  if (!state.onboardingComplete) {
+    const onboarding = (
+      <OnboardingFlow initialProfile={profileForm} onComplete={completeOnboarding}
+        onAccount={userId ? () => setAccountOpen(true) : undefined} />
+    );
+    const body = userId && !state.profile.name ? (
+      <NewAccountImport
+        onImport={(data) => {
+          persistState(data);
+          setOfferOpen(true);
+        }}
+      >
+        {onboarding}
+      </NewAccountImport>
+    ) : (
+      onboarding
+    );
+    return <>{body}{userId && <Modal visible={accountOpen} onRequestClose={() => setAccountOpen(false)} presentationStyle="fullScreen">
+      <SafeAreaView style={{ flex: 1, backgroundColor: '#f5f6f2' }}>
+        <ScrollView contentContainerStyle={{ padding: 24, gap: 20, maxWidth: 650, width: '100%', alignSelf: 'center' }}>
+          <Button label="Back to onboarding" onPress={() => setAccountOpen(false)} secondary />
+          <AccountPanel state={state} save={save} syncStatus={status} onSync={() => sync(true)} />
+        </ScrollView>
+      </SafeAreaView>
+    </Modal>}</>;
+  }
+
+  return (
+    <SafeAreaView style={styles.screen} edges={['top']}>
+      <AdScreenGate
+        active={
+          pathname === '/' &&
+          !builderOpen &&
+          !offerOpen &&
+          !exerciseDetail &&
+          !loggingExercise &&
+          !conflict &&
+          tab !== 'Profile'
+        }
+      />
+      <StatusBar style="dark" />
+      <WorkoutBuilder
+        visible={builderOpen}
+        onClose={() => setBuilderOpen(false)}
+        profile={profile}
+        workouts={state.savedWorkouts}
+        activeWorkoutId={state.activeWorkoutId}
+        onSave={(workout) => {
+          persistState((current) => ({
+            ...current,
+            savedWorkouts: [...current.savedWorkouts, workout],
+            activeWorkoutId: workout.id,
+          }));
+          setSelectedDay(-2);
+        }}
+        onActivate={(id) => {
+          persistState((current) => ({ ...current, activeWorkoutId: id }));
+          setSelectedDay(id ? -2 : null);
+        }}
+        onDelete={(id) => {
+          persistState((current) => ({
+            ...current,
+            savedWorkouts: current.savedWorkouts.filter((w) => w.id !== id),
+            activeWorkoutId: current.activeWorkoutId === id ? null : current.activeWorkoutId,
+          }));
+          setSelectedDay(null);
+        }}
+      />
+      <ExerciseDetail exercise={exerciseDetail} onClose={() => setExerciseDetail(null)} />
+      {loggingExercise && (
+        <WorkingSetLog
+          exercise={loggingExercise}
+          logs={state.trainingLogs}
+          onClose={() => setLoggingExercise(null)}
+          onSave={(log) =>
+            persistState((current) => ({
+              ...current,
+              trainingLogs: saveTrainingLog(current.trainingLogs, log),
+            }))
+          }
+          onDelete={(exerciseId, date) =>
+            persistState((current) => ({
+              ...current,
+              trainingLogs: current.trainingLogs.filter(
+                (log) => !(log.exerciseId === exerciseId && log.date === date),
+              ),
+            }))
+          }
+        />
+      )}
+      <MembershipOffer
+        visible={offerOpen}
+        onClose={() => setOfferOpen(false)}
+        onAccount={() => setDemo(false)}
+        name={profile.name}
+      />
+      {conflict && (
+        <View style={{ padding: 16, backgroundColor: '#fff0cc', gap: 8 }}>
+          <Text>{status}</Text>
+          <Button
+            label="Use cloud copy (replace this device’s copy)"
+            onPress={() => {
+              setProfileForm(null);
+              void resolveConflict('cloud');
+            }}
+          />
+          <Button
+            label="Keep this device’s copy (replace cloud copy)"
+            secondary
+            onPress={() => void resolveConflict('local')}
+          />
+        </View>
+      )}
+      <KeyboardAvoidingView
+        style={styles.flexOne}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      >
+        <ScrollView
+          contentContainerStyle={styles.scrollContent}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
+          {content[tab]()}
+          <FreeUserAdBanner
+            visible={
+              (tab === 'Today' || tab === 'Progress') &&
+              pathname === '/' &&
+              !builderOpen &&
+              !offerOpen &&
+              !exerciseDetail &&
+              !loggingExercise &&
+              !conflict
+            }
+          />
+        </ScrollView>
+        <View style={styles.bottomNav}>
+          {nav.map((item) => (
+            <Pressable
+              accessibilityRole="tab"
+              accessibilityState={{ selected: tab === item.key }}
+              key={item.key}
+              onPress={() => setTab(item.key)}
+              style={styles.navItem}
+            >
+              <Text style={[styles.navIcon, tab === item.key && styles.navActive]}>
+                {item.icon}
+              </Text>
+              <Text style={[styles.navLabel, tab === item.key && styles.navLabelActive]}>
+                {item.key}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: COLORS.paper },
+  flexOne: { flex: 1 },
+  scrollContent: { paddingHorizontal: 20, paddingTop: 24, paddingBottom: 30 },
+  loading: {
+    flex: 1,
+    backgroundColor: COLORS.paper,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  brand: { fontSize: 32, fontWeight: '900', color: COLORS.ink, letterSpacing: -1.4 },
+  header: {
+    minHeight: 70,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 22,
+  },
+  eyebrow: {
+    fontSize: 10,
+    color: COLORS.muted,
+    fontWeight: '800',
+    letterSpacing: 1.1,
+    marginBottom: 5,
+  },
+  pageTitle: {
+    color: COLORS.ink,
+    fontSize: 30,
+    lineHeight: 36,
+    fontWeight: '800',
+    letterSpacing: -0.8,
+  },
+  headerRight: { color: COLORS.ink, fontSize: 20, fontWeight: '700' },
+  card: {
+    backgroundColor: COLORS.white,
+    borderWidth: 1,
+    borderColor: COLORS.line,
+    borderRadius: 20,
+    padding: 17,
+    marginBottom: 12,
+  },
+  heroCard: { backgroundColor: COLORS.ink, borderColor: COLORS.ink, padding: 20, marginBottom: 26 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  heroEyebrow: { fontSize: 10, fontWeight: '800', letterSpacing: 1.1, color: '#b8beb0' },
+  heroNumber: {
+    fontSize: 38,
+    fontWeight: '800',
+    color: COLORS.white,
+    letterSpacing: -1.4,
+    marginTop: 5,
+  },
+  heroUnit: { fontSize: 15, color: '#cbd0c6', letterSpacing: 0 },
+  heroSub: { fontSize: 12, color: '#cbd0c6', marginTop: 2 },
+  calorieRing: {
+    width: 66,
+    height: 66,
+    borderRadius: 33,
+    borderColor: '#53574e',
+    borderWidth: 5,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginLeft: 8,
+  },
+  ringNumber: { color: COLORS.lime, fontWeight: '800', fontSize: 16 },
+  ringLabel: { color: '#cbd0c6', fontSize: 9 },
+  progressTrack: {
+    height: 7,
+    borderRadius: 7,
+    backgroundColor: '#e8eae4',
+    overflow: 'hidden',
+    marginTop: 15,
+  },
+  progressFill: { height: '100%', borderRadius: 7 },
+  lightSmall: { color: '#d5d8d1', fontSize: 11, fontWeight: '600' },
+  sectionHeading: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginTop: 14,
+    marginBottom: 10,
+  },
+  sectionTitle: {
+    color: COLORS.ink,
+    fontSize: 17,
+    lineHeight: 23,
+    fontWeight: '800',
+    marginTop: 12,
+    marginBottom: 10,
+    letterSpacing: -0.2,
+  },
+  cardTitle: { color: COLORS.ink, fontSize: 15, fontWeight: '700' },
+  cardHint: { color: COLORS.muted, fontSize: 12, lineHeight: 18, marginTop: 4 },
+  textLink: { fontSize: 12, fontWeight: '700', color: COLORS.green },
+  goalBadge: {
+    backgroundColor: COLORS.softGreen,
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+  },
+  goalBadgeText: { color: COLORS.green, fontSize: 10, fontWeight: '800' },
+  workoutCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: COLORS.lime,
+    padding: 16,
+    borderRadius: 18,
+    marginBottom: 8,
+  },
+  workoutIcon: {
+    width: 42,
+    height: 42,
+    borderRadius: 14,
+    backgroundColor: COLORS.ink,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 12,
+  },
+  workoutIconText: { color: COLORS.lime, fontSize: 22, fontWeight: '800' },
+  arrow: { color: COLORS.ink, fontSize: 24, marginLeft: 8 },
+  emptyHint: { fontSize: 12, color: COLORS.muted, lineHeight: 18, paddingVertical: 8 },
+  mealLogRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 11,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.line,
+    gap: 9,
+  },
+  bullet: { width: 8, height: 8, borderRadius: 4, backgroundColor: COLORS.green },
+  mutedText: { color: COLORS.muted, fontSize: 12 },
+  button: {
+    backgroundColor: COLORS.ink,
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    borderRadius: 13,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  buttonText: { color: COLORS.white, fontSize: 12, fontWeight: '800' },
+  buttonSecondary: { backgroundColor: COLORS.white, borderColor: COLORS.line, borderWidth: 1 },
+  buttonSecondaryText: { color: COLORS.ink },
+  buttonCompact: { paddingHorizontal: 13, paddingVertical: 9, borderRadius: 11 },
+  buttonCompactText: { fontSize: 11 },
+  pressed: { opacity: 0.7 },
+  pill: {
+    borderWidth: 1,
+    borderColor: COLORS.line,
+    backgroundColor: COLORS.white,
+    paddingHorizontal: 15,
+    paddingVertical: 10,
+    borderRadius: 999,
+    marginRight: 8,
+    marginBottom: 8,
+  },
+  pillActive: { backgroundColor: COLORS.ink, borderColor: COLORS.ink },
+  pillText: { color: COLORS.ink, fontSize: 12, fontWeight: '700' },
+  pillTextActive: { color: COLORS.white },
+  horizontalPills: { paddingVertical: 4, paddingBottom: 10 },
+  wrapPills: { flexDirection: 'row', flexWrap: 'wrap', marginBottom: 4 },
+  workoutIntro: { backgroundColor: '#eff5df', borderColor: '#e0ebc7', marginTop: 4 },
+  titleLarge: {
+    fontSize: 23,
+    color: COLORS.ink,
+    fontWeight: '800',
+    letterSpacing: -0.5,
+    marginTop: 4,
+  },
+  exerciseList: { marginTop: 2 },
+  exerciseRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: COLORS.white,
+    borderWidth: 1,
+    borderColor: COLORS.line,
+    borderRadius: 16,
+    padding: 14,
+    marginBottom: 9,
+  },
+  checkCircle: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    borderWidth: 1.5,
+    borderColor: '#cdd1c8',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  checkCircleDone: { backgroundColor: COLORS.green, borderColor: COLORS.green },
+  checkMark: { color: COLORS.ink, fontSize: 12, fontWeight: '800' },
+  exerciseName: { color: COLORS.ink, fontSize: 14, fontWeight: '700' },
+  struck: { color: COLORS.muted, textDecorationLine: 'line-through' },
+  smallDisclaimer: {
+    color: COLORS.muted,
+    fontSize: 11,
+    lineHeight: 17,
+    paddingHorizontal: 2,
+    paddingVertical: 9,
+  },
+  foodSummary: { padding: 19 },
+  foodBig: { fontSize: 32, fontWeight: '800', color: COLORS.ink, marginTop: 4 },
+  foodGoal: { color: COLORS.muted, fontSize: 15, fontWeight: '500' },
+  foodPercent: { color: COLORS.green, fontWeight: '800', fontSize: 12 },
+  macroRow: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 12 },
+  metric: { minWidth: 65 },
+  metricValue: { fontSize: 17, fontWeight: '800', color: COLORS.ink },
+  metricUnit: { fontSize: 10, color: COLORS.muted, fontWeight: '600' },
+  metricLabel: { color: COLORS.muted, fontSize: 10, marginTop: 3 },
+  infoNote: {
+    flexDirection: 'row',
+    backgroundColor: '#edf0e8',
+    borderRadius: 13,
+    padding: 12,
+    gap: 9,
+    marginBottom: 12,
+  },
+  infoIcon: { color: COLORS.green, fontSize: 13, fontWeight: '900' },
+  infoText: { color: '#53584f', fontSize: 11, lineHeight: 16, flex: 1 },
+  mealCard: { padding: 15 },
+  mealCount: { color: COLORS.muted, fontSize: 10, fontWeight: '700' },
+  foodOption: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingTop: 12,
+    marginTop: 10,
+    borderTopWidth: 1,
+    borderTopColor: COLORS.line,
+    gap: 10,
+  },
+  foodName: { color: COLORS.ink, fontSize: 12, fontWeight: '600', lineHeight: 17 },
+  progressHero: { backgroundColor: COLORS.white },
+  weightLarge: { color: COLORS.ink, fontSize: 36, fontWeight: '800', letterSpacing: -1 },
+  weightUnit: { fontSize: 15, color: COLORS.muted, fontWeight: '600' },
+  metricGrid: { flexDirection: 'row', gap: 10 },
+  metricCard: { flex: 1, marginBottom: 8 },
+  input: {
+    backgroundColor: COLORS.paper,
+    borderWidth: 1,
+    borderColor: COLORS.line,
+    borderRadius: 12,
+    color: COLORS.ink,
+    paddingHorizontal: 12,
+    paddingVertical: 11,
+    fontSize: 14,
+    minWidth: 0,
+  },
+  weightInput: { flex: 1 },
+  historyRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.line,
+  },
+  weeklyCard: { backgroundColor: COLORS.softGreen, borderColor: '#e0ebc7', marginTop: 8 },
+  calendarCard: { padding: 16 },
+  calendarCount: { color: COLORS.green, fontSize: 11, fontWeight: '800' },
+  calendarGrid: { marginTop: 13, marginBottom: 12, alignSelf: 'center' },
+  calendarRow: { flexDirection: 'row', alignItems: 'center', height: 22 },
+  calendarDayLabel: { width: 32, color: COLORS.muted, fontSize: 9, fontWeight: '700' },
+  calendarWeekLabel: { width: 23, alignItems: 'center' },
+  calendarWeekText: { color: COLORS.muted, fontSize: 8, fontWeight: '600' },
+  calendarCell: { width: 15, height: 15, borderRadius: 4, marginHorizontal: 4 },
+  calendarCellToday: { borderWidth: 2, borderColor: COLORS.ink },
+  legendRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 6,
+    marginBottom: 14,
+  },
+  legendSquare: { width: 10, height: 10, borderRadius: 3 },
+  legendText: { color: COLORS.muted, fontSize: 9, marginRight: 7 },
+  activityCard: { padding: 16 },
+  barChart: {
+    height: 126,
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    justifyContent: 'space-around',
+    marginTop: 14,
+    paddingTop: 8,
+  },
+  barColumn: { flex: 1, alignItems: 'center', justifyContent: 'flex-end', height: '100%' },
+  barValue: { height: 16, color: COLORS.muted, fontSize: 9, fontWeight: '700' },
+  barTrack: {
+    height: 90,
+    width: 20,
+    backgroundColor: '#f0f1ed',
+    borderRadius: 7,
+    overflow: 'hidden',
+    justifyContent: 'flex-end',
+  },
+  barFill: { width: '100%', borderRadius: 7 },
+  barLabel: { marginTop: 6, color: COLORS.muted, fontSize: 10, fontWeight: '700' },
+  challengeHomeCard: {
+    backgroundColor: COLORS.ink,
+    borderRadius: 19,
+    padding: 18,
+    marginTop: 10,
+    marginBottom: 12,
+  },
+  challengeEyebrow: { color: COLORS.lime, fontSize: 9, fontWeight: '900', letterSpacing: 1.1 },
+  challengeHomeTitle: { color: COLORS.white, fontSize: 18, fontWeight: '800', marginTop: 6 },
+  challengeHomeHint: { color: '#cbd0c6', fontSize: 11, marginTop: 5 },
+  challengeArrow: { color: COLORS.lime, fontSize: 27, marginLeft: 10 },
+  challengeHero: { backgroundColor: COLORS.ink, borderColor: COLORS.ink, padding: 20 },
+  challengeHeroEyebrow: { color: COLORS.lime, fontSize: 9, fontWeight: '900', letterSpacing: 1.1 },
+  challengeHeroTitle: {
+    color: COLORS.white,
+    fontSize: 24,
+    lineHeight: 30,
+    fontWeight: '800',
+    marginTop: 6,
+    maxWidth: 245,
+  },
+  challengeHeroBody: { color: '#cbd0c6', fontSize: 12, lineHeight: 18, marginTop: 10 },
+  challengePreview: { flexDirection: 'row', alignItems: 'center', marginTop: 20 },
+  challengePreviewDay: { color: COLORS.lime, fontSize: 20, fontWeight: '800', marginRight: 4 },
+  challengePreviewLabel: { color: '#d5d8d1', fontSize: 9, marginRight: 7 },
+  challengePreviewDivider: { color: '#777c70', marginRight: 7 },
+  challengeStep: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 12,
+    paddingVertical: 11,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.line,
+  },
+  challengeStepNumber: {
+    width: 31,
+    height: 31,
+    borderRadius: 11,
+    backgroundColor: COLORS.softGreen,
+    color: COLORS.green,
+    fontSize: 10,
+    fontWeight: '900',
+    textAlign: 'center',
+    textAlignVertical: 'center',
+    overflow: 'hidden',
+    paddingTop: 9,
+  },
+  streakBadge: {
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    backgroundColor: '#30342d',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginLeft: 8,
+  },
+  streakNumber: { color: COLORS.lime, fontSize: 21, fontWeight: '900' },
+  streakLabel: { color: '#cbd0c6', fontSize: 8 },
+  challengeLightText: { color: '#d5d8d1', fontSize: 10, marginTop: 10 },
+  checkinCard: { padding: 16 },
+  checkinIcon: { color: COLORS.green, fontSize: 21, fontWeight: '800', marginLeft: 10 },
+  checkinAction: { marginTop: 13 },
+  challengeCalendar: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    rowGap: 8,
+  },
+  challengeDayCell: {
+    width: '14%',
+    aspectRatio: 1,
+    borderRadius: 9,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  challengeDayToday: { borderWidth: 2, borderColor: COLORS.ink },
+  challengeDayNumber: { color: COLORS.ink, fontSize: 11, fontWeight: '800' },
+  challengeDayNumberLight: { color: COLORS.white },
+  milestoneCard: { paddingVertical: 14 },
+  milestoneAchieved: { backgroundColor: COLORS.softGreen, borderColor: '#dce8c3' },
+  lockedMilestone: { color: '#b7bcb2', fontSize: 22, marginHorizontal: 7 },
+  inputGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' },
+  inputField: { width: '48%', marginBottom: 12 },
+  inputLabel: { color: COLORS.muted, fontSize: 11, fontWeight: '700', marginBottom: 6 },
+  counter: { flexDirection: 'row', alignItems: 'center', gap: 15 },
+  counterButton: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    backgroundColor: COLORS.paper,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  counterText: { fontSize: 18, fontWeight: '700', color: COLORS.ink },
+  counterValue: { fontSize: 16, fontWeight: '800', color: COLORS.ink },
+  targetCard: { backgroundColor: COLORS.softGreen, borderColor: '#e0ebc7', marginTop: 10 },
+  profileIntro: {
+    color: COLORS.muted,
+    fontSize: 13,
+    lineHeight: 19,
+    marginTop: -13,
+    marginBottom: 6,
+  },
+  profileChoices: { flexDirection: 'row', flexWrap: 'wrap', marginTop: 3, marginBottom: 4 },
+  profileInputWrap: {
+    minHeight: 45,
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: COLORS.paper,
+    borderWidth: 1,
+    borderColor: COLORS.line,
+    borderRadius: 12,
+    paddingHorizontal: 10,
+  },
+  profileSuffix: { color: COLORS.muted, fontSize: 10, fontWeight: '600' },
+  bottomNav: {
+    flexDirection: 'row',
+    paddingTop: 9,
+    paddingBottom: Platform.OS === 'ios' ? 22 : 10,
+    paddingHorizontal: 5,
+    backgroundColor: COLORS.white,
+    borderTopWidth: 1,
+    borderTopColor: COLORS.line,
+  },
+  navItem: { flex: 1, alignItems: 'center', gap: 3, paddingVertical: 2 },
+  navIcon: { color: '#969a91', fontSize: 20, height: 22 },
+  navActive: { color: COLORS.green },
+  navLabel: { fontSize: 9, color: '#969a91', fontWeight: '600' },
+  navLabelActive: { color: COLORS.green, fontWeight: '800' },
+});

@@ -1,6 +1,6 @@
 # GymCoach production audit
 
-Updated 12 December 2026. **Release status: not approved for production.** This report separates source tests from real store, device and cloud verification.
+Updated 13 December 2026. **Release status: not approved for production.** This report separates source tests from real store, device and cloud verification. See [the current completion and incremental release plan](INCREMENTAL_RELEASE_REPORT.md) for the owner-facing delivery sequence.
 
 ## Confirmed launch decisions
 
@@ -53,11 +53,17 @@ These are feature comparisons, not evidence of greater accuracy, results or cust
 
 ## Remaining release gates
 
+Apply these gates to the features enabled in each incremental release. Accounts, privacy/deletion, secure storage, monitoring and a usable fitness journey form the public baseline. Monetization and camera/form gates apply before enabling those features; they need not delay a properly gated free workout MVP. The incremental release report defines the current delivery order.
+
 Dependency audit on 12 December reports three moderate findings (`react-native-svg` → `css-select` → `css-what`), with no high/critical findings. The suggested automatic fix downgrades `react-native-svg` to 10.0.0 and is not safe to apply blindly to this Expo/RN stack. The application does not load user-supplied SVG/CSS selectors; review reachability and a compatible upstream fix before release. EAS doctor also recommends five newer Expo package versions; the installed versions match the locked Expo 58.1.2 bundled manifest. Evaluate that patch set as a separate validated change.
 
 The fixture showed low-contrast status-bar icons on its light background. A dark status-bar style is now set in source; this small visual correction is not included in the downloaded fixture and must be checked in the next candidate. R8 reported Google Play Services Auth stack-map warnings without failing the build. Owner confirmed Google sign-in worked on that minified fixture; retain the warnings for follow-up when updating the native stack.
 
 Owner feedback identified missing Google-name autofill and confusing account reuse. Source now carries the Google display name into a blank onboarding name, displays signed-in email/identity, requests account selection on fresh Google login, clears Google SDK state on logout, and ends disabled/revoked sessions while retaining offline access on network errors. A valid persisted Firebase session remains signed in when reopening the app. These follow-up changes need their own updated APK/device verification; the previous APK does not contain them.
+
+13 December status check: replacement build `e632380d-51bf-4a9f-a2cb-4e50baec2f3a` finished successfully, but has not been locally verified or installed. GitHub quality run `48974237169` is successful for commit `b7f9d99`. Fresh Auth API readback still shows one verified Google user in staging and zero users in production. No new Play production release has been submitted by this work.
+
+Later 13 December cycle verification supersedes the pending-install note above: replacement APK signature/API36/ZIP alignment and 37 ARM64 libraries passed. It was installed and cold-started successfully; account identity, logout, chooser and cancellation were verified. Owner confirmed the chosen account restores its saved profile. A disposable live staging account passed private persistence, conflict, reauthentication and deletion/replay checks and was cleaned up. See [feature cycles](FEATURE_CYCLES.md). Real email delivery, native deletion UI and subsequent feature cycles remain separate work.
 
 The current Firebase design uses a bounded 200,000-character private JSON snapshot per account, with revisions and an encrypted native offline cache. It does not provide unlimited history. Deletion removes authentication and the fitness snapshot while retaining a minimal UID/deletion tombstone to block stale-session recreation. RevenueCat and store financial records are not automatically erased by this client flow. Public legal drafts must match these behaviors before publication. Production still selects the legacy backend and locked Firestore rules until staging validation and an explicit cutover.
 

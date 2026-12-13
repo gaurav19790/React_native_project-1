@@ -37,7 +37,8 @@ export default function WorkingSetLog({
     .sort((a, b) => b.date.localeCompare(a.date));
   const existing = history.find((log) => log.date === date);
   const previous = history.find((log) => log.date < date);
-  const mode = existing?.mode ?? (/sec|hold|min/i.test(exercise.reps) ? 'seconds' : 'reps');
+  const plannedMode = /sec|hold|min/i.test(exercise.reps) ? 'seconds' : 'reps';
+  const mode = existing?.mode ?? plannedMode;
   const [rows, setRows] = useState<Row[]>(
     () =>
       existing?.sets.map((set) => ({
@@ -134,6 +135,9 @@ export default function WorkingSetLog({
                 )}
               </View>
             )}
+            {existing && existing.mode !== plannedMode && <Text style={ui.caption}>
+              Today’s saved sets use {mode === 'seconds' ? 'seconds' : 'repetitions'}. To switch units, delete today’s entry before starting a new log. Existing values are never converted automatically.
+            </Text>}
             <RestTimer guidance={exercise.rest} />
             <Text style={ui.label}>Today’s working sets</Text>
             {rows.map((row, index) => (

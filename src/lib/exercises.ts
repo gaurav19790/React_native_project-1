@@ -15,7 +15,14 @@ export type CatalogExercise = {
   category: string;
   images: string[];
 };
-export type WorkoutEntry = { exerciseId: string; sets: number; reps: number; restSeconds: number };
+// `reps` is the legacy stored amount; mode supplies its unit. Old entries remain repetitions.
+export type WorkoutEntry = { exerciseId: string; sets: number; reps: number; restSeconds: number; mode?: 'reps' | 'seconds' };
+export function workoutAmount(entry: WorkoutEntry) {
+  return `${entry.reps} ${entry.mode === 'seconds' ? 'sec' : 'reps'}`;
+}
+export function prescriptionLabel(amount: string) {
+  return /sec|hold|min|\breps?\b/i.test(amount) ? amount : `${amount} reps`;
+}
 export type SavedWorkout = {
   id: string;
   title: string;
@@ -73,9 +80,10 @@ export function validateWorkoutEntries(entries: unknown): entries is WorkoutEntr
         Number.isInteger(e.sets) &&
         e.sets >= 1 &&
         e.sets <= 8 &&
+        (e.mode === undefined || e.mode === 'reps' || e.mode === 'seconds') &&
         Number.isInteger(e.reps) &&
         e.reps >= 1 &&
-        e.reps <= 50 &&
+        e.reps <= (e.mode === 'seconds' ? 3600 : 50) &&
         Number.isInteger(e.restSeconds) &&
         e.restSeconds >= 15 &&
         e.restSeconds <= 300,

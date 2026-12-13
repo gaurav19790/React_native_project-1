@@ -9,7 +9,32 @@ import {
   restoreWorkouts,
   searchExercises,
   validateWorkoutEntries,
+  workoutAmount,
+  prescriptionLabel,
 } from '../src/lib/exercises';
+
+test('timed custom workouts keep their unit while legacy routines remain repetitions', () => {
+  const base = { exerciseId: 'Plank', sets: 2, reps: 90, restSeconds: 60 };
+  const timed = { ...base, mode: 'seconds' as const };
+  assert.equal(validateWorkoutEntries([timed]), true);
+  assert.equal(validateWorkoutEntries([{ ...base, mode: 'reps' }]), false);
+  assert.equal(validateWorkoutEntries([{ ...timed, reps: 3601 }]), false);
+  assert.equal(validateWorkoutEntries([{ ...timed, reps: 0 }]), false);
+  assert.equal(validateWorkoutEntries([{ ...timed, mode: 'unknown' }]), false);
+  const legacy = { ...base, reps: 10 };
+  assert.equal(validateWorkoutEntries([legacy]), true);
+  assert.equal(workoutAmount(legacy), '10 reps');
+  assert.equal(workoutAmount(timed), '90 sec');
+  const restored = restoreWorkouts([{ id: 'timed', title: 'Timed routine', createdAt: new Date().toISOString(), source: 'manual', entries: [timed] }]);
+  assert.equal(restored[0].entries[0].mode, 'seconds');
+});
+
+test('exercise prescriptions show one correct unit for repetitions and holds', () => {
+  assert.equal(prescriptionLabel('8–12'), '8–12 reps');
+  assert.equal(prescriptionLabel('10 reps'), '10 reps');
+  assert.equal(prescriptionLabel('30–45 sec'), '30–45 sec');
+  assert.equal(prescriptionLabel('1 min hold'), '1 min hold');
+});
 import { buildPlan } from '../src/lib/planner';
 
 test('published catalog has unique identities, instructions, and at least two reference photos', () => {

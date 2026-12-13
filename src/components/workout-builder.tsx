@@ -26,6 +26,7 @@ import {
   exerciseImage,
   searchExercises,
   validateWorkoutEntries,
+  workoutAmount,
 } from '../lib/exercises';
 import { callService, supabase } from '../lib/supabase';
 import { useSession } from './session-provider';
@@ -149,7 +150,7 @@ export default function WorkoutBuilder({
   const save = () => {
     if (!title.trim() || title.trim().length > 80 || !validateWorkoutEntries(entries)) {
       setMessage(
-        'Add exercises and enter a title. Use 1–8 sets, 1–50 reps, and 15–300 seconds rest.',
+        'Add exercises and enter a title. Use 1–8 sets, 1–50 reps or 1–3600 seconds, and 15–300 seconds rest.',
       );
       return;
     }
@@ -335,7 +336,7 @@ export default function WorkoutBuilder({
               <ReportAI source="workout" content={JSON.stringify(suggestion)} />
               {suggestion.entries.map((e) => (
                 <Text key={e.exerciseId} style={ui.body}>
-                  {EXERCISE_MAP.get(e.exerciseId)?.name} · {e.sets} × {e.reps}
+                  {EXERCISE_MAP.get(e.exerciseId)?.name} · {e.sets} × {workoutAmount(e)}
                 </Text>
               ))}
               <Pressable
@@ -385,11 +386,21 @@ export default function WorkoutBuilder({
                   <Text style={ui.link}>Remove</Text>
                 </Pressable>
               </View>
+              <Text style={ui.caption}>Track this exercise in</Text>
+              <View style={ui.row}>
+                {(['reps', 'seconds'] as const).map(mode => <Pressable key={mode}
+                  accessibilityRole="radio" accessibilityState={{ checked: (e.mode ?? 'reps') === mode }}
+                  accessibilityLabel={`Track ${EXERCISE_MAP.get(e.exerciseId)!.name} in ${mode}`}
+                  style={(e.mode ?? 'reps') === mode ? ui.button : ui.secondary}
+                  onPress={() => updateEntry(index, { mode })}>
+                  <Text style={(e.mode ?? 'reps') === mode ? ui.buttonText : ui.secondaryText}>{mode === 'seconds' ? 'Seconds' : 'Reps'}</Text>
+                </Pressable>)}
+              </View>
               <View style={ui.row}>
                 {(
                   [
                     { key: 'sets', label: 'Sets' },
-                    { key: 'reps', label: 'Reps' },
+                    { key: 'reps', label: e.mode === 'seconds' ? 'Duration · sec' : 'Reps' },
                     { key: 'restSeconds', label: 'Rest · sec' },
                   ] as const
                 ).map((field) => (

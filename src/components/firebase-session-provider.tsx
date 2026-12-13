@@ -7,6 +7,7 @@ import { firebaseErrorMessage } from '../lib/firebase-errors';
 import { disconnectStore, initializeStore } from '../lib/store-billing';
 import { SessionContext } from './account-context';
 import { prepareAppIntegrity } from '../lib/app-integrity';
+import { prepareStagingTestNetwork } from '../lib/staging-test-controls';
 
 export default function FirebaseSessionProvider({ children }: { children: React.ReactNode }) {
   const [session, setSession] = useState<AccountSession | null>(null);
@@ -36,7 +37,7 @@ export default function FirebaseSessionProvider({ children }: { children: React.
   useEffect(() => {
     let alive = true;
     let stop: (() => void) | undefined;
-    void prepareAppIntegrity().then(() => observeAccount((user) => { if (alive) update(user); })).then((unsubscribe) => {
+    void prepareAppIntegrity().then(prepareStagingTestNetwork).then(() => observeAccount((user) => { if (alive) update(user); })).then((unsubscribe) => {
       if (alive) stop = unsubscribe; else unsubscribe();
     }).catch((error) => {
       if (alive) { setLoading(false); setAuthError(firebaseErrorMessage(error)); }

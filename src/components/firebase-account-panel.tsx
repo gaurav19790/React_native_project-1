@@ -15,6 +15,7 @@ import { AdsPrivacyControl } from './ads';
 import MembershipOffer from './membership-offer';
 import { ui } from './ui';
 import DiagnosticsControl from './diagnostics-control';
+import StagingTestControls from './staging-test-controls';
 
 export default function FirebaseAccountPanel({ state, syncStatus, onSync }: {
   state: AppState; save: (state: AppState) => void; syncStatus: string; onSync: () => Promise<void>;
@@ -61,6 +62,7 @@ export default function FirebaseAccountPanel({ state, syncStatus, onSync }: {
       <Text style={ui.caption}>{syncStatus}</Text>
       <AdsPrivacyControl />
       <DiagnosticsControl />
+      <StagingTestControls />
       {session ? <>
         <Text style={ui.body}>{status === 'paid' ? 'Coach Plus · Ad-free membership active' : status === 'free'
           ? 'Starter · Free with ads' : 'Checking membership · Ads paused'}</Text>

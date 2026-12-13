@@ -1,6 +1,15 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { foundationProbeEnabled, sandboxUiEnabled, stagingAppEnabled } from '../src/lib/foundation-policy';
+import { foundationProbeEnabled, sandboxUiEnabled, stagingAppEnabled, stagingControlsEnabled } from '../src/lib/foundation-policy';
+
+test('database testing controls require the isolated staging app and an exact opt-in', () => {
+  const staging = { stagingApp: true, environment: 'staging', projectId: 'gymcoach-19790-staging' };
+  assert.equal(stagingControlsEnabled(staging, 'true'), true);
+  for (const setting of [true, '1', 'false', undefined]) assert.equal(stagingControlsEnabled(staging, setting), false);
+  assert.equal(stagingControlsEnabled({ ...staging, environment: 'production' }, 'true'), false);
+  assert.equal(stagingControlsEnabled({ ...staging, projectId: 'gymcoach-19790-prod' }, 'true'), false);
+  assert.equal(stagingControlsEnabled({ ...staging, stagingApp: false }, 'true'), false);
+});
 
 test('foundation isolation requires an explicit probe on the exact staging project', () => {
   assert.equal(foundationProbeEnabled({ probe: true, environment: 'staging', projectId: 'gymcoach-19790-staging' }), true);

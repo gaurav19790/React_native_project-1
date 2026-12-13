@@ -8,6 +8,8 @@ module.exports = ({ config }) => {
   if (!selected) throw new Error('GYMCOACH_FIREBASE_ENV must be staging or production.');
   const sandboxUI = process.env.GYMCOACH_SANDBOX_UI === '1';
   const stagingApp = process.env.GYMCOACH_STAGING_APP === '1';
+  if (process.env.EXPO_PUBLIC_STAGING_TEST_CONTROLS === 'true' && !stagingApp)
+    throw new Error('Test controls require the isolated staging customer app.');
   if ((process.env.GYMCOACH_FOUNDATION_CHECK === '1' || sandboxUI || stagingApp) && environment !== 'staging')
     throw new Error('Foundation probes are restricted to staging.');
   const probe = process.env.GYMCOACH_FOUNDATION_CHECK === '1';

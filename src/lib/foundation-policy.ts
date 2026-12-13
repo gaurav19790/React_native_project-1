@@ -13,3 +13,6 @@ export function stagingAppEnabled(value: unknown) {
   return config?.stagingApp === true && config.environment === 'staging' &&
     config.projectId === 'gymcoach-19790-staging';
 }
+export function stagingControlsEnabled(value: unknown, setting: unknown) {
+  return setting === 'true' && stagingAppEnabled(value);
+}

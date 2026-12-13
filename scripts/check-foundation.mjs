@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 const read = (path) => JSON.parse(readFileSync(path, 'utf8'));
 const plan = read('firebase/foundation.json');
 const aliases = read('.firebaserc').projects;
@@ -33,4 +34,30 @@ for (const path of ['firebase.json', 'firebase.staging.json']) {
   assert.equal(config.storage, undefined, 'No Cloud Storage provisioning on Spark.');
   for (const service of ['auth', 'firestore']) assert.equal(config.emulators[service].host, '127.0.0.1');
 }
-console.log('Free-tier foundation checks passed: separate projects, package/config match, paid services disabled.');
+const require = createRequire(import.meta.url);
+const configure = require('../app.config.js');
+const baseApp = require('../app.json').expo;
+const envKeys = ['GYMCOACH_FIREBASE_ENV', 'GYMCOACH_STAGING_APP', 'GYMCOACH_FOUNDATION_CHECK', 'GYMCOACH_SANDBOX_UI', 'EXPO_PUBLIC_STAGING_TEST_CONTROLS'];
+const previous = Object.fromEntries(envKeys.map(key => [key, process.env[key]]));
+try {
+  for (const key of envKeys) delete process.env[key];
+  process.env.GYMCOACH_FIREBASE_ENV = 'production';
+  process.env.EXPO_PUBLIC_STAGING_TEST_CONTROLS = 'true';
+  assert.throws(() => configure({ config: baseApp }), /isolated staging customer app/);
+  process.env.GYMCOACH_FIREBASE_ENV = 'staging';
+  process.env.GYMCOACH_STAGING_APP = '1';
+  const fixture = configure({ config: baseApp });
+  assert.equal(fixture.android.package, plan.testAndroidPackage);
+  assert.deepEqual(fixture.plugins.find(plugin => Array.isArray(plugin) && plugin[0] === 'expo-build-properties')[1].android.buildArchs, ['arm64-v8a']);
+  delete process.env.GYMCOACH_STAGING_APP;
+  process.env.GYMCOACH_FIREBASE_ENV = 'production';
+  process.env.EXPO_PUBLIC_STAGING_TEST_CONTROLS = 'false';
+  const release = configure({ config: baseApp });
+  assert.equal(release.android.package, plan.androidPackage);
+  assert.equal(release.plugins.find(plugin => Array.isArray(plugin) && plugin[0] === 'expo-build-properties')[1].android.buildArchs, undefined);
+} finally {
+  for (const key of envKeys) {
+    if (previous[key] === undefined) delete process.env[key]; else process.env[key] = previous[key];
+  }
+}
+console.log('Free-tier foundation checks passed: separate projects, matching packages, paid services off, production rejects test controls.');

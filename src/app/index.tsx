@@ -25,7 +25,7 @@ import WorkoutBuilder from '../components/workout-builder';
 import ExerciseDetail from '../components/exercise-detail';
 import MembershipOffer from '../components/membership-offer';
 import NewAccountImport from '../components/new-account-import';
-import { CatalogExercise, EXERCISE_MAP } from '../lib/exercises';
+import { CatalogExercise, EXERCISE_MAP, prescriptionLabel, workoutAmount } from '../lib/exercises';
 import { useFitnessStore } from '../hooks/use-fitness-store';
 import { buildPlan, type Exercise } from '../lib/planner';
 import WorkingSetLog from '../components/working-set-log';
@@ -328,7 +328,7 @@ function FitnessApp({ userId }: { userId?: string }) {
           exerciseId: e.exerciseId,
           name: EXERCISE_MAP.get(e.exerciseId)!.name,
           sets: e.sets,
-          reps: String(e.reps),
+          reps: workoutAmount(e),
           rest: `${e.restSeconds} sec`,
         })),
       }
@@ -703,7 +703,7 @@ function FitnessApp({ userId }: { userId?: string }) {
                       {exercise.name}
                     </Text>
                     <Text style={styles.cardHint}>
-                      {exercise.sets} sets · {exercise.reps} reps
+                      {exercise.sets} sets · {prescriptionLabel(exercise.reps)}
                       {'rest' in exercise && exercise.rest ? ` · ${exercise.rest} rest` : ''}
                     </Text>
                   </View>

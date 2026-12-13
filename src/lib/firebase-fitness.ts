@@ -1,7 +1,11 @@
-import { doc, getDocFromServer, getFirestore, runTransaction, serverTimestamp } from 'firebase/firestore';
+import { disableNetwork, enableNetwork, doc, getDocFromServer, getFirestore, runTransaction, serverTimestamp } from 'firebase/firestore';
 import { firebaseApp } from './firebase-client';
 import { currentAccount } from './account-auth';
 import { createFirebaseFitnessService, type FitnessDatabase } from './firebase-fitness-service';
+export async function setFitnessNetworkEnabled(enabled: boolean) {
+  const db = getFirestore(firebaseApp());
+  if (enabled) await enableNetwork(db); else await disableNetwork(db);
+}
 function database(): FitnessDatabase {
   const db = getFirestore(firebaseApp());
   return {

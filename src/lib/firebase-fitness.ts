@@ -2,9 +2,12 @@ import { disableNetwork, enableNetwork, doc, getDocFromServer, getFirestore, run
 import { firebaseApp } from './firebase-client';
 import { currentAccount } from './account-auth';
 import { createFirebaseFitnessService, type FitnessDatabase } from './firebase-fitness-service';
+import { guardFitnessConnection } from './fitness-connection';
+let networkEnabled = true;
 export async function setFitnessNetworkEnabled(enabled: boolean) {
   const db = getFirestore(firebaseApp());
   if (enabled) await enableNetwork(db); else await disableNetwork(db);
+  networkEnabled = enabled;
 }
 function database(): FitnessDatabase {
   const db = getFirestore(firebaseApp());
@@ -17,4 +20,4 @@ function database(): FitnessDatabase {
     timestamp: serverTimestamp,
   };
 }
-export const firebaseFitness = () => createFirebaseFitnessService(database(), currentAccount);
+export const firebaseFitness = () => createFirebaseFitnessService(guardFitnessConnection(database(), () => networkEnabled), currentAccount);

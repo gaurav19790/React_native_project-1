@@ -100,6 +100,8 @@ Source pushes to GitHub can be small and frequent. A production app update is a 
 
 **Next development milestone: finish the account/profile release on the replacement APK and Play internal track. No additional advanced features should be added before this is signed off.**
 
-Owner inputs for public launch: actual published legal URLs and retention/support decisions, confirmed Play app-signing certificate fingerprints, internal tester accounts, and later active RevenueCat packages/base plans and AdMob readiness. Operator/support identity and the ₹0 budget are already known and need not be requested again.
+Owner inputs for public launch: actual published legal URLs and retention/support decisions, internal tester accounts, and later active RevenueCat packages/base plans and AdMob readiness. Operator/support identity, the ₹0 budget and both supplied public signing-certificate pairs are already recorded; reuse them instead of requesting the same files again. Production Google sign-in still needs certificate registration and a Play-installed verification.
+
+Latest verification: the timed-workout APK is installed and native duration logging/restart checks passed. Offline simulation exposed a test-control defect; its source fix and a repeat device check are tracked in [feature cycles](FEATURE_CYCLES.md). This does not change the public-release hold.
 
 The report is a readiness assessment and release plan. It does not authorize or claim a new public rollout.

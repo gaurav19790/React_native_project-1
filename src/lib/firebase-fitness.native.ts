@@ -2,10 +2,13 @@ import { disableNetwork, enableNetwork, doc, getDocFromServer, initializeFiresto
 import { firebaseApp } from './firebase-client.native';
 import { currentAccount } from './account-auth.native';
 import { createFirebaseFitnessService, type FitnessDatabase } from './firebase-fitness-service';
+import { guardFitnessConnection } from './fitness-connection';
 let client: ReturnType<typeof initializeFirestore> | undefined;
+let networkEnabled = true;
 const firestore = () => client ??= initializeFirestore(firebaseApp(), { persistence: false });
 export async function setFitnessNetworkEnabled(enabled: boolean) {
   if (enabled) await enableNetwork(firestore()); else await disableNetwork(firestore());
+  networkEnabled = enabled;
 }
 function database(): FitnessDatabase {
   // Offline health data is kept by our encrypted cache, not a second SDK disk cache.
@@ -19,4 +22,4 @@ function database(): FitnessDatabase {
     timestamp: serverTimestamp,
   };
 }
-export const firebaseFitness = () => createFirebaseFitnessService(database(), currentAccount);
+export const firebaseFitness = () => createFirebaseFitnessService(guardFitnessConnection(database(), () => networkEnabled), currentAccount);

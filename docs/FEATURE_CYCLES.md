@@ -43,8 +43,16 @@ Updated 13 December 2026. A completed feature test cycle is evidence for a relea
 - GitHub quality run [49112330917](https://github.com/gaurav19790/React_native_project-1/actions/runs/49112330917) passed on `8cc22bb`. Later connection-guard changes require their own checks.
 - Connection-guard follow-up: TypeScript, lint and all 67 unit tests passed; repository secret scan passed. The new source has not yet been verified in an installed APK.
 
-## Staging email verification/reset
+## Staging email verification/reset — verified
 
-- Owner confirmed receiving a reset email. The older link returned an expired/already-used message; it did not verify a password reset.
-- Replaced only the approved disposable QA identity and sent fresh verification/reset requests. Firebase accepted both. Opened the newest reset message in the support mailbox and reached a valid new-password form in Chrome.
-- Password entry/submission requires owner handoff. Email verification and successful password change remain pending; do not count request acceptance or opening the form as end-to-end success.
+- Owner received the reset email. An older link correctly returned an expired/already-used message; fresh requests were then sent for the approved disposable QA identity.
+- Opened the newest message in the support mailbox and reached a valid reset form. Owner entered/submitted the new test password privately.
+- Firebase confirmed `emailVerified: true`, and the original randomly generated password was rejected. The QA Auth identity was removed; inbox messages and the owner's Google account were not modified.
+- Evidence: `artifacts/firebase-staging-email-result.json`, with verification/reset request acceptance, verification confirmation, old-password rejection and cleanup all true. No credentials exported.
+
+## Production signing configuration
+
+- Registered all four previously supplied public SHA-1/SHA-256 fingerprints in the production Firebase Android app for `com.gaurav19790.gymcoach`.
+- The upload certificate pair had already been verified against the signing material. The second owner-provided pair is registered, but has not been independently verified as the current Play distribution signer.
+- Live provider check now confirms production Google sign-in enabled, email enabled and Anonymous disabled. Refreshed production Android client configuration contains the Google OAuth web client. Play-installed sign-in testing remains a separate gate. No database unlock, billing upgrade or public rollout occurred.
+- Follow-up quality run [49137534442](https://github.com/gaurav19790/React_native_project-1/actions/runs/49137534442) passed on `c7f46d8`, including the connection guard. Android candidate `7ecafae1-cc56-4b3c-b244-168446b46ee8` is building; device recovery verification is pending.

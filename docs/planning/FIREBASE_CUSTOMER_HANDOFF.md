@@ -36,7 +36,7 @@ flowchart TD
 - Each fitness snapshot is limited to 200,000 characters; growth needs a history/retention design before promising unlimited tracking.
 - Deletion retains a minimal UID tombstone against stale-session recreation. Financial provider records remain subject to provider retention. Support must handle external deletion requests and provider cleanup; no automatic RevenueCat deletion is claimed for Firebase accounts.
 - Crash diagnostics default off and need an actual staging crash report. App Check remains off until platform registration, metrics and staged validation are complete.
-- Needed for production: reviewed public privacy/terms/deletion URLs, actual Play app-signing fingerprints, active RevenueCat packages/base plans, internal testers and matching Play/AdMob disclosures.
+- Needed for production: reviewed public privacy/terms/deletion URLs, Play-installed sign-in verification, active RevenueCat packages/base plans, internal testers and matching Play/AdMob disclosures. All four previously supplied public certificate fingerprints are registered; production Google is enabled and its client configuration refreshed. The second certificate pair's role as the current Play distribution signer remains to be independently checked.
 - Legal HTML drafts now describe this Firebase design and owner-confirmed operator Gaurav Singh. Confirm retention periods, deletion-request handling times, effective dates and provider-cleanup procedures before publication. Actual public page URLs are still needed.
 - Legacy Supabase production guard deployment is blocked by CLI confirmation. No production secret/function mutation has occurred. Decide between guarding or retiring that backend after Firebase staging passes.
 

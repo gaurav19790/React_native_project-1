@@ -46,3 +46,16 @@ Fitness details belong to the GymCoach account identified by Firebase UID. Stagi
 5. Cancel account selection and confirm it does not grant account access. Different users must remain isolated; security-rule emulator suites cover cross-user denial.
 
 The first customer APK does not contain the follow-up identity/account-selection changes. Use the replacement build for those checks. Production cutover, App Check rollout, real Play subscriptions, ad rewards, crash receipt and published legal pages remain separate release gates.
+
+## Production signing preparation — 13 December 2026
+
+Reused the owner's existing certificate records. Production Firebase now has these four public fingerprints registered for `com.gaurav19790.gymcoach`:
+
+| Certificate record | SHA-1 | SHA-256 |
+| --- | --- | --- |
+| Confirmed upload certificate | `4F:51:DA:AD:1C:1F:87:B1:B8:2D:E2:DB:5E:C5:A7:7C:BD:BC:4E:4F` | `79:A7:C4:DA:51:F9:B3:F0:67:69:25:AE:73:48:A4:AF:52:DC:F1:A7:CE:F1:07:8F:AF:03:30:73:ED:41:A2:F2` |
+| Second owner-provided certificate; current Play distribution signer still to be verified | `5C:49:38:CF:10:1E:81:5F:A6:E9:AC:AD:59:A1:B1:F8:E0:E5:48:0B` | `71:26:B1:09:CA:50:62:4D:D3:8E:CB:F6:D7:7C:09:11:50:F1:FA:65:6E:68:3F:6D:28:CB:A8:E4:83:EF:72:2E` |
+
+The live Auth API confirms Google and email sign-in enabled and Anonymous disabled in production. The refreshed `firebase/config/production.google-services.json` contains a Google OAuth web client. No private signing key/password was needed for this registration.
+
+Firebase requires the relevant signing fingerprint and an updated client configuration for Google sign-in; see [Firebase Android Google authentication](https://firebase.google.com/docs/auth/android/google-signin) and [Google client authentication](https://developers.google.com/android/guides/client-auth). Registration is preparation, not a successful Play-installed login test. Production Firestore remains locked until the customer cutover is reviewed.

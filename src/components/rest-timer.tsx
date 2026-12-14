@@ -25,7 +25,7 @@ export default function RestTimer({ guidance }: { guidance?: string }) {
           {remaining ? `${Math.floor(remaining / 60)}:${String(remaining % 60).padStart(2, '0')}` : 'Rest complete'}
         </Text>
       )}
-      <Text style={ui.caption}>Timer is a reminder. Start your next set when ready.</Text>
+      <Text style={ui.caption}>Timer is a reminder. Start your next set when ready. Closing this set log stops the timer.</Text>
       <Pressable accessibilityRole="button" style={ui.secondary} onPress={() => {
         const time = Date.now();
         setNow(time);

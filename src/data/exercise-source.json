@@ -1,0 +1,10 @@
+{
+  "repository": "https://github.com/yuhonas/free-exercise-db",
+  "commit": "f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5",
+  "imageBase": "https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/",
+  "count": 876,
+  "license": "Unlicense",
+  "importedAt": "2026-11-19",
+  "publishedCount": 868,
+  "excludedReason": "Three records lack two reference photos; five other records lack written instructions."
+}

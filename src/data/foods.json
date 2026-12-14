@@ -1,0 +1,68 @@
+[
+  {
+    "id": "173944",
+    "name": "Bananas, raw",
+    "calories": 89.0,
+    "protein": 1.09,
+    "carbs": 22.84,
+    "fat": 0.33,
+    "basisGrams": 100,
+    "source": "USDA FoodData Central",
+    "url": "https://fdc.nal.usda.gov/food-details/173944/nutrients"
+  },
+  {
+    "id": "168878",
+    "name": "Rice, white, long-grain, regular, enriched, cooked",
+    "calories": 130.0,
+    "protein": 2.69,
+    "carbs": 28.17,
+    "fat": 0.28,
+    "basisGrams": 100,
+    "source": "USDA FoodData Central",
+    "url": "https://fdc.nal.usda.gov/food-details/168878/nutrients"
+  },
+  {
+    "id": "171287",
+    "name": "Egg, whole, raw, fresh",
+    "calories": 143.0,
+    "protein": 12.56,
+    "carbs": 0.72,
+    "fat": 9.51,
+    "basisGrams": 100,
+    "source": "USDA FoodData Central",
+    "url": "https://fdc.nal.usda.gov/food-details/171287/nutrients"
+  },
+  {
+    "id": "173904",
+    "name": "Cereals, oats, regular and quick, not fortified, dry",
+    "calories": 379.0,
+    "protein": 13.15,
+    "carbs": 67.7,
+    "fat": 6.52,
+    "basisGrams": 100,
+    "source": "USDA FoodData Central",
+    "url": "https://fdc.nal.usda.gov/food-details/173904/nutrients"
+  },
+  {
+    "id": "171265",
+    "name": "Milk, whole, 3.25% milkfat, with added vitamin D",
+    "calories": 61.0,
+    "protein": 3.15,
+    "carbs": 4.8,
+    "fat": 3.25,
+    "basisGrams": 100,
+    "source": "USDA FoodData Central",
+    "url": "https://fdc.nal.usda.gov/food-details/171265/nutrients"
+  },
+  {
+    "id": "173757",
+    "name": "Chickpeas (garbanzo beans, bengal gram), mature seeds, cooked, boiled, without salt",
+    "calories": 164.0,
+    "protein": 8.86,
+    "carbs": 27.42,
+    "fat": 2.59,
+    "basisGrams": 100,
+    "source": "USDA FoodData Central",
+    "url": "https://fdc.nal.usda.gov/food-details/173757/nutrients"
+  }
+]

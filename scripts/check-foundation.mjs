@@ -1,0 +1,63 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+const read = (path) => JSON.parse(readFileSync(path, 'utf8'));
+const plan = read('firebase/foundation.json');
+const aliases = read('.firebaserc').projects;
+assert.equal(plan.billingPlan, 'SPARK', 'A paid plan needs an explicit revised owner decision.');
+assert.equal(plan.monthlyPaidBudgetINR, 0);
+for (const capability of ['cloudFunctionsEnabled', 'cloudStorageEnabled', 'paidAiEnabled', 'phoneOtpEnabled', 'customerMigrationEnabled'])
+  assert.equal(plan[capability], false, `${capability} is outside the free foundation.`);
+assert.notEqual(aliases.staging, aliases.production);
+const testSdk = read('firebase/config/foundation.google-services.json');
+assert.equal(testSdk.project_info.project_id, plan.environments.staging.projectId);
+assert.ok(testSdk.client.some((client) =>
+  client.client_info.mobilesdk_app_id === plan.testAndroidAppId &&
+  client.client_info.android_client_info.package_name === plan.testAndroidPackage));
+for (const environment of ['staging', 'production']) {
+  const expected = plan.environments[environment];
+  assert.equal(aliases[environment], expected.projectId);
+  const sdk = read(`firebase/config/${environment}.google-services.json`);
+  assert.equal(sdk.project_info.project_id, expected.projectId);
+  assert.ok(sdk.client.some((client) =>
+    client.client_info.mobilesdk_app_id === expected.androidAppId &&
+    client.client_info.android_client_info.package_name === plan.androidPackage));
+}
+const production = read('firebase.json');
+assert.equal(production.firestore.location, plan.databaseRegion);
+assert.equal(production.auth.providers.anonymous, false);
+assert.equal(production.auth.providers.emailPassword, true);
+for (const path of ['firebase.json', 'firebase.staging.json']) {
+  const config = read(path);
+  assert.equal(config.auth.providers.anonymous, false, 'Temporary guest sign-in must be disabled after foundation checks.');
+  assert.equal(config.functions, undefined, 'No paid Cloud Functions deploy target allowed.');
+  assert.equal(config.storage, undefined, 'No Cloud Storage provisioning on Spark.');
+  for (const service of ['auth', 'firestore']) assert.equal(config.emulators[service].host, '127.0.0.1');
+}
+const require = createRequire(import.meta.url);
+const configure = require('../app.config.js');
+const baseApp = require('../app.json').expo;
+const envKeys = ['GYMCOACH_FIREBASE_ENV', 'GYMCOACH_STAGING_APP', 'GYMCOACH_FOUNDATION_CHECK', 'GYMCOACH_SANDBOX_UI', 'EXPO_PUBLIC_STAGING_TEST_CONTROLS'];
+const previous = Object.fromEntries(envKeys.map(key => [key, process.env[key]]));
+try {
+  for (const key of envKeys) delete process.env[key];
+  process.env.GYMCOACH_FIREBASE_ENV = 'production';
+  process.env.EXPO_PUBLIC_STAGING_TEST_CONTROLS = 'true';
+  assert.throws(() => configure({ config: baseApp }), /isolated staging customer app/);
+  process.env.GYMCOACH_FIREBASE_ENV = 'staging';
+  process.env.GYMCOACH_STAGING_APP = '1';
+  const fixture = configure({ config: baseApp });
+  assert.equal(fixture.android.package, plan.testAndroidPackage);
+  assert.deepEqual(fixture.plugins.find(plugin => Array.isArray(plugin) && plugin[0] === 'expo-build-properties')[1].android.buildArchs, ['arm64-v8a']);
+  delete process.env.GYMCOACH_STAGING_APP;
+  process.env.GYMCOACH_FIREBASE_ENV = 'production';
+  process.env.EXPO_PUBLIC_STAGING_TEST_CONTROLS = 'false';
+  const release = configure({ config: baseApp });
+  assert.equal(release.android.package, plan.androidPackage);
+  assert.equal(release.plugins.find(plugin => Array.isArray(plugin) && plugin[0] === 'expo-build-properties')[1].android.buildArchs, undefined);
+} finally {
+  for (const key of envKeys) {
+    if (previous[key] === undefined) delete process.env[key]; else process.env[key] = previous[key];
+  }
+}
+console.log('Free-tier foundation checks passed: separate projects, matching packages, paid services off, production rejects test controls.');

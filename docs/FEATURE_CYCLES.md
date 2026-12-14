@@ -1,0 +1,68 @@
+# GymCoach feature completion cycles
+
+Updated 14 December 2026, with device evidence collected on 13 December. A completed feature test cycle is evidence for a release candidate; public release also requires the shared legal, security, build and Play gates.
+
+| Cycle | Feature | Status | Evidence / remaining scope |
+| --- | --- | --- | --- |
+| 1 | Google identity, account selection and profile recovery | Verified on staging/device | Replacement APK installed and cold-launched. Verified account name/email visible, logout returns to login, Google chooser appears, cancellation grants no access, and owner confirmed the same account restores its saved profile. |
+| 1a | Private account storage/deletion backend | Verified on live staging with disposable data | Unverified/cross-account access denied; revision conflict rejected; profile/food/workout survived re-login; wrong reauthentication rejected; deleted identity cannot sign in; stale token cannot recreate deleted fitness data. Disposable account and test documents cleaned. Real email delivery and native deletion UI are separate checks. |
+| 2 | Workout logging/history/restart | Native logging, background timing and simulated recovery verified | Repetitions/durations, CRUD and restart checked. Replacement connection guard blocked cloud writes while simulated offline; shared fitness state recovered after restart and synced once reconnected. A 120-second timer showed 1:50 after approximately 10 seconds on Home. Physical network loss and broader device coverage remain separate checks. |
+| 3 | Manual nutrition/progress | Core native journeys verified | Portions correctly scaled to 450 kcal/24g protein; edit produced one 600 kcal meal, survived offline restart and synced without duplication. Previous day stayed at 0 kcal. Weight 74.5 kg persisted in one daily entry through restart and Firestore. Meal deletion returned the day to 0 kcal and removed its cloud record. |
+| 4 | First-public-release configuration | Queued | Add feature gates, finish legal/operations, production Firebase configuration, verified crash reporting and main-package Play internal testing. |
+| Later | Ads, ad-free purchases and supported form guidance | Queued | Each requires its own device/store/content checks before enabling publicly. Cloud AI remains off. |
+
+## Cycle 1 evidence
+
+- APK: EAS `e632380d-51bf-4a9f-a2cb-4e50baec2f3a`, separate staging package `com.gaurav19790.gymcoach.foundation`.
+- Signature matches the installed fixture; API36 and ZIP 16KB packaging verified. All 37 packaged ARM64 ELF libraries passed 16KB alignment checks.
+- Cold startup completed in approximately 3.5 seconds on the connected Samsung phone. Main published package was not replaced.
+- Google account choice remained manual. No passwords or verification codes were requested from the owner.
+- Live staging lifecycle report: `artifacts/firebase-staging-lifecycle-result.json`; no verification emails sent and no owner account modifications.
+- Existing automated baseline: 62 source/unit tests, focused authentication browser checks and successful GitHub quality pipeline.
+
+## Owner decisions retained
+
+- Spark/free cloud budget; paid AI off.
+- Public operator: Gaurav Singh; support: gauravlaunchroom@gmail.com.
+- External account-deletion requests need up to 30 days. Retention periods for security markers/provider/support records still require a concrete policy and operating procedure before publication.
+- Disposable staging accounts may be created/deleted for testing. Preserve the owner's existing Google account and fitness data.
+
+## Workout follow-up source checks
+
+- Fixed timed exercise captions that appended “reps” to seconds. Manual routines now select repetitions or seconds explicitly, with bounded validation.
+- Existing routines without a unit retain repetitions. Existing same-day logged repetitions are never silently converted to seconds when a plan changes.
+- TypeScript/lint and 65 unit tests passed. All three new desktop timed-workout checks and seven mobile workout/recovery checks passed. Four pre-existing desktop workout/recovery checks also passed before the new tests.
+- Added fixture-only database-network simulation, including persistence across test-app restarts. Production rejects these controls. The first native test failed because its SDK switch did not prevent transactions. Explicit read/transaction guards were added and the replacement candidate passed the deterministic outage/reconnect test below. This does not replace a physical loss-of-connectivity test.
+- The owner initially could not perform the background timer check. Later ADB-assisted device testing started a 120-second rest, pressed Home for 10 seconds and returned: the screenshot showed 1:50. The log was closed afterward. This does not establish survival after OS process termination. Added explicit UI wording that closing the set log stops its timer.
+
+## Replacement workout candidate evidence
+
+- Installed EAS `a27dcbd8-1882-4c91-acd8-780e5b87d3f1` over the isolated test package. Signature, API36, ZIP alignment and all 37 ARM64 libraries passed. Cold startup took approximately 3.8 seconds; no matching fatal/startup JavaScript errors appeared in the captured app log.
+- Custom Plank routine: two sets, 90-second prescription; logs stored 90/80 seconds. Subsequent edits to 100/80 and 110/80 survived restart and updated the same log. Cloud revision reached 5 with one routine, one training log and two sets.
+- Disposable native account signed out; that run's Auth identity, fitness snapshot and account document were removed. Owner Google account was not modified.
+- GitHub quality run [49112330917](https://github.com/gaurav19790/React_native_project-1/actions/runs/49112330917) passed on `8cc22bb`. Later connection-guard changes require their own checks.
+- Connection-guard follow-up: TypeScript, lint and all 67 unit tests passed; repository secret scan passed. Its installed replacement passed the native simulation described below.
+
+## Native recovery, food and weight evidence
+
+- Installed EAS `7ecafae1-cc56-4b3c-b244-168446b46ee8`, source `c7f46d8`. Signature, API36, ZIP alignment and all 37 ARM64 libraries passed. Cold launches completed in approximately 3.4–3.9 seconds; no matching fatal/startup JavaScript errors appeared in the captured app log.
+- At cloud revision 2, one meal contained 450 kcal/24g protein. With test database access disabled, edited it to 600 kcal. The phone retained 600 kcal through a cold restart while the server remained at revision 2. Profile correctly reported device-only changes and the simulated-offline setting survived restart.
+- Reconnection plus Sync & refresh produced revision 3 with exactly one meal containing 600 kcal/24g protein. Yesterday showed 0 kcal; today retained its separate entry.
+- Logged 74.5 kg: revision 4 contained one daily weigh-in at 74.5 kg. A cold restart displayed the same value and one entry. Daily weight logging replaces that day's earlier value by design.
+- Removed the meal: revision 5 contained no meals and retained the weight entry. Native daily calories returned to 0.
+- Reports: `artifacts/native-cycle-reconnected-cloud.json`, `artifacts/native-cycle-weight-saved-cloud.json`, `artifacts/native-cycle-meal-removed-cloud.json`. Timer proof: `artifacts/native-rest-return.png` and `artifacts/native-rest-timing.json`.
+- Disposable native account signed out and its identity, fitness snapshot and account document were removed. Owner Google account/data were not modified. Test database connection was restored. Google’s unrelated security prompt was left unanswered.
+
+## Staging email verification/reset — verified
+
+- Owner received the reset email. An older link correctly returned an expired/already-used message; fresh requests were then sent for the approved disposable QA identity.
+- Opened the newest message in the support mailbox and reached a valid reset form. Owner entered/submitted the new test password privately.
+- Firebase confirmed `emailVerified: true`, and the original randomly generated password was rejected. The QA Auth identity was removed; inbox messages and the owner's Google account were not modified.
+- Evidence: `artifacts/firebase-staging-email-result.json`, with verification/reset request acceptance, verification confirmation, old-password rejection and cleanup all true. No credentials exported.
+
+## Production signing configuration
+
+- Registered all four previously supplied public SHA-1/SHA-256 fingerprints in the production Firebase Android app for `com.gaurav19790.gymcoach`.
+- The upload certificate pair had already been verified against the signing material. The second owner-provided pair is registered, but has not been independently verified as the current Play distribution signer.
+- Live provider check now confirms production Google sign-in enabled, email enabled and Anonymous disabled. Refreshed production Android client configuration contains the Google OAuth web client. Play-installed sign-in testing remains a separate gate. No database unlock, billing upgrade or public rollout occurred.
+- Follow-up quality runs [49137534442](https://github.com/gaurav19790/React_native_project-1/actions/runs/49137534442) on `c7f46d8` and [49138476648](https://github.com/gaurav19790/React_native_project-1/actions/runs/49138476648) on `a61ec38` passed. The replacement APK is now installed and its core native recovery checks passed.

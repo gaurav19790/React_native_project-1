@@ -1,0 +1,9 @@
+import type { FormSample, SupportedMovement } from '../lib/form-analysis';
+export type LivePoseProps = {
+  exercise: SupportedMovement;
+  side: 'left' | 'right';
+  active: boolean;
+  onActiveChange: (active: boolean) => void;
+  onSample: (sample: FormSample) => void;
+  onUnavailable: (message: string) => void;
+};

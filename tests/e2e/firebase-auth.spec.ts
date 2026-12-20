@@ -80,3 +80,38 @@ test('verified Google identity prefills a blank onboarding name and displays the
   await expect(page.getByText(`Signed in as ${email}`, { exact: true })).toBeVisible();
   await expect(page.getByLabel('Date of birth', { exact: true })).toHaveValue('');
 });
+
+
+test('credential labels stay visible and password visibility is controlled', async ({ page }, testInfo) => {
+  await page.goto('/');
+  await expect(page.getByText('Email address', { exact: true })).toBeVisible();
+  await expect(page.getByText('GymCoach password', { exact: true })).toBeVisible();
+  await expect(page.getByText('Use your full email address. No username required.')).toBeVisible();
+  await expect(page.getByPlaceholder('you@example.com')).toBeVisible();
+  await page.getByRole('textbox', { name: 'Email address', exact: true }).fill('member@example.invalid');
+  await expect(page.getByText('Email address', { exact: true })).toBeVisible();
+  const password = page.getByLabel('Password', { exact: true });
+  await password.fill('Example-test-password1');
+  await expect(password).toHaveAttribute('type', 'password');
+  await page.getByRole('button', { name: 'Show password', exact: true }).click();
+  await expect(password).toHaveJSProperty('type', 'text');
+  await page.getByRole('button', { name: 'Hide password', exact: true }).click();
+  await expect(password).toHaveAttribute('type', 'password');
+  await page.getByRole('button', { name: 'Already a member? Sign in' }).click();
+  await expect(page.getByText('Use the email and password you registered with GymCoach.')).toBeVisible();
+  await expect(password).toHaveAttribute('type', 'password');
+  await page.screenshot({ path: `artifacts/login-redesign-${testInfo.project.name}.png`, fullPage: true, animations: 'disabled' });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});
+
+test('password reset keeps the email label and removes password and Google controls', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Already a member? Sign in' }).click();
+  await page.getByRole('button', { name: 'Forgot password?', exact: true }).click();
+  await expect(page.getByText('Email address', { exact: true })).toBeVisible();
+  await expect(page.getByRole('textbox', { name: 'Email address', exact: true })).toBeVisible();
+  await expect(page.getByLabel('Password', { exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Continue with Google', exact: true })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Back to sign in' }).click();
+  await expect(page.getByText('Welcome back.', { exact: true })).toBeVisible();
+});

@@ -64,4 +64,3 @@ Local ignored artifacts contain fictional test-account results only: `native-cyc
 ## Next action
 
 Build/install the next isolated candidate containing the permission and AI-off fixes. Verify that opening the guide makes no permission request and that Start live camera prompts only when explicitly chosen. After the shared legal/production gates, use the signed main-package Play internal candidate for subscriptions and ad-removal tests. Public release remains on hold.
-

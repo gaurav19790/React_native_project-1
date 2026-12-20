@@ -113,3 +113,7 @@ The report is a readiness assessment and release plan. It does not authorize or 
 The next source increment adds [release modes](RELEASE_MODES.md) and a [copy-ready Play listing](../store/google-play/README.md). Core-mode desktop/mobile checks passed; the production profile explicitly selects core, while ads, subscriptions and form guidance can progress independently. These source changes still require a new native candidate. The installed APK from the earlier device cycle predates these controls.
 
 Owner now confirms the monthly/annual Play products are attached to RevenueCat default/coach_plus. Remaining monetization evidence is actual Play sandbox purchase, restore, expiry and ad suppression, plus native test-ad/consent/reward checks. Published GymCoach legal-page URLs remain pending. No new public Play release has been submitted.
+
+## Latest connected Android sweep
+
+[Android QA report](ANDROID_DEVICE_QA_REPORT.md) records native tracking and advanced-preference checks, challenge behavior, export, offline recovery and successful disposable-account deletion with wrong-password rejection. Two issues found during the sweep are fixed in source: premature camera permission and unavailable AI onboarding controls. Their replacement-APK checks and the revenue/production gates remain open; the report does not approve a public release.

@@ -18,7 +18,7 @@ export default function LivePosePanel({
   onSample,
   onUnavailable,
 }: LivePoseProps) {
-  const permission = useCameraPermission();
+  const permission = useCameraPermission({ ask: false });
   const [facing, setFacing] = useState<'front' | 'back'>('front');
   const [error, setError] = useState('');
   const [requesting, setRequesting] = useState(false);

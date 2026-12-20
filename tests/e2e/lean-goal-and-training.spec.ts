@@ -15,6 +15,11 @@ test('lean muscle onboarding persists and working sets can be saved, updated and
   await page.getByRole('textbox', { name: 'Date of birth' }).fill('1996-06-15');
   await page.getByRole('textbox', { name: 'City', exact: true }).fill('Pune');
   await page.getByRole('button', { name: 'Continue →' }).click();
+  if (process.env.EXPO_PUBLIC_AI_ENABLED !== 'true') {
+    await expect(page.getByRole('button', { name: '✦ Help me choose with AI' })).toHaveCount(0);
+    await expect(page.getByRole('checkbox', { name: /Use AI to interpret my goal/ })).toHaveCount(0);
+    await expect(page.getByText('Choose a goal below. AI assistance is off in this release.')).toBeVisible();
+  }
   const leanGoal = page.getByRole('button', {
     name: /Build lean muscle Gradual|Build lean muscle Build strength/,
   });

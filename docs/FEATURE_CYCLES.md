@@ -80,3 +80,11 @@ Updated 14 December 2026, with device evidence collected on 13 December. A compl
 - Owner reports active Play release 5 (1.0.4). Recorded a minimum next-code floor of 6; unused codes in testing/drafts still need checking at final upload. Source remains version name 1.0.7.
 
 - Core-mode Android and iOS Hermes JavaScript exports passed (`artifacts/core-native-bundles`). This proves bundling, not an installed Android/iOS release or real store transactions. No new APK/AAB has been uploaded in this increment.
+
+## Connected Android sweep and two fixes
+
+See [the Android device QA report](ANDROID_DEVICE_QA_REPORT.md). Repeated native onboarding with lean muscle, a four-day home schedule and 45-minute sessions; verified advanced-profile changes, Plank 90/80-second logs, challenge prerequisite/check-in, diary portions/date separation, weight/restart, confirmed offline edit/restart/reconnect and export share-sheet opening.
+
+Native account deletion now has device evidence: wrong-password rejection preserved the test account; correct reauthentication returned to login and disposable identity/documents were cleaned. Google cancellation also returned to login. This does not repeat a successful owner Google login or establish real Play billing.
+
+Found and corrected two source issues: AI-off onboarding still offered unavailable AI actions; opening the form guide auto-requested camera permission. The installed pose hook defaults to asking on mount, so it now uses `ask: false` and retains the explicit Start action. Both fixes passed TypeScript/lint, 70 unit tests, focused desktop/mobile onboarding checks and Android Hermes export. A replacement APK is required for native verification of the fixes. No camera grant, real-network toggle or intentional diagnostic crash was performed without the pending owner response. Ads/rewards and Play purchases remain unverified.

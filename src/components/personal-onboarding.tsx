@@ -349,6 +349,7 @@ export default function PersonalOnboarding({
                   'I want to get stronger and gain muscle while training three days a week…',
                   true,
                 )}
+                {AI_ENABLED && <>
                 {check(
                   'Use AI to interpret my goal and explain my plan. My goal and selected fitness details will be sent to OpenAI when I request assistance.',
                   draft.aiConsent,
@@ -366,7 +367,9 @@ export default function PersonalOnboarding({
                     <Text style={ui.secondaryText}>✦ Help me choose with AI</Text>
                   )}
                 </Pressable>
-                {suggestion && (
+                </>}
+                {!AI_ENABLED && <Text style={ui.caption}>Choose a goal below. AI assistance is off in this release.</Text>}
+                {AI_ENABLED && suggestion && (
                   <View style={s.note}>
                     <Text style={ui.body}>{suggestion.explanation}</Text>
                     <ReportAI source="goal" content={suggestion.explanation} />
@@ -605,7 +608,7 @@ export default function PersonalOnboarding({
                 <View style={s.note}>
                   <Text style={ui.body}>
                     A profile-based starter plan, with{' '}
-                    {draft.aiConsent
+                    {AI_ENABLED && draft.aiConsent
                       ? 'optional AI guidance when you request it'
                       : 'AI assistance turned off'}
                     . Adjust exercise intensity to your ability. Nutrition targets and meal values

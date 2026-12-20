@@ -66,5 +66,19 @@ const releaseBuilds = read('eas.json').build;
 assert.equal(releaseBuilds.production.env.EXPO_PUBLIC_RELEASE_MODE, 'core', 'Production starts with core features until release gates pass.');
 assert.equal(releaseBuilds['firebase-customer-preview'].env.EXPO_PUBLIC_RELEASE_MODE, 'full', 'Staging retains full feature verification.');
 
-assert.equal(releaseBuilds['firebase-core-preview'].extends, 'firebase-customer-preview');
+assert.equal(releaseBuilds['firebase-core-preview'].extends, 'firebase-foundation');
+assert.equal(releaseBuilds['firebase-core-preview'].env.GYMCOACH_STAGING_APP, '1');
 assert.equal(releaseBuilds['firebase-core-preview'].env.EXPO_PUBLIC_RELEASE_MODE, 'core');
+
+// EAS permits at most five profiles in an inheritance chain.
+for (const profileName of Object.keys(releaseBuilds)) {
+  const seen = new Set();
+  let name = profileName;
+  while (name) {
+    assert.ok(!seen.has(name), `EAS profile inheritance cycle: ${profileName}`);
+    seen.add(name);
+    assert.ok(releaseBuilds[name], `Unknown EAS parent profile: ${name}`);
+    assert.ok(seen.size <= 5, `EAS inheritance exceeds five profiles: ${profileName}`);
+    name = releaseBuilds[name].extends;
+  }
+}

@@ -94,8 +94,14 @@
       }
     },
     "firebase-core-preview": {
-      "extends": "firebase-customer-preview",
+      "extends": "firebase-foundation",
+      "developmentClient": false,
       "env": {
+        "EXPO_PUBLIC_STAGING_TEST_CONTROLS": "true",
+        "GYMCOACH_FOUNDATION_CHECK": "0",
+        "GYMCOACH_STAGING_APP": "1",
+        "EXPO_PUBLIC_ACCOUNT_BACKEND": "firebase",
+        "EXPO_PUBLIC_AI_ENABLED": "false",
         "EXPO_PUBLIC_RELEASE_MODE": "core"
       }
     }

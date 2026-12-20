@@ -61,3 +61,10 @@ try {
   }
 }
 console.log('Free-tier foundation checks passed: separate projects, matching packages, paid services off, production rejects test controls.');
+
+const releaseBuilds = read('eas.json').build;
+assert.equal(releaseBuilds.production.env.EXPO_PUBLIC_RELEASE_MODE, 'core', 'Production starts with core features until release gates pass.');
+assert.equal(releaseBuilds['firebase-customer-preview'].env.EXPO_PUBLIC_RELEASE_MODE, 'full', 'Staging retains full feature verification.');
+
+assert.equal(releaseBuilds['firebase-core-preview'].extends, 'firebase-customer-preview');
+assert.equal(releaseBuilds['firebase-core-preview'].env.EXPO_PUBLIC_RELEASE_MODE, 'core');

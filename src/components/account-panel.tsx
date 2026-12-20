@@ -1,3 +1,4 @@
+import { RELEASE_FEATURES } from '../lib/release-features';
 import AsyncStorage from '../lib/device-storage';
 import { useEffect, useState } from 'react';
 import { Linking, Platform, Pressable, Share, Text, TextInput, View } from 'react-native';
@@ -155,10 +156,10 @@ function LegacyAccountPanel({
       {session ? (
         <>
           <Text style={ui.body}>
-            {pro ? 'Coach Plus · Ad-free membership active' : 'Starter · Free with ads'}
+            {pro ? 'Coach Plus · Ad-free membership active' : RELEASE_FEATURES.ads ? 'Starter · Free with ads' : 'Starter · Core tracking'}
           </Text>
           <Text style={ui.caption}>
-            Starter includes tracking and profile-based plans. Coach Plus removes ads. AI features are off. Pricing is shown at checkout.
+            {RELEASE_FEATURES.newPurchases ? 'Starter includes tracking and profile-based plans. Coach Plus removes ads. AI features are off. Pricing is shown at checkout.' : 'Workout plans and manual tracking are available. New subscriptions are not offered in this release.'}
           </Text>
           {accountMatches && membership?.cancel_at_period_end && (
             <Text style={ui.caption}>
@@ -170,7 +171,7 @@ function LegacyAccountPanel({
               Store membership ends {new Date(storeMembership.expires_at).toLocaleDateString()}.
             </Text>
           )}
-          {
+          {(hasSubscription || RELEASE_FEATURES.newPurchases) &&
             <Pressable
               disabled={busy}
               accessibilityRole="button"
@@ -257,9 +258,9 @@ function LegacyAccountPanel({
           <Pressable accessibilityRole="button" style={ui.button} onPress={() => setDemo(false)}>
             <Text style={ui.buttonText}>Go to account setup →</Text>
           </Pressable>
-          <Pressable accessibilityRole="button" onPress={() => setOfferOpen(true)}>
+          {RELEASE_FEATURES.newPurchases && <Pressable accessibilityRole="button" onPress={() => setOfferOpen(true)}>
             <Text style={ui.link}>Explore Coach Plus options</Text>
-          </Pressable>
+          </Pressable>}
         </>
       )}
       <Pressable

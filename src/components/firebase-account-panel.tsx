@@ -1,3 +1,4 @@
+import { RELEASE_FEATURES } from '../lib/release-features';
 import { useEffect, useRef, useState } from 'react';
 import { Linking, Platform, Pressable, Text, TextInput, View } from 'react-native';
 import type { AppState } from '../data/default-profile';
@@ -65,12 +66,12 @@ export default function FirebaseAccountPanel({ state, syncStatus, onSync }: {
       <StagingTestControls />
       {session ? <>
         <Text style={ui.body}>{status === 'paid' ? 'Coach Plus · Ad-free membership active' : status === 'free'
-          ? 'Starter · Free with ads' : 'Checking membership · Ads paused'}</Text>
-        <Text style={ui.caption}>Workout plans and manual nutrition tracking stay free. Coach Plus removes ads. AI features are off.</Text>
+          ? RELEASE_FEATURES.ads ? 'Starter · Free with ads' : 'Starter · Core tracking' : 'Checking membership · Ads paused'}</Text>
+        <Text style={ui.caption}>{RELEASE_FEATURES.newPurchases ? 'Workout plans and manual nutrition tracking stay free. Coach Plus removes ads. AI features are off.' : 'Workout plans and manual nutrition tracking are available. New subscriptions are not offered in this release.'}</Text>
         {Platform.OS !== 'web' && <>
-          <Pressable accessibilityRole="button" disabled={busy} style={ui.button} onPress={() => setOffer(true)}>
+          {RELEASE_FEATURES.newPurchases && <Pressable accessibilityRole="button" disabled={busy} style={ui.button} onPress={() => setOffer(true)}>
             <Text style={ui.buttonText}>{status === 'paid' ? 'View membership' : 'Explore Coach Plus options'}</Text>
-          </Pressable>
+          </Pressable>}
           <Pressable accessibilityRole="button" disabled={busy} style={ui.secondary} onPress={() => void run(async () => {
             const membership = await restoreStorePurchases(session.user.id);
             await refresh(); setMessage(membership.active ? 'Ad-free membership restored.' : 'No active purchase found for this account.');
@@ -89,7 +90,7 @@ export default function FirebaseAccountPanel({ state, syncStatus, onSync }: {
       </> : <>
         <Text style={ui.body}>Create an account to sync across devices. Your local plan can be imported after sign-in.</Text>
         <Pressable accessibilityRole="button" style={ui.button} onPress={() => setDemo(false)}><Text style={ui.buttonText}>Go to account setup →</Text></Pressable>
-        <Pressable accessibilityRole="button" onPress={() => setOffer(true)}><Text style={ui.link}>Explore Coach Plus options</Text></Pressable>
+        {RELEASE_FEATURES.newPurchases && <Pressable accessibilityRole="button" onPress={() => setOffer(true)}><Text style={ui.link}>Explore Coach Plus options</Text></Pressable>}
       </>}
       <Pressable accessibilityRole="button" disabled={busy} style={ui.secondary} onPress={() => void run(() => exportFitnessData(state))}>
         <Text style={ui.secondaryText}>Export my fitness data</Text>

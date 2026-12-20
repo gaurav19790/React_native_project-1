@@ -1,3 +1,4 @@
+import { RELEASE_FEATURES } from '../lib/release-features';
 import { StatusBar } from 'expo-status-bar';
 import { router, usePathname } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
@@ -280,7 +281,7 @@ function FitnessApp({ userId }: { userId?: string }) {
           ]
         : state.weighIns;
     save({ ...state, profile: nextProfile, weighIns: baseline, onboardingComplete: true });
-    setOfferOpen(true);
+    setOfferOpen(RELEASE_FEATURES.newPurchases);
   };
   const profile = useMemo(
     () => ({
@@ -606,7 +607,7 @@ function FitnessApp({ userId }: { userId?: string }) {
           secondary={workoutDoneToday}
         />
         <View style={{ height: 12 }} />
-        <Button label="Check my form" onPress={() => router.push('/form-checker')} secondary />
+        {RELEASE_FEATURES.formGuidance && <Button label="Check my form" onPress={() => router.push('/form-checker')} secondary />}
         <View style={{ height: 12 }} />
         <Button
           label="Exercise library & workout builder"
@@ -1320,7 +1321,7 @@ function FitnessApp({ userId }: { userId?: string }) {
       <NewAccountImport
         onImport={(data) => {
           persistState(data);
-          setOfferOpen(true);
+          setOfferOpen(RELEASE_FEATURES.newPurchases);
         }}
       >
         {onboarding}

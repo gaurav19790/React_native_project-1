@@ -1,3 +1,4 @@
+import { RELEASE_FEATURES } from '../lib/release-features';
 import AsyncStorage from '../lib/device-storage';
 import { isRunningInExpoGo } from 'expo';
 import {
@@ -36,7 +37,7 @@ import { watchRewardedAd } from '../lib/rewarded-ad';
 type SDK = typeof import('react-native-google-mobile-ads');
 type Consent = Awaited<ReturnType<SDK['AdsConsent']['gatherConsent']>>;
 const enabled =
-  Platform.OS === 'android' && !isRunningInExpoGo() && !isFoundationProbe;
+  RELEASE_FEATURES.ads && Platform.OS === 'android' && !isRunningInExpoGo() && !isFoundationProbe;
 const testAds = shouldUseTestAds(__DEV__ || isSandboxUI || isStagingApp, process.env.EXPO_PUBLIC_ADMOB_USE_TEST_ADS);
 const ledgerKey = 'gymcoach:ads:frequency:v1';
 const Runtime = createContext<{

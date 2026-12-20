@@ -10,13 +10,14 @@ concurrency:
 jobs:
   application:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     env:
       CI: '1'
       EXPO_NO_TELEMETRY: '1'
       EXPO_PUBLIC_REVENUECAT_USE_TEST_STORE: 'false'
       EXPO_PUBLIC_ADMOB_USE_TEST_ADS: 'true'
       EXPO_PUBLIC_AI_ENABLED: 'false'
+      EXPO_PUBLIC_RELEASE_MODE: full
       EXPO_PUBLIC_ACCOUNT_BACKEND: firebase
       GYMCOACH_FIREBASE_ENV: staging
       GYMCOACH_STAGING_APP: '1'
@@ -32,6 +33,7 @@ jobs:
       - run: npm ci
       - run: npm run check:secrets
       - run: npm run check:foundation
+      - run: npm run check:store
       - run: npm run check
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
@@ -43,4 +45,13 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
       - run: npm run build:native-bundles
+      - name: Export core release
+        run: node node_modules/expo/bin/cli export --platform web --output-dir artifacts/core-release-ci --max-workers 2
+        env:
+          EXPO_PUBLIC_RELEASE_MODE: core
+      - name: Verify core release routes
+        run: npm run test:e2e -- tests/e2e/core-release.spec.ts
+        env:
+          EXPO_PUBLIC_RELEASE_MODE: core
+          E2E_EXPORT_DIR: artifacts/core-release-ci
 # No deployments, production secrets, or cloud billing changes run in CI.

@@ -10,7 +10,10 @@ createServer(async (request, response) => {
     const pathname = decodeURIComponent(new URL(request.url, 'http://localhost').pathname);
     let file = resolve(root, '.' + pathname);
     if (file !== root && !file.startsWith(root + sep)) { response.writeHead(403).end(); return; }
-    if ((await stat(file).catch(() => null))?.isDirectory()) file = resolve(file, 'index.html');
+    const info = await stat(file).catch(() => null);
+    if (info?.isDirectory()) file = resolve(file, 'index.html');
+    // Expo single-page exports handle extensionless routes in the client router.
+    else if (!info && !extname(pathname) && request.headers.accept?.includes('text/html')) file = resolve(root, 'index.html');
     const data = await readFile(file);
     response.writeHead(200, { 'Content-Type': types[extname(file)] ?? 'application/octet-stream' }).end(data);
   } catch { response.writeHead(404).end(); }

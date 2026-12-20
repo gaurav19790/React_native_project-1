@@ -1,3 +1,4 @@
+import { RELEASE_FEATURES } from './release-features';
 import { isRunningInExpoGo } from 'expo';
 import { Linking, Platform } from 'react-native';
 import type { PurchasesPackage } from 'react-native-purchases';
@@ -91,6 +92,7 @@ async function verify(userId: string) {
   return result;
 }
 export function loadStorePlans(userId: string): Promise<StorePlan[]> {
+  if (!RELEASE_FEATURES.newPurchases) return Promise.resolve([]);
   return exclusive(async () => {
     const sdk = await sdkFor(userId);
     const offering = (await sdk.getOfferings()).current;
@@ -111,6 +113,7 @@ export function purchaseStorePlan(
   userId: string,
   packageId: string,
 ): Promise<StoreMembership | null> {
+  if (!RELEASE_FEATURES.newPurchases) return Promise.reject(new Error('New subscriptions are not available in this release.'));
   return exclusive(async () => {
     const sdk = await sdkFor(userId);
     const existing = await verify(userId);

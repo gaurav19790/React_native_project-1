@@ -1,3 +1,4 @@
+import { RELEASE_FEATURES } from '../lib/release-features';
 import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
@@ -48,7 +49,7 @@ export default function MembershipOffer({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   useEffect(() => {
-    if (!visible || !session) return;
+    if (!visible || !session || !RELEASE_FEATURES.newPurchases) return;
     let active = true;
     void Promise.resolve().then(async () => {
       setLoading(true);
@@ -133,7 +134,7 @@ export default function MembershipOffer({
   };
   return (
     <Modal
-      visible={visible}
+      visible={visible && RELEASE_FEATURES.newPurchases}
       onRequestClose={onClose}
       animationType="slide"
       presentationStyle="fullScreen"

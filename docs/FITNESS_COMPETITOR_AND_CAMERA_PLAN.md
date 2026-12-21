@@ -81,3 +81,13 @@ Use an isolated staging build and a disposable staging account. Do not use live 
 | Free vs paid with active camera | No banner or interstitial over counter; normal ad rules resume after closing | Gate code implemented; native ad verification pending |
 
 Do not advertise a measured accuracy percentage until representative observed sessions across devices, body sizes, lighting and supported variants have been evaluated. Investigate every false count during stationary, partial or occluded movement before widening rollout. If comfortable range is not captured, offer manual correction rather than encouraging extra depth or load.
+
+
+## Completed source verification
+
+- TypeScript and lint passed; 77 unit tests passed.
+- Eight full-preview browser executions passed across desktop/mobile, plus four core-release checks (12 executions, not 12 distinct journeys).
+- Final Android and iOS Hermes JavaScript exports passed. No iOS native compile/device test was performed.
+- Repository secret scan, free-tier foundation guards and Play metadata validation passed.
+- Code committed and pushed to the existing review branch. A new isolated Android APK is being prepared; no Play release has been submitted.
+- Native movement/count accuracy, actual live-preview overlay behavior and native ad suppression remain pending. Camera features stay outside the first core production release until acceptance passes.

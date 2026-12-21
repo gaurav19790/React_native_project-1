@@ -121,3 +121,10 @@ Installed and verified the counter APK from `69bbbf5` (build `d70f0d8d-be78-4cf6
 Inspection of the installed SDK's documented `ErrorEvent.fatal` contract found an app integration bug: the handler stopped the camera for every event, even when `fatal:false` means the SDK recovered (including GPU-to-CPU fallback). Updated handling to retain recovered pipelines while invalidating incomplete cycles and clearing old cues. Fatal events still stop; user-facing messages stay bounded and actionable. Staging-only local error diagnostics now retain the SDK code/message without frames or landmarks so the next native attempt can identify any remaining issue. The exact event behind the first device failure was not retained, so this correction must be verified in a replacement APK. No claim of working live counting is made from the first APK.
 
 The Java 25 CI repair passed both full GitHub workflows for `c85ff5a`; the owner can see the green result at https://github.com/gaurav19790/React_native_project-1/actions/runs/50773863662 .
+
+
+### Confirmed native release model failure
+
+The replacement APK `83cf291b-fc6c-4d14-aa80-11b4ed9ef079` installed and started successfully, but its new diagnostics exposed `DETECTOR_INIT_FAILED`. Retrying within the same process revealed MediaPipe `Graph` static initialization failing with `IllegalStateException: no caller found on the stack`. This matches the release/R8 failure reported in [MediaPipe issue 6138](https://github.com/google-ai-edge/mediapipe/issues/6138).
+
+The SDK already ships keep rules for MediaPipe and protobuf, but not the Flogger stack-lookup dependency. Added an app-level keep rule for `com.google.common.flogger.**` and retained source/line/inner-class metadata. Release minification remains enabled. The previous recoverable-event handler correction remains valid, but did not resolve this separate fatal initializer failure. A further optimized native build and an observed movement check are required. No live rep-count test has passed yet.

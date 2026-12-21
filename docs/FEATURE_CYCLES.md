@@ -107,3 +107,8 @@ The form guide now shares the counter's background/unmount/stale-frame lifecycle
 Validation: 77 unit tests passed; Final TypeScript and lint passed. Eight desktop/mobile browser executions passed, covering counter validation, append/persistence, duplicate-save protection, discard handling and form-guide behavior. All four desktop/mobile core-release checks passed, confirming counters stay hidden and direct form navigation redirects in core mode. Final Android and iOS Hermes JavaScript bundles passed, including the native rep-count overlay. This is JavaScript bundling evidence, not an installed iOS build or verified camera accuracy. See logs under ignored artifacts. Camera movement accuracy and the new native overlay have not yet been validated on a physical phone; do not treat synthetic pose tests or browser tests as camera accuracy evidence.
 
 Interrupted QA cleanup: one exact generated staging-only test identity and its fixture documents were removed; the owner's Google account was not modified. The previous login APK build finished. It does not contain this newer counter increment.
+
+
+### CI emulator runtime repair
+
+The new GitHub run passed dependency installation, secret/foundation/store checks and TypeScript/lint/all 77 unit tests, then failed before executing Firebase rule tests: Firebase CLI required Java 25 while CI provisioned Java 21. Read the exact failure in the owner's open Chrome session. Updated the CI-only Temurin version to 25 and pinned both emulator test scripts to the observed npm release `firebase-tools@16.0.1` rather than a moving latest version. No deployed rules, database contents, billing settings or Android build JDK were changed. A fresh CI result must confirm both emulator suites and later browser/export stages.

@@ -17,8 +17,8 @@
     "catalog:seed": "node scripts/generate-exercise-seed.mjs",
     "check:secrets": "node scripts/check-repository-secrets.mjs",
     "check:foundation": "node scripts/check-foundation.mjs",
-    "test:firebase-rules": "npx -y firebase-tools@latest emulators:exec --only firestore --project demo-gymcoach-foundation --config firebase.staging.json \"node --test firebase/tests/rules.test.mjs\"",
-    "test:firebase-customers": "npx -y firebase-tools@latest emulators:exec --only firestore --project demo-gymcoach-customers --config firebase.customer.staging.json \"node --test firebase/tests/customer-rules.test.mjs\"",
+    "test:firebase-rules": "npx -y firebase-tools@16.0.1 emulators:exec --only firestore --project demo-gymcoach-foundation --config firebase.staging.json \"node --test firebase/tests/rules.test.mjs\"",
+    "test:firebase-customers": "npx -y firebase-tools@16.0.1 emulators:exec --only firestore --project demo-gymcoach-customers --config firebase.customer.staging.json \"node --test firebase/tests/customer-rules.test.mjs\"",
     "check": "npm run typecheck && npm run lint && npm test",
     "check:store": "node scripts/check-store-listing.mjs"
   },

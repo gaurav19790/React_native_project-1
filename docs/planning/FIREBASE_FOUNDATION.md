@@ -62,14 +62,15 @@ npm ci
 npm run check:secrets
 npm run check:foundation
 npm run check
-# Java 21+ is required for current Firebase emulators.
+# Java 25+ is required for the pinned Firebase CLI 16.0.1 emulators.
+# This emulator runtime is separate from the Android build JDK.
 npm run test:firebase-rules
 ```
 
 Staging test infrastructure only:
 
 ```powershell
-npx -y firebase-tools@latest deploy --only firestore,auth --config firebase.staging.json --project staging
+npx -y firebase-tools@16.0.1 deploy --only firestore,auth --config firebase.staging.json --project staging
 $env:GYMCOACH_FIREBASE_ENV='staging'
 $env:GYMCOACH_FOUNDATION_CHECK='1'
 npx expo prebuild --platform android --no-install
@@ -80,7 +81,7 @@ The native probe needs a fresh staging test installation and an internet connect
 Production locking configuration:
 
 ```powershell
-npx -y firebase-tools@latest deploy --only firestore,auth --project production
+npx -y firebase-tools@16.0.1 deploy --only firestore,auth --project production
 ```
 
 This deploy target contains no Functions, Storage, Hosting, or paid extensions. Run the free-tier guard first. There is intentionally no default Firebase CLI project alias; specify the target explicitly.

@@ -64,6 +64,15 @@ export function usePoseSession(exercise: SupportedMovement) {
       subscription.remove();
     };
   }, [stop]);
+  const invalidate = (title: string) => {
+    if (!mounted.current || !live.current) return;
+    engine.current.resetTracking();
+    setFeedback({
+      ...initialPoseFeedback(engine.current.reps),
+      title,
+      observation: 'No current movement assessment is shown until clear tracking recovers.',
+    });
+  };
   const onActiveChange = (value: boolean) => {
     if (!mounted.current) return;
     if (!value || (AppState.currentState && AppState.currentState !== 'active')) {
@@ -94,6 +103,7 @@ export function usePoseSession(exercise: SupportedMovement) {
     reset,
     sample,
     onActiveChange,
+    invalidate,
     count: () => engine.current.reps,
   };
 }

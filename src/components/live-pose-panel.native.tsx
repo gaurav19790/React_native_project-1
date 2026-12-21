@@ -9,6 +9,8 @@ import {
 } from 'react-native-pose-detection';
 import { LivePoseProps } from './live-pose-types';
 import { ui } from './ui';
+import { poseErrorResponse } from '../lib/pose-errors';
+import { isStagingApp } from '../lib/foundation-mode';
 
 export default function LivePosePanel({
   exercise,
@@ -18,6 +20,7 @@ export default function LivePosePanel({
   onActiveChange,
   onSample,
   onUnavailable,
+  onTrackingLost,
 }: LivePoseProps) {
   const mounted = useRef(true);
   useEffect(() => {
@@ -56,6 +59,7 @@ export default function LivePosePanel({
             style={{ height: 390, borderRadius: 20, overflow: 'hidden' }}
             facing={facing}
             profile="balanced"
+            logLevel={isStagingApp ? 'error' : 'off'}
             analysisResolution="480p"
             maxPoses={1}
             minConfidence={0.7}
@@ -101,11 +105,27 @@ export default function LivePosePanel({
                 );
               }
             }}
-            onError={() => {
-              onActiveChange(false);
-              onUnavailable(
-                'Camera or pose tracking is unavailable. Check permissions and use a native development build.',
-              );
+            onError={(event) => {
+              if (!mounted.current) return;
+              if (isStagingApp) {
+                // Local device diagnostics only; never log frames or landmarks.
+                console.warn(
+                  '[GymCoachPose]',
+                  event.code,
+                  event.fatal ? 'fatal' : 'recovered',
+                  event.message.slice(0, 400),
+                );
+              }
+              const response = poseErrorResponse(event);
+              setError(response.message);
+              if (response.stop) {
+                onActiveChange(false);
+                onUnavailable(response.message);
+              } else {
+                // The SDK recovered. Keep its camera/CPU pipeline alive, but
+                // invalidate the partial cycle and clear stale positive cues.
+                onTrackingLost?.(response.message);
+              }
             }}
           />
           {counter !== undefined && (

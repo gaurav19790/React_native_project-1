@@ -97,7 +97,7 @@ export default function FormCoachScreen() {
   const [exercise, setExercise] = useState<GuideMovement>('Squat');
   const [experience, setExperience] = useState<'beginner' | 'intermediate'>('beginner');
   const [side, setSide] = useState<'left' | 'right'>('left');
-  const { active, feedback, stop, reset, sample, onActiveChange } = usePoseSession(exercise);
+  const { active, feedback, stop, reset, sample, onActiveChange, invalidate } = usePoseSession(exercise);
   const [photo, setPhoto] = useState<ReviewPhoto | null>(null);
   const [consent, setConsent] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -258,6 +258,7 @@ export default function FormCoachScreen() {
           active={active}
           onActiveChange={onActiveChange}
           onSample={sample}
+          onTrackingLost={invalidate}
           onUnavailable={(text) => stop(text)}
         />
         <View

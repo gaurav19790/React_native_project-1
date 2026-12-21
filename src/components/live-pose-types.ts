@@ -6,5 +6,6 @@ export type LivePoseProps = {
   counter?: number;
   onActiveChange: (active: boolean) => void;
   onSample: (sample: FormSample) => void;
+  onTrackingLost?: (message: string) => void;
   onUnavailable: (message: string) => void;
 };

@@ -112,3 +112,12 @@ Interrupted QA cleanup: one exact generated staging-only test identity and its f
 ### CI emulator runtime repair
 
 The new GitHub run passed dependency installation, secret/foundation/store checks and TypeScript/lint/all 77 unit tests, then failed before executing Firebase rule tests: Firebase CLI required Java 25 while CI provisioned Java 21. Read the exact failure in the owner's open Chrome session. Updated the CI-only Temurin version to 25 and pinned both emulator test scripts to the observed npm release `firebase-tools@16.0.1` rather than a moving latest version. No deployed rules, database contents, billing settings or Android build JDK were changed. A fresh CI result must confirm both emulator suites and later browser/export stages.
+
+
+### Native camera recovery correction
+
+Installed and verified the counter APK from `69bbbf5` (build `d70f0d8d-be78-4cf6-b218-db30ddbd8877`). Native email/password test login and form/counter navigation worked. Both screens left camera permission unrequested until Start; the Android camera permission dialog then appeared. Live tracking returned an unavailable message, so no observed-rep accuracy test was counted as passed.
+
+Inspection of the installed SDK's documented `ErrorEvent.fatal` contract found an app integration bug: the handler stopped the camera for every event, even when `fatal:false` means the SDK recovered (including GPU-to-CPU fallback). Updated handling to retain recovered pipelines while invalidating incomplete cycles and clearing old cues. Fatal events still stop; user-facing messages stay bounded and actionable. Staging-only local error diagnostics now retain the SDK code/message without frames or landmarks so the next native attempt can identify any remaining issue. The exact event behind the first device failure was not retained, so this correction must be verified in a replacement APK. No claim of working live counting is made from the first APK.
+
+The Java 25 CI repair passed both full GitHub workflows for `c85ff5a`; the owner can see the green result at https://github.com/gaurav19790/React_native_project-1/actions/runs/50773863662 .

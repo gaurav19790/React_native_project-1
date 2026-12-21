@@ -199,6 +199,7 @@ export default function RepCounter({
                     counter={pose.feedback.reps}
                     onActiveChange={pose.onActiveChange}
                     onSample={pose.sample}
+                onTrackingLost={pose.invalidate}
                     onUnavailable={pose.stop}
                   />
                   <View style={ui.card}>

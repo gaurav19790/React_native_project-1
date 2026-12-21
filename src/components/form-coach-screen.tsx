@@ -1,10 +1,10 @@
 import { AI_ENABLED, AI_DISABLED_MESSAGE } from '../lib/capabilities';
 import ReportAI from './report-ai';
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
+import { usePoseSession } from '../hooks/use-pose-session';
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import {
-  AppState as NativeAppState,
   ActivityIndicator,
   Linking,
   Pressable,
@@ -19,9 +19,10 @@ import LivePosePanel from './live-pose-panel';
 import PhotoInput from './photo-input';
 import { ui } from './ui';
 import { EXERCISE_MAP, exerciseImage } from '../lib/exercises';
-import { FormFeedback, FormSample, FormSession, SupportedMovement } from '../lib/form-analysis';
 import { ReviewPhoto } from '../lib/photo';
 import { callService } from '../lib/supabase';
+
+type GuideMovement = 'Squat' | 'Push-up';
 
 type PhotoFeedback = {
   usable: boolean;
@@ -30,16 +31,6 @@ type PhotoFeedback = {
   observations: { observation: string; adjustment: string; why: string }[];
   limitations: string[];
 };
-const initialFeedback = (reps = 0): FormFeedback => ({
-  status: 'untracked',
-  phase: 'Set up',
-  reps,
-  title: 'No live assessment yet',
-  observation: 'Read the setup guide, then start the supported on-device camera when ready.',
-  adjustment:
-    'Use an unloaded, comfortable version first. Stop the set if you feel pain or become unwell.',
-  positives: [],
-});
 const guides = {
   Squat: {
     id: 'Bodyweight_Squat',
@@ -103,14 +94,10 @@ const guides = {
 
 export default function FormCoachScreen() {
   const { session } = useSession();
-  const [exercise, setExercise] = useState<SupportedMovement>('Squat');
+  const [exercise, setExercise] = useState<GuideMovement>('Squat');
   const [experience, setExperience] = useState<'beginner' | 'intermediate'>('beginner');
   const [side, setSide] = useState<'left' | 'right'>('left');
-  const [active, setActive] = useState(false);
-  const [feedback, setFeedback] = useState<FormFeedback>(initialFeedback());
-  const engine = useRef(new FormSession('Squat'));
-  const lastFrameAt = useRef(0);
-  const liveRef = useRef(false);
+  const { active, feedback, stop, reset, sample, onActiveChange } = usePoseSession(exercise);
   const [photo, setPhoto] = useState<ReviewPhoto | null>(null);
   const [consent, setConsent] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -118,63 +105,10 @@ export default function FormCoachScreen() {
   const [message, setMessage] = useState('');
   const guide = guides[exercise];
   const reference = EXERCISE_MAP.get(guide.id)!;
-  const stop = (text?: string) => {
-    liveRef.current = false;
-    setActive(false);
-    engine.current.resetTracking();
-    setFeedback({
-      ...initialFeedback(engine.current.reps),
-      title: text ?? 'Camera paused',
-      observation: 'No current movement assessment is shown while the camera is paused.',
-    });
-  };
-  useEffect(() => {
-    if (!active) return;
-    const timer = setInterval(() => {
-      if (Date.now() - lastFrameAt.current > 1800) {
-        engine.current.resetTracking();
-        setFeedback({
-          ...initialFeedback(engine.current.reps),
-          title: 'Waiting for clear tracking',
-          observation: 'No fresh pose has arrived. Previous positives have been cleared.',
-          adjustment: 'Keep the full body visible. Reposition or restart the camera if needed.',
-        });
-      }
-    }, 1000);
-    const subscription = NativeAppState.addEventListener('change', (state) => {
-      if (state !== 'active') {
-        liveRef.current = false;
-        setActive(false);
-        engine.current.resetTracking();
-        setFeedback(initialFeedback(engine.current.reps));
-      }
-    });
-    return () => {
-      clearInterval(timer);
-      subscription.remove();
-    };
-  }, [active]);
-  const sample = (frame: FormSample) => {
-    if (!liveRef.current) return;
-    lastFrameAt.current = Date.now();
-    const next = engine.current.update(frame);
-    setFeedback((previous) =>
-      previous.status === next.status &&
-      previous.title === next.title &&
-      previous.observation === next.observation &&
-      previous.adjustment === next.adjustment &&
-      previous.phase === next.phase &&
-      previous.reps === next.reps &&
-      previous.positives.join('|') === next.positives.join('|')
-        ? previous
-        : next,
-    );
-  };
-  const changeExercise = (next: SupportedMovement) => {
+  const changeExercise = (next: GuideMovement) => {
     stop();
+    reset(next);
     setExercise(next);
-    engine.current = new FormSession(next);
-    setFeedback(initialFeedback());
     setPhotoFeedback(null);
     setMessage('');
   };
@@ -182,7 +116,7 @@ export default function FormCoachScreen() {
     if (!AI_ENABLED) { setMessage(AI_DISABLED_MESSAGE); return; }
     if (!session) {
       setMessage(
-        'Sign in to request an AI photo review. The technique guide and on-device cues do not require AI.',
+        'Sign in to request an AI photo review. The technique guide and on-device cues use on-device pose AI without a cloud request.',
       );
       return;
     }
@@ -307,9 +241,8 @@ export default function FormCoachScreen() {
               style={[ui.chip, side === s && ui.chipActive]}
               onPress={() => {
                 stop();
+                reset();
                 setSide(s);
-                engine.current = new FormSession(exercise);
-                setFeedback(initialFeedback());
               }}
             >
               <Text style={[ui.chipText, side === s && ui.chipTextActive]}>
@@ -323,14 +256,7 @@ export default function FormCoachScreen() {
           exercise={exercise}
           side={side}
           active={active}
-          onActiveChange={(value) => {
-            if (value) {
-              liveRef.current = true;
-              engine.current.restartTracking();
-              lastFrameAt.current = Date.now();
-              setActive(true);
-            } else stop();
-          }}
+          onActiveChange={onActiveChange}
           onSample={sample}
           onUnavailable={(text) => stop(text)}
         />
@@ -359,8 +285,7 @@ export default function FormCoachScreen() {
             accessibilityRole="button"
             onPress={() => {
               stop();
-              engine.current = new FormSession(exercise);
-              setFeedback(initialFeedback());
+              reset();
             }}
           >
             <Text style={ui.link}>Reset practice session</Text>
@@ -391,7 +316,7 @@ export default function FormCoachScreen() {
             <Text style={ui.link}>Read the ACE exercise reference</Text>
           </Pressable>
         </View>
-        <View style={ui.card}>
+        {AI_ENABLED && <View style={ui.card}>
           <Text style={ui.eyebrow}>OPTIONAL / AI PHOTO REVIEW</Text>
           <Text style={ui.title}>Review a single position</Text>
           <Text style={ui.body}>
@@ -472,7 +397,7 @@ export default function FormCoachScreen() {
               ))}
             </View>
           )}
-        </View>
+        </View>}
         {message ? (
           <Text accessibilityRole="alert" style={ui.message}>
             {message}

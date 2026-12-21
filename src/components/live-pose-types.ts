@@ -3,6 +3,7 @@ export type LivePoseProps = {
   exercise: SupportedMovement;
   side: 'left' | 'right';
   active: boolean;
+  counter?: number;
   onActiveChange: (active: boolean) => void;
   onSample: (sample: FormSample) => void;
   onUnavailable: (message: string) => void;

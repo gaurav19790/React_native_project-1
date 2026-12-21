@@ -15,6 +15,8 @@ test('core release keeps tracking usable and hides camera and new purchase entry
   await page.getByRole('tab', { name: 'Workout' }).click();
   await expect(page.getByRole('button', { name: 'Exercise library & workout builder' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Check my form' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Push-up counter', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Exercise rep counter', exact: true })).toHaveCount(0);
   await page.getByRole('tab', { name: 'Profile' }).click();
   await expect(page.getByRole('button', { name: 'Explore Coach Plus options' })).toHaveCount(0);
   await page.getByRole('tab', { name: 'Food' }).click();

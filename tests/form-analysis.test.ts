@@ -86,3 +86,50 @@ test('long frame gaps, non-finite angles and duplicate timestamps do not produce
   assert.equal(e.update(sample(NaN, 5150)).status, 'untracked');
   assert.equal(e.update(sample(170, 5150)).status, 'untracked');
 });
+
+const cycle = [170, 170, 170, 140, 130, 100, 90, 90, 90, 130, 150, 170, 170, 170];
+test('push-up and curl count full cycles, not stationary or shallow movements', () => {
+  for (const movement of ['Push-up', 'Biceps curl'] as const) {
+    const e = new FormSession(movement);
+    let t = 0;
+    const angles = movement === 'Biceps curl'
+      ? [170, 170, 170, 135, 100, 70, 45, 45, 45, 90, 125, 160, 170, 170, 170]
+      : cycle;
+    for (const angle of angles) { e.update(sample(angle, t)); t += 150; }
+    assert.equal(e.reps, 1, movement);
+    for (const angle of [140, 140, 140, 170, 170, 170, 170]) { e.update(sample(angle, t)); t += 150; }
+    for (let i = 0; i < 20; i++) { e.update(sample(170, t)); t += 150; }
+    assert.equal(e.reps, 1, movement);
+  }
+});
+test('push-up world coordinates require visible, finite geometry', () => {
+  for (const invalid of [{ visibility: 0.2 }, { z: NaN }]) {
+    const e = new FormSession('Push-up');
+    let result;
+    for (let i = 0; i < 5; i++) {
+      const s = sample(170, i * 150);
+      s.hip = { ...s.hip!, ...invalid };
+      result = e.update(s);
+    }
+    assert.equal(result!.status, 'untracked');
+    assert.deepEqual(result!.positives, []);
+    assert.equal(e.reps, 0);
+  }
+});
+test('a paused partial cycle never counts after restart; completed count is retained', () => {
+  const e = new FormSession('Push-up');
+  let t = 0;
+  for (const angle of cycle) { e.update(sample(angle, t)); t += 150; }
+  assert.equal(e.reps, 1);
+  for (const angle of [140, 100, 90, 90]) { e.update(sample(angle, t)); t += 150; }
+  e.restartTracking();
+  for (let i = 0; i < 6; i++) { e.update(sample(170, t)); t += 150; }
+  assert.equal(e.reps, 1);
+});
+test('too-fast and stale-frame cycles cannot inflate the counter', () => {
+  for (const step of [10, 1500]) {
+    const e = new FormSession('Squat');
+    cycle.forEach((angle, index) => e.update(sample(angle, index * step)));
+    assert.equal(e.reps, 0);
+  }
+});

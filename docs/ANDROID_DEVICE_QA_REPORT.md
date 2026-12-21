@@ -64,3 +64,20 @@ Local ignored artifacts contain fictional test-account results only: `native-cyc
 ## Next action
 
 Build/install the next isolated candidate containing the permission and AI-off fixes. Verify that opening the guide makes no permission request and that Start live camera prompts only when explicitly chosen. After the shared legal/production gates, use the signed main-package Play internal candidate for subscriptions and ad-removal tests. Public release remains on hold.
+
+## Approved follow-up checks
+
+The owner subsequently approved camera startup, real-network interruption and an intentional diagnostic crash. These replace the earlier pending-approval status for those limited checks:
+
+- Owner repeated Google sign-in and confirmed the saved profile returned. Live staging SHA-1/Android OAuth/Web OAuth checks passed; production provider/fingerprint checks passed. See [login audit](LOGIN_CREDENTIALS_AND_GOOGLE_AUDIT.md).
+- Wi-Fi and mobile data were briefly disabled, then restored to their original enabled states in a finally block. A 100-kcal test meal was edited offline to 200 kcal; it remained after restart and synced to one cloud meal after reconnect. A separate offline cold start explicitly observed usable cached Workout/Food navigation after an eight-second settling interval. Reports: `phone-real-network-state.json`, `phone-real-offline-startup.json`, `native-cycle-real-network-restored-cloud.json`.
+- The owner confirmed the live camera preview opened after permission was granted. No photo/video was uploaded. This checks startup only, not exercise accuracy or safe form. The test app was restarted to stop camera activity; camera permission was restored to its original ungranted state afterward.
+- Opted in to diagnostics for the approved test, ran the intentional native Crash Test and relaunched successfully. Its 200-kcal meal remained. Firebase staging Crashlytics was checked in the logged-in browser and showed one `java.lang.RuntimeException - Crash Test` event for `com.gaurav19790.gymcoach.foundation`, version 1.0.7. Server receipt is verified; the intentional exception is expected test evidence. Diagnostics were switched back off afterward.
+- The owner approved temporary USB-only keep-awake while waiting for the replacement APK. Its original setting is stored locally and must be restored after native verification. This setting is not permanent launch configuration.
+
+The redesigned login passed 10 desktop/mobile authentication checks and 70 unit tests. The replacement build includes the earlier AI-off/camera-permission fixes; new native UI verification is still pending its installation. RevenueCat real Play purchase and native ad/reward proof remain open, together with legal/production release gates.
+
+
+### Follow-up cleanup and counter build boundary
+
+The temporary USB keep-awake setting was restored to 0 and verified by ADB. One leftover generated staging test identity and its fixture documents were cleaned after the interrupted test session; no owner Google data was modified. The login-redesign build `e3ba3a5a-b8fd-4d54-82d7-38b535b995ca` finished but has not been installed. The subsequent dedicated rep-counter changes are source/browser-tested and require a newer native build plus manually observed movement testing. Previous camera-startup evidence does not validate these new counters.

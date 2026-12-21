@@ -88,3 +88,22 @@ See [the Android device QA report](ANDROID_DEVICE_QA_REPORT.md). Repeated native
 Native account deletion now has device evidence: wrong-password rejection preserved the test account; correct reauthentication returned to login and disposable identity/documents were cleaned. Google cancellation also returned to login. This does not repeat a successful owner Google login or establish real Play billing.
 
 Found and corrected two source issues: AI-off onboarding still offered unavailable AI actions; opening the form guide auto-requested camera permission. The installed pose hook defaults to asking on mount, so it now uses `ask: false` and retains the explicit Start action. Both fixes passed TypeScript/lint, 70 unit tests, focused desktop/mobile onboarding checks and Android Hermes export. A replacement APK is required for native verification of the fixes. No camera grant, real-network toggle or intentional diagnostic crash was performed without the pending owner response. Ads/rewards and Play purchases remain unverified.
+
+## Login clarity, credentials and approved device follow-up
+
+See [login and Google audit](LOGIN_CREDENTIALS_AND_GOOGLE_AUDIT.md). Rechecked both Firebase provider configurations, staging certificate/OAuth matching and all supplied production certificate registrations. Owner confirmed another successful Google profile recovery. Redesigned Firebase login/signup with persistent credential labels, explicit GymCoach-password guidance, password visibility control and branded responsive layout; all 10 desktop/mobile authentication checks and 70 unit tests passed.
+
+The owner approved real network/camera/crash checks. Real offline cached startup and restoration passed, camera preview startup was owner-confirmed, and the intentional test crash was observed in Firebase Crashlytics (one expected Crash Test event, version 1.0.7). All temporary device settings, including USB keep-awake (original value 0), have now been restored. The login test APK from `1a538a0` finished building but is not yet installed; public rollout remains on hold.
+
+
+## Competitor comparison, form tracking and dedicated rep counters
+
+See [the comparison and workflow](FITNESS_COMPETITOR_AND_CAMERA_PLAN.md). Reviewed ten relevant products using official pages/developer listings. This is a focused comparison, not an exhaustive market or accuracy audit.
+
+Added direct Workout entries for Push-up counter and Exercise rep counter. The native on-device pose model feeds explicit cycle rules for standard push-ups, bodyweight squats and experimental single-side biceps curls. The counter offers camera pause, side selection, full-cycle gating, a large count, a native preview count overlay, session reset/discard protection, manual correction, external load and reviewed set saving. Saving appends to today's exercise log using the current store snapshot; it preserves previous sets, caps the daily log at ten sets and blocks duplicate button saves. No workout completion is inferred from a camera count.
+
+The form guide now shares the counter's background/unmount/stale-frame lifecycle. Poor-confidence/nonfinite push-up world geometry is rejected before calibration. Uncounted range/timing feedback explains what happened without treating modified range as incorrect. Disabled cloud-photo AI is hidden on this page; local pose inference remains available. Core release mode continues to hide camera features. Counter modals disable the main screen's ad gate and banners.
+
+Validation: 77 unit tests passed; Final TypeScript and lint passed. Eight desktop/mobile browser executions passed, covering counter validation, append/persistence, duplicate-save protection, discard handling and form-guide behavior. All four desktop/mobile core-release checks passed, confirming counters stay hidden and direct form navigation redirects in core mode. Final Android/iOS bundle verification is in progress. See logs under ignored artifacts. Camera movement accuracy and the new native overlay have not yet been validated on a physical phone; do not treat synthetic pose tests or browser tests as camera accuracy evidence.
+
+Interrupted QA cleanup: one exact generated staging-only test identity and its fixture documents were removed; the owner's Google account was not modified. The previous login APK build finished. It does not contain this newer counter increment.

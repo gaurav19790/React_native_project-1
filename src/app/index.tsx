@@ -30,6 +30,9 @@ import { CatalogExercise, EXERCISE_MAP, prescriptionLabel, workoutAmount } from 
 import { useFitnessStore } from '../hooks/use-fitness-store';
 import { buildPlan, type Exercise } from '../lib/planner';
 import WorkingSetLog from '../components/working-set-log';
+import RepCounter from '../components/rep-counter';
+import { appendCounterSet } from '../lib/rep-counter';
+import type { SupportedMovement } from '../lib/form-analysis';
 import { saveTrainingLog } from '../lib/training-log';
 import { AdScreenGate, FreeUserAdBanner } from '../components/ads';
 import { useWorkoutAds } from '../components/ads-context';
@@ -217,6 +220,7 @@ function FitnessApp({ userId }: { userId?: string }) {
   const [offerOpen, setOfferOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
   const [exerciseDetail, setExerciseDetail] = useState<CatalogExercise | null>(null);
+  const [counterExercise, setCounterExercise] = useState<SupportedMovement | null>(null);
   const [loggingExercise, setLoggingExercise] = useState<Exercise | null>(null);
   const [focus, setFocus] = useState<FocusFilter>('All');
   const [weightEntry, setWeightEntry] = useState('');
@@ -607,7 +611,11 @@ function FitnessApp({ userId }: { userId?: string }) {
           secondary={workoutDoneToday}
         />
         <View style={{ height: 12 }} />
-        {RELEASE_FEATURES.formGuidance && <Button label="Check my form" onPress={() => router.push('/form-checker')} secondary />}
+        {RELEASE_FEATURES.formGuidance && <>
+          <Button label="Check my form" onPress={() => router.push('/form-checker')} secondary />
+          <Button label="Push-up counter" onPress={() => setCounterExercise('Push-up')} secondary />
+          <Button label="Exercise rep counter" onPress={() => setCounterExercise('Squat')} secondary />
+        </>}
         <View style={{ height: 12 }} />
         <Button
           label="Exercise library & workout builder"
@@ -1348,6 +1356,7 @@ function FitnessApp({ userId }: { userId?: string }) {
           !offerOpen &&
           !exerciseDetail &&
           !loggingExercise &&
+          !counterExercise &&
           !conflict &&
           tab !== 'Profile'
         }
@@ -1380,6 +1389,13 @@ function FitnessApp({ userId }: { userId?: string }) {
           setSelectedDay(null);
         }}
       />
+      {counterExercise && <RepCounter
+        initialExercise={counterExercise}
+        onClose={() => setCounterExercise(null)}
+        onSave={(draft) => persistState(current => ({ ...current,
+          trainingLogs: appendCounterSet(current.trainingLogs, draft),
+        }))}
+      />}
       <ExerciseDetail exercise={exerciseDetail} onClose={() => setExerciseDetail(null)} />
       {loggingExercise && (
         <WorkingSetLog
@@ -1443,6 +1459,7 @@ function FitnessApp({ userId }: { userId?: string }) {
               !offerOpen &&
               !exerciseDetail &&
               !loggingExercise &&
+          !counterExercise &&
               !conflict
             }
           />

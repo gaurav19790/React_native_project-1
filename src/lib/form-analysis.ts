@@ -1,4 +1,4 @@
-export type SupportedMovement = 'Squat' | 'Push-up';
+export type SupportedMovement = 'Squat' | 'Push-up' | 'Biceps curl';
 export type Point = { x: number; y: number; z?: number; visibility: number };
 export type FormSample = {
   timestamp: number;
@@ -86,8 +86,13 @@ export class FormSession {
     }
     this.lastTime = sample.timestamp;
     if (gap > 1200) this.resetTracking();
+    const bodyTracked = [sample.shoulder, sample.hip, sample.ankle].every(
+      (p) => p && Number.isFinite(p.visibility) && p.visibility >= 0.7 &&
+        [p.x, p.y, p.z ?? 0].every(Number.isFinite),
+    );
     if (
-      sample.joints.length < (this.exercise === 'Squat' ? 4 : 5) ||
+      (this.exercise === 'Push-up' && !bodyTracked) ||
+      sample.joints.length < (this.exercise === 'Push-up' ? 5 : 4) ||
       sample.joints.some(
         (p) =>
           !Number.isFinite(p.x) ||
@@ -122,20 +127,13 @@ export class FormSession {
         'Checking a few clear frames before giving movement cues.',
         this.exercise === 'Squat'
           ? 'Stand comfortably upright and keep your whole side visible.'
-          : 'Set up side-on with your shoulder, hip, and ankle visible.',
+          : this.exercise === 'Biceps curl'
+            ? 'Start with the visible arm comfortably extended, shoulder to hip in view.'
+            : 'Set up side-on with your shoulder, hip, and ankle visible.',
       );
     let ratio: number | null = null;
     if (this.exercise === 'Push-up') {
-      if (!sample.shoulder || !sample.hip || !sample.ankle) {
-        this.resetTracking();
-        return this.feedback(
-          'untracked',
-          'Body line not assessed',
-          'World-coordinate tracking is unavailable.',
-          'Reposition the camera. A 2D still view cannot confirm your whole body line.',
-        );
-      }
-      ratio = bodyLineRatio(sample.shoulder, sample.hip, sample.ankle);
+      ratio = bodyLineRatio(sample.shoulder!, sample.hip!, sample.ankle!);
       if (ratio === null) {
         this.resetTracking();
         return this.feedback(
@@ -158,12 +156,13 @@ export class FormSession {
         );
       }
     }
+    const curl = this.exercise === 'Biceps curl';
     const top = this.exercise === 'Squat' ? 155 : 150;
     if (this.phase === 'Set up') {
       if (angle < top)
         return this.feedback(
           'calibrating',
-          'Start at the top of the movement',
+          curl ? 'Start with your arm extended' : 'Start at the top of the movement',
           'A complete repetition needs a clear starting position.',
           'Return to a comfortable starting position before beginning. This pose is not automatically an error.',
         );
@@ -173,16 +172,16 @@ export class FormSession {
     let observation =
       this.exercise === 'Squat'
         ? 'The visible leg is near an upright starting position.'
-        : 'The visible elbow is near the top position.';
+        : curl ? 'The visible arm is near its extended starting position.' : 'The visible elbow is near the top position.';
     if (angle < top - 10 && this.phase === 'Ready') {
-      this.phase = 'Lowering';
+      this.phase = curl ? 'Curling' : 'Lowering';
       this.started = sample.timestamp;
       this.bottom = false;
     }
     if (this.phase !== 'Ready') {
-      if (angle <= 110) {
+      if (angle <= (curl ? 65 : 110)) {
         this.bottom = true;
-        this.phase = 'Lower position';
+        this.phase = curl ? 'Curled position' : 'Lower position';
       } else if (this.bottom && angle < top) this.phase = 'Returning';
       if (angle >= top) {
         const duration = sample.timestamp - this.started;
@@ -193,8 +192,11 @@ export class FormSession {
             'A visible top-to-lower-to-top cycle was tracked. This does not certify overall form.';
         } else {
           title = 'Cycle not counted';
-          observation =
-            'The full counting pattern or timing was not observed. Your comfortable range may differ from this counter.';
+          observation = !this.bottom
+            ? 'The counting range was not fully tracked. Your comfortable range may differ; do not force a deeper movement for a count.'
+            : duration < 800
+              ? 'The tracked cycle was too brief for a reliable count. Use a controlled pace, then reset at the starting position.'
+              : 'The movement exceeded the counting window. Pause and return to your starting position when comfortable.';
         }
         this.phase = 'Ready';
         this.bottom = false;
@@ -225,7 +227,9 @@ export class FormSession {
       observation,
       this.exercise === 'Squat'
         ? 'Move at a controlled pace and use a comfortable depth. The camera does not verify foot pressure, front-view knee tracking, or spinal detail.'
-        : 'Keep your trunk controlled as you lower and press. The camera cannot confirm wrist comfort, shoulder loading, or every aspect of technique.',
+        : curl
+          ? 'Curl and return with control. Only the selected arm is counted; load, shoulder movement and overall technique are not assessed.'
+          : 'Keep your trunk controlled as you lower and press. The camera cannot confirm wrist comfort, shoulder loading, or every aspect of technique.',
       positives,
     );
   }

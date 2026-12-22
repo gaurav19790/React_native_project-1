@@ -137,3 +137,7 @@ Build `a6411970-4847-468f-9fae-8207007f69b3` from `ac1ce15` passed signature, AP
 The owner clarified the main problem was camera layout/selection and the text-heavy workout tab. See [the UI update and previews](UI_SIMPLIFICATION.md): searchable dropdowns, compact camera/count display, expandable setup/photos, compact workout tool icons, adjacent exercise action buttons, training guidance on demand and tab scroll reset. Local verification: 80 unit tests, 20 desktop/mobile regression executions plus repeated focused UI checks, and Android/iOS Hermes exports. New native layout verification requires the next APK.
 
 The interrupted disposable staging account was cleaned. After USB reauthorization, the phone's existing ADB key was used and original camera permission/USB keep-awake settings were verified restored (camera denied, keep-awake 0). No owner Google data was changed.
+
+### Completed increment: compact workouts and camera exercise dropdown
+
+Replaced movement chips with a searchable native picker, put camera before optional guidance, and moved long workout tips below a compact tool grid/exercise list. Full-mode browser suite: 40 passed/four core-only skips. Both CI quality runs for `4abea7a` passed. New staging APK installed and native layout, picker, help, camera-start/pause and manual reviewed-set persistence checks passed. Disposable staging data removed; temporary phone settings restored. Automatic exercise recognition and measured movement accuracy are not claimed. Details: [UI simplification](UI_SIMPLIFICATION.md).

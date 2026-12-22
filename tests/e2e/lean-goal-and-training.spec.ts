@@ -49,7 +49,10 @@ test('lean muscle onboarding persists and working sets can be saved, updated and
   await expect(page.getByText('Build lean muscle', { exact: true })).toBeVisible();
   await page.getByRole('tab', { name: 'Workout' }).click();
   await page.getByText('Mon', { exact: true }).click();
+  await expect(page.getByText('Your first weeks, made simple', { exact: true })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Workout tips', exact: true }).click();
   await expect(page.getByText('Your first weeks, made simple', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Workout tips', exact: true }).click();
   const logButton = page.getByRole('button', { name: /^Log sets for / }).first();
   await logButton.click();
   await page.getByRole('button', { name: 'Save working sets', exact: true }).click();

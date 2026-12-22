@@ -20,6 +20,7 @@ test('core release keeps tracking usable and hides camera and new purchase entry
   await page.getByRole('tab', { name: 'Profile' }).click();
   await expect(page.getByRole('button', { name: 'Explore Coach Plus options' })).toHaveCount(0);
   await page.getByRole('tab', { name: 'Food' }).click();
+  await page.getByRole('button', { name: 'Quick log', exact: true }).click();
   await expect(page.getByRole('textbox', { name: 'Meal calories', exact: true })).toBeVisible();
 });
 test('a direct disabled form route redirects without requesting camera access', async ({ page }) => {

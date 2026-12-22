@@ -61,6 +61,7 @@ test('onboarding validates, resumes, personalizes and persists tracking', async 
   await page.getByRole('tab', { name: 'Workout' }).click();
   await expect(page.getByRole('button', { name: 'Mark workout as not done' })).toBeVisible();
   await page.getByRole('tab', { name: 'Food' }).click();
+  await page.getByRole('button', { name: 'Quick log', exact: true }).click();
   await page.getByRole('textbox', { name: 'Meal name', exact: true }).fill('Homemade lunch');
   await page.getByRole('textbox', { name: 'Meal calories', exact: true }).fill('450');
   await page.getByRole('textbox', { name: 'Meal protein', exact: true }).fill('25');

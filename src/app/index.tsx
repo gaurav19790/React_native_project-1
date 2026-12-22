@@ -23,6 +23,7 @@ import { useSession } from '../components/session-provider';
 import AccountPanel from '../components/account-panel';
 import CoachPanel from '../components/coach-panel';
 import NutritionTracker from '../components/nutrition-tracker';
+import ProfileOverview, { type ProfileSection } from '../components/profile-overview';
 import WorkoutBuilder from '../components/workout-builder';
 import ExerciseDetail from '../components/exercise-detail';
 import MembershipOffer from '../components/membership-offer';
@@ -133,6 +134,7 @@ function Pill({ label, active, onPress }: { label: string; active: boolean; onPr
     <Pressable
       accessibilityRole="button"
       accessibilityState={{ selected: active }}
+      aria-pressed={active}
       onPress={onPress}
       style={[styles.pill, active && styles.pillActive]}
     >
@@ -202,7 +204,7 @@ export default function IndexRoute() {
 function FitnessApp({ userId }: { userId?: string }) {
   const pathname = usePathname();
   const { workoutCompleted } = useWorkoutAds();
-  const { setDemo } = useSession();
+  const { setDemo, session } = useSession();
   const {
     state,
     ready,
@@ -224,6 +226,8 @@ function FitnessApp({ userId }: { userId?: string }) {
   const [counterExercise, setCounterExercise] = useState<SupportedMovement | null>(null);
   const [loggingExercise, setLoggingExercise] = useState<Exercise | null>(null);
   const [trainingTipsOpen, setTrainingTipsOpen] = useState(false);
+  const [profileSection, setProfileSection] = useState<ProfileSection>('details');
+  const [foodEntryOpen, setFoodEntryOpen] = useState(false);
   const [focus, setFocus] = useState<FocusFilter>('All');
   const [weightEntry, setWeightEntry] = useState('');
 
@@ -843,6 +847,7 @@ function FitnessApp({ userId }: { userId?: string }) {
 
   const renderFood = () => (
     <NutritionTracker
+      onEntryOpenChange={setFoodEntryOpen}
       mealIdeas={plan.diet.meals}
       profile={profile}
       meals={state.meals}
@@ -1145,7 +1150,7 @@ function FitnessApp({ userId }: { userId?: string }) {
     );
   };
 
-  const renderProfile = () => {
+    const renderProfile = () => {
     const draftTargets = getNutritionTargets(profileForm);
     const editNumber = (
       label: string,
@@ -1171,201 +1176,227 @@ function FitnessApp({ userId }: { userId?: string }) {
     );
     return (
       <>
-        <Header eyebrow="YOUR DETAILS" title="Profile" />
-        <AccountPanel state={state} save={save} syncStatus={status} onSync={() => sync(true)} />
-        <Button
-          label="Update onboarding & preferences"
-          secondary
-          onPress={() => save({ ...state, onboardingComplete: false })}
+        <Header eyebrow="YOUR SPACE" title="Profile" />
+        <ProfileOverview
+          profile={profileForm}
+          email={session?.user.email}
+          section={profileSection}
+          onSelect={setProfileSection}
         />
-        <Text style={styles.profileIntro}>
-          Personalize your workout schedule and nutrition targets. Valid changes save automatically.
-        </Text>
-        <Text style={styles.sectionTitle}>Your goal</Text>
-        <Card>
-          <View style={styles.profileChoices}>
-            {FITNESS_GOALS.map(({ value, label }) => (
-              <Pill
-                key={value}
-                label={label}
-                active={profileForm.fitnessGoal === value}
-                onPress={() => patchProfileForm(selectFitnessGoal(profileForm, value))}
-              />
-            ))}
-          </View>
-          <Text style={styles.cardHint}>{goalNutritionGuide(profileForm.fitnessGoal)}</Text>
-        </Card>
-        <Text style={styles.sectionTitle}>About you</Text>
-        <Card>
-          {(['name', 'dateOfBirth', 'city', 'country'] as const).map((key) => (
-            <View key={key}>
-              <Text style={styles.inputLabel}>
-                {key === 'dateOfBirth'
-                  ? 'Date of birth · YYYY-MM-DD'
-                  : key[0].toUpperCase() + key.slice(1)}
-              </Text>
-              <TextInput
-                accessibilityLabel={key === 'dateOfBirth' ? 'Date of birth' : key}
-                style={styles.profileInputWrap}
-                value={profileForm[key]}
-                onChangeText={(text) =>
-                  patchProfileForm(
-                    key === 'dateOfBirth'
-                      ? { dateOfBirth: text, age: ageFromBirthDate(text) }
-                      : { [key]: text },
-                  )
-                }
-              />
-            </View>
-          ))}
-          <View style={styles.inputGrid}>
-            {editNumber('Height', 'heightCm', 'cm')}
-            {editNumber('Current weight', 'weightKg', 'kg', true)}
-            {editNumber('Target weight', 'targetWeightKg', 'kg', true)}
-          </View>
-          <Text style={styles.inputLabel}>Gender</Text>
-          <View style={styles.profileChoices}>
-            {(['male', 'female'] as const).map((value) => (
-              <Pill
-                key={value}
-                label={value === 'male' ? 'Male' : 'Female'}
-                active={profileForm.gender === value}
-                onPress={() => patchProfileForm({ gender: value })}
-              />
-            ))}
-          </View>
-        </Card>
-        <Text style={styles.sectionTitle}>Training</Text>
-        <Card>
-          <View style={styles.rowBetween}>
-            <View>
-              <Text style={styles.cardTitle}>Days each week</Text>
-              <Text style={styles.cardHint}>Choose 2 to 7 sessions</Text>
-            </View>
-            <View style={styles.counter}>
-              <Pressable
-                accessibilityLabel="Fewer workout days"
-                onPress={() =>
-                  patchProfileForm({
-                    workoutDaysPerWeek: Math.max(2, profileForm.workoutDaysPerWeek - 1),
-                  })
-                }
-                style={styles.counterButton}
-              >
-                <Text style={styles.counterText}>−</Text>
-              </Pressable>
-              <Text style={styles.counterValue}>{profileForm.workoutDaysPerWeek}</Text>
-              <Pressable
-                accessibilityLabel="More workout days"
-                onPress={() =>
-                  patchProfileForm({
-                    workoutDaysPerWeek: Math.min(7, profileForm.workoutDaysPerWeek + 1),
-                  })
-                }
-                style={styles.counterButton}
-              >
-                <Text style={styles.counterText}>+</Text>
-              </Pressable>
-            </View>
-          </View>
-          <Text style={[styles.inputLabel, { marginTop: 17 }]}>Session length</Text>
-          <View style={styles.profileChoices}>
-            {[30, 45, 60, 75, 90].map((minutes) => (
-              <Pill
-                key={minutes}
-                label={`${minutes} min`}
-                active={profileForm.sessionDurationMinutes === minutes}
-                onPress={() => patchProfileForm({ sessionDurationMinutes: minutes })}
-              />
-            ))}
-          </View>
-          <Text style={styles.inputLabel}>Location</Text>
-          <View style={styles.profileChoices}>
-            {(['gym', 'home'] as const).map((value) => (
-              <Pill
-                key={value}
-                label={value === 'gym' ? 'Gym' : 'Home'}
-                active={profileForm.workoutLocation === value}
-                onPress={() =>
-                  patchProfileForm({
-                    workoutLocation: value,
-                    availableEquipment:
-                      value === 'home' ? [] : ['dumbbells', 'barbell', 'cable_machine'],
-                  })
-                }
-              />
-            ))}
-          </View>
-          <Text style={styles.inputLabel}>Experience</Text>
-          <View style={styles.profileChoices}>
-            {(['beginner', 'intermediate', 'advanced'] as const).map((value) => (
-              <Pill
-                key={value}
-                label={value[0].toUpperCase() + value.slice(1)}
-                active={profileForm.experienceLevel === value}
-                onPress={() => patchProfileForm({ experienceLevel: value })}
-              />
-            ))}
-          </View>
-        </Card>
-        <Text style={styles.sectionTitle}>Nutrition</Text>
-        <Card>
-          <Text style={styles.inputLabel}>Daily activity</Text>
-          <View style={styles.profileChoices}>
-            {(
-              [
-                ['sedentary', 'Mostly sitting'],
-                ['lightly_active', 'Light'],
-                ['moderately_active', 'Moderate'],
-                ['very_active', 'Very active'],
-              ] as [UserProfile['activityLevel'], string][]
-            ).map(([value, label]) => (
-              <Pill
-                key={value}
-                label={label}
-                active={profileForm.activityLevel === value}
-                onPress={() => patchProfileForm({ activityLevel: value })}
-              />
-            ))}
-          </View>
-          <Text style={styles.inputLabel}>Food preference</Text>
-          <View style={styles.profileChoices}>
-            {(
-              [
-                ['vegetarian', 'Vegetarian'],
-                ['omnivore', 'No restrictions'],
-              ] as [DietPreference, string][]
-            ).map(([value, label]) => (
-              <Pill
-                key={value}
-                label={label}
-                active={profileForm.dietPreference === value}
-                onPress={() => patchProfileForm({ dietPreference: value })}
-              />
-            ))}
-          </View>
-        </Card>
-        <Card style={styles.targetCard}>
-          <Text style={styles.cardTitle}>Estimated daily targets</Text>
-          <Text style={styles.cardHint}>These update when you save your profile.</Text>
-          <View style={styles.macroRow}>
-            <Metric label="Calories" value={draftTargets.calories} unit="kcal" />
-            <Metric label="Protein" value={draftTargets.protein} unit="g" />
-            <Metric
-              label="BMI"
-              value={
-                profileForm.heightCm > 0
-                  ? (profileForm.weightKg / (profileForm.heightCm / 100) ** 2).toFixed(1)
-                  : '—'
-              }
+        {profileSection === 'account' && (
+          <AccountPanel state={state} save={save} syncStatus={status} onSync={() => sync(true)} />
+        )}
+        {profileSection !== 'account' && (
+          <Text style={styles.profileIntro}>
+            Your plan, your preferences. Valid changes save automatically.
+          </Text>
+        )}
+        {profileSection === 'training' && (
+          <>
+            <Text style={styles.sectionTitle}>Your goal</Text>
+            <Card>
+              <View style={styles.profileChoices}>
+                {FITNESS_GOALS.map(({ value, label }) => (
+                  <Pill
+                    key={value}
+                    label={label}
+                    active={profileForm.fitnessGoal === value}
+                    onPress={() => patchProfileForm(selectFitnessGoal(profileForm, value))}
+                  />
+                ))}
+              </View>
+              <Text style={styles.cardHint}>{goalNutritionGuide(profileForm.fitnessGoal)}</Text>
+            </Card>
+          </>
+        )}
+        {profileSection === 'details' && (
+          <>
+            <Text style={styles.sectionTitle}>About you</Text>
+            <Card>
+              {(['name', 'dateOfBirth', 'city', 'country'] as const).map((key) => (
+                <View key={key}>
+                  <Text style={styles.inputLabel}>
+                    {key === 'dateOfBirth'
+                      ? 'Date of birth · YYYY-MM-DD'
+                      : key[0].toUpperCase() + key.slice(1)}
+                  </Text>
+                  <TextInput
+                    accessibilityLabel={key === 'dateOfBirth' ? 'Date of birth' : key}
+                    style={styles.profileInputWrap}
+                    value={profileForm[key]}
+                    onChangeText={(text) =>
+                      patchProfileForm(
+                        key === 'dateOfBirth'
+                          ? { dateOfBirth: text, age: ageFromBirthDate(text) }
+                          : { [key]: text },
+                      )
+                    }
+                  />
+                </View>
+              ))}
+              <View style={styles.inputGrid}>
+                {editNumber('Height', 'heightCm', 'cm')}
+                {editNumber('Current weight', 'weightKg', 'kg', true)}
+                {editNumber('Target weight', 'targetWeightKg', 'kg', true)}
+              </View>
+              <Text style={styles.inputLabel}>Gender</Text>
+              <View style={styles.profileChoices}>
+                {(['male', 'female'] as const).map((value) => (
+                  <Pill
+                    key={value}
+                    label={value === 'male' ? 'Male' : 'Female'}
+                    active={profileForm.gender === value}
+                    onPress={() => patchProfileForm({ gender: value })}
+                  />
+                ))}
+              </View>
+            </Card>
+          </>
+        )}
+        {profileSection === 'training' && (
+          <>
+            <Text style={styles.sectionTitle}>Training</Text>
+            <Card>
+              <View style={styles.rowBetween}>
+                <View>
+                  <Text style={styles.cardTitle}>Days each week</Text>
+                  <Text style={styles.cardHint}>Choose 2 to 7 sessions</Text>
+                </View>
+                <View style={styles.counter}>
+                  <Pressable
+                    accessibilityLabel="Fewer workout days"
+                    onPress={() =>
+                      patchProfileForm({
+                        workoutDaysPerWeek: Math.max(2, profileForm.workoutDaysPerWeek - 1),
+                      })
+                    }
+                    style={styles.counterButton}
+                  >
+                    <Text style={styles.counterText}>−</Text>
+                  </Pressable>
+                  <Text style={styles.counterValue}>{profileForm.workoutDaysPerWeek}</Text>
+                  <Pressable
+                    accessibilityLabel="More workout days"
+                    onPress={() =>
+                      patchProfileForm({
+                        workoutDaysPerWeek: Math.min(7, profileForm.workoutDaysPerWeek + 1),
+                      })
+                    }
+                    style={styles.counterButton}
+                  >
+                    <Text style={styles.counterText}>+</Text>
+                  </Pressable>
+                </View>
+              </View>
+              <Text style={[styles.inputLabel, { marginTop: 17 }]}>Session length</Text>
+              <View style={styles.profileChoices}>
+                {[30, 45, 60, 75, 90].map((minutes) => (
+                  <Pill
+                    key={minutes}
+                    label={`${minutes} min`}
+                    active={profileForm.sessionDurationMinutes === minutes}
+                    onPress={() => patchProfileForm({ sessionDurationMinutes: minutes })}
+                  />
+                ))}
+              </View>
+              <Text style={styles.inputLabel}>Location</Text>
+              <View style={styles.profileChoices}>
+                {(['gym', 'home'] as const).map((value) => (
+                  <Pill
+                    key={value}
+                    label={value === 'gym' ? 'Gym' : 'Home'}
+                    active={profileForm.workoutLocation === value}
+                    onPress={() =>
+                      patchProfileForm({
+                        workoutLocation: value,
+                        availableEquipment:
+                          value === 'home' ? [] : ['dumbbells', 'barbell', 'cable_machine'],
+                      })
+                    }
+                  />
+                ))}
+              </View>
+              <Text style={styles.inputLabel}>Experience</Text>
+              <View style={styles.profileChoices}>
+                {(['beginner', 'intermediate', 'advanced'] as const).map((value) => (
+                  <Pill
+                    key={value}
+                    label={value[0].toUpperCase() + value.slice(1)}
+                    active={profileForm.experienceLevel === value}
+                    onPress={() => patchProfileForm({ experienceLevel: value })}
+                  />
+                ))}
+              </View>
+            </Card>
+            <Button
+              label="Update onboarding & preferences"
+              secondary
+              onPress={() => save({ ...state, onboardingComplete: false })}
             />
-          </View>
-        </Card>
-        <Text style={styles.smallDisclaimer}>
-          Calorie and macro targets are estimates, not medical advice. Adjust them with a qualified
-          health professional when needed.
-        </Text>
-        <Button label="Save profile" onPress={saveProfile} />
+          </>
+        )}
+        {profileSection === 'nutrition' && (
+          <>
+            <Text style={styles.sectionTitle}>Nutrition</Text>
+            <Card>
+              <Text style={styles.inputLabel}>Daily activity</Text>
+              <View style={styles.profileChoices}>
+                {(
+                  [
+                    ['sedentary', 'Mostly sitting'],
+                    ['lightly_active', 'Light'],
+                    ['moderately_active', 'Moderate'],
+                    ['very_active', 'Very active'],
+                  ] as [UserProfile['activityLevel'], string][]
+                ).map(([value, label]) => (
+                  <Pill
+                    key={value}
+                    label={label}
+                    active={profileForm.activityLevel === value}
+                    onPress={() => patchProfileForm({ activityLevel: value })}
+                  />
+                ))}
+              </View>
+              <Text style={styles.inputLabel}>Food preference</Text>
+              <View style={styles.profileChoices}>
+                {(
+                  [
+                    ['vegetarian', 'Vegetarian'],
+                    ['omnivore', 'No restrictions'],
+                  ] as [DietPreference, string][]
+                ).map(([value, label]) => (
+                  <Pill
+                    key={value}
+                    label={label}
+                    active={profileForm.dietPreference === value}
+                    onPress={() => patchProfileForm({ dietPreference: value })}
+                  />
+                ))}
+              </View>
+            </Card>
+            <Card style={styles.targetCard}>
+              <Text style={styles.cardTitle}>Estimated daily targets</Text>
+              <Text style={styles.cardHint}>These update when you save your profile.</Text>
+              <View style={styles.macroRow}>
+                <Metric label="Calories" value={draftTargets.calories} unit="kcal" />
+                <Metric label="Protein" value={draftTargets.protein} unit="g" />
+                <Metric
+                  label="BMI"
+                  value={
+                    profileForm.heightCm > 0
+                      ? (profileForm.weightKg / (profileForm.heightCm / 100) ** 2).toFixed(1)
+                      : '—'
+                  }
+                />
+              </View>
+            </Card>
+            <Text style={styles.smallDisclaimer}>
+              Calorie and macro targets are estimates, not medical advice. Adjust them with a
+              qualified health professional when needed.
+            </Text>
+          </>
+        )}
+        {profileSection !== 'account' && <Button label="Save profile" onPress={saveProfile} />}
       </>
     );
   };
@@ -1432,6 +1463,7 @@ function FitnessApp({ userId }: { userId?: string }) {
           !exerciseDetail &&
           !loggingExercise &&
           !counterExercise &&
+          !foodEntryOpen &&
           !conflict &&
           tab !== 'Profile'
         }
@@ -1957,10 +1989,11 @@ const styles = StyleSheet.create({
   counterValue: { fontSize: 16, fontWeight: '800', color: COLORS.ink },
   targetCard: { backgroundColor: COLORS.softGreen, borderColor: '#e0ebc7', marginTop: 10 },
   profileIntro: {
+    marginTop: 16,
     color: COLORS.muted,
     fontSize: 13,
     lineHeight: 19,
-    marginTop: -13,
+
     marginBottom: 6,
   },
   profileChoices: { flexDirection: 'row', flexWrap: 'wrap', marginTop: 3, marginBottom: 4 },

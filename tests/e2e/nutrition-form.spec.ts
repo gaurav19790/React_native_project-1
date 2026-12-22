@@ -29,6 +29,7 @@ test('food diary scales portions, edits once, separates days and persists', asyn
   page,
 }, testInfo) => {
   await page.getByRole('tab', { name: 'Food' }).click();
+  await page.getByRole('button', { name: 'Quick log', exact: true }).click();
   await page.getByRole('textbox', { name: 'Meal name', exact: true }).fill('Home lunch');
   await page.getByRole('textbox', { name: 'Meal calories', exact: true }).fill('225');
   await page.getByRole('textbox', { name: 'Number of portions', exact: true }).fill('2');
@@ -52,7 +53,7 @@ test('food diary scales portions, edits once, separates days and persists', asyn
   await page.getByRole('textbox', { name: 'Number of portions', exact: true }).fill('0.5');
   await page.getByRole('button', { name: 'Log meal', exact: true }).click();
   await expect(page.getByLabel('665 calories logged')).toBeVisible();
-  await page.getByText('A clearer picture of your day.').scrollIntoViewIfNeeded();
+  await page.getByText('Your nutrition', { exact: true }).scrollIntoViewIfNeeded();
   await page.screenshot({
     path: `artifacts/calorie-diary-${testInfo.project.name}.png`,
     scale: 'css',
@@ -71,7 +72,7 @@ test('photo selection is local and disabled AI makes no remote request', async (
       remoteRequests.push(req.url());
   });
   await page.getByRole('tab', { name: 'Food' }).click();
-  await page.getByRole('button', { name: 'Photo / AI', exact: true }).click();
+  await page.getByRole('button', { name: 'Scan food', exact: true }).click();
   const choosing = page.waitForEvent('filechooser');
   await page.getByRole('button', { name: 'Upload photo', exact: true }).click();
   const picker = await choosing;
@@ -84,8 +85,10 @@ test('photo selection is local and disabled AI makes no remote request', async (
     ),
   });
   await expect(page.getByRole('img', { name: 'Photo selected for review' })).toBeVisible();
-  await page.getByRole('button', { name: 'Estimate this meal with AI' }).click();
-  await expect(page.getByRole('alert')).toContainText('AI features are off');
+  await expect(page.getByText(/Automatic food recognition is unavailable/)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Estimate this meal with AI' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Enter nutrition manually' }).click();
+  await expect(page.getByRole('textbox', { name: 'Meal calories', exact: true })).toBeVisible();
   expect(remoteRequests).toEqual([]);
 });
 

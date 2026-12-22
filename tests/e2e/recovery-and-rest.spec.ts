@@ -51,6 +51,7 @@ test('previous sets can be copied and rest timer reconciles elapsed background t
 });
 test('ad-free offer describes delivered benefits without advertising unavailable AI quota', async ({ page }) => {
   await page.getByRole('tab', { name: 'Profile' }).click();
+  await page.getByRole('button', { name: 'Account & privacy', exact: true }).click();
   await expect(page.getByText('gauravlaunchroom@gmail.com', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Explore Coach Plus options' }).click();
   await expect(page.getByText('An ad-free routine', { exact: true })).toBeVisible();

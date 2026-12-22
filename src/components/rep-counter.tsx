@@ -9,6 +9,7 @@ import { COUNTER_MOVEMENTS, type CounterSet } from '../lib/rep-counter';
 import { EXERCISE_MAP, exerciseImage } from '../lib/exercises';
 import LivePosePanel from './live-pose-panel';
 import { ui } from './ui';
+import ExercisePicker from './exercise-picker';
 
 export default function RepCounter({
   initialExercise,
@@ -22,6 +23,7 @@ export default function RepCounter({
   const [exercise, setExercise] = useState(initialExercise);
   const [side, setSide] = useState<'left' | 'right'>('left');
   const [date, setDate] = useState(getLocalDateKey);
+  const [helpOpen, setHelpOpen] = useState(false);
   const [review, setReview] = useState(false);
   const [reps, setReps] = useState('');
   const [weight, setWeight] = useState('');
@@ -32,7 +34,7 @@ export default function RepCounter({
   const pose = usePoseSession(exercise);
   const movement = COUNTER_MOVEMENTS[exercise];
   const hasDraft = !saved && (pose.feedback.reps > 0 || reps.trim() !== '');
-  const chooseLocked = pose.active || hasDraft || review;
+  const chooseLocked = hasDraft || review;
   const reset = () => {
     pose.reset();
     setReview(false);
@@ -77,7 +79,7 @@ export default function RepCounter({
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={{
             padding: 22,
-            gap: 16,
+            gap: 12,
             maxWidth: 850,
             width: '100%',
             alignSelf: 'center',
@@ -90,10 +92,9 @@ export default function RepCounter({
               <Text style={ui.link}>Close counter</Text>
             </Pressable>
           </View>
-          <Text style={ui.largeTitle}>
+          <Text style={[ui.title, { fontSize: 28 }]}>
             {exercise === 'Push-up' ? 'Push-up counter' : 'Exercise rep counter'}
           </Text>
-          <Text style={ui.subtitle}>Track a set. Review the count. Keep your history.</Text>
           {discard && (
             <View style={ui.card}>
               <Text style={ui.title}>Discard this unsaved set?</Text>
@@ -115,42 +116,25 @@ export default function RepCounter({
           )}
           {!discard && (
             <>
-              <Text style={ui.label}>Exercise</Text>
-              <View style={ui.row}>
-                {(Object.keys(COUNTER_MOVEMENTS) as SupportedMovement[]).map((value) => (
-                  <Pressable
-                    key={value}
-                    accessibilityRole="button"
-                    aria-pressed={exercise === value}
-                    disabled={chooseLocked}
-                    style={[ui.chip, exercise === value && ui.chipActive]}
-                    onPress={() => {
-                      pose.reset(value);
-                      setExercise(value);
-                      setSaved(false);
-                      setMessage('');
-                      setDate(getLocalDateKey());
-                    }}
-                  >
-                    <Text style={[ui.chipText, exercise === value && ui.chipTextActive]}>
-                      {value}
-                    </Text>
-                  </Pressable>
-                ))}
-              </View>
-              <Text style={ui.caption}>
-                Camera counting supports only these movements. Other exercises use the manual set
-                logger. Finish or reset this set before changing movement or side.
-              </Text>
-              <View style={ui.card}>
-                <Text style={ui.title}>Camera setup</Text>
-                <Text style={ui.body}>{movement.setup}</Text>
+              <ExercisePicker
+                value={exercise}
+                options={Object.keys(COUNTER_MOVEMENTS) as SupportedMovement[]}
+                disabled={chooseLocked}
+                onOpen={() => pose.stop()}
+                onChange={(value) => {
+                  pose.reset(value);
+                  setExercise(value);
+                  setSaved(false);
+                  setMessage('');
+                  setDate(getLocalDateKey());
+                }}
+              />
+              {chooseLocked && (
                 <Text style={ui.caption}>
-                  One person, even lighting, stable phone. No camera recording or upload. Move
-                  within your own comfortable range; a missed count does not mean a bad repetition.
+                  Finish or reset this set before changing exercise or side.
                 </Text>
-              </View>
-              <Text style={ui.label}>Visible side</Text>
+              )}
+
               <View style={ui.row}>
                 {(['left', 'right'] as const).map((value) => (
                   <Pressable
@@ -170,14 +154,35 @@ export default function RepCounter({
                   </Pressable>
                 ))}
               </View>
-              <View style={[ui.card, { backgroundColor: '#19251c', alignItems: 'center' }]}>
-                <Text style={[ui.eyebrow, { color: '#d9f36a' }]}>
-                  {review ? 'SET REVIEW' : pose.feedback.phase.toUpperCase()}
-                </Text>
+              {!review && (
+                <LivePosePanel
+                  key={`${exercise}:${side}`}
+                  compact
+                  exercise={exercise}
+                  side={side}
+                  active={pose.active}
+                  counter={pose.feedback.reps}
+                  onActiveChange={pose.onActiveChange}
+                  onSample={pose.sample}
+                  onTrackingLost={pose.invalidate}
+                  onUnavailable={pose.stop}
+                />
+              )}
+              <View
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  borderRadius: 16,
+                  backgroundColor: '#19251c',
+                  paddingVertical: 10,
+                  paddingHorizontal: 18,
+                }}
+              >
                 <Text
                   accessibilityLabel={`${pose.feedback.reps} tracked reps`}
                   style={{
-                    fontSize: 88,
+                    fontSize: 38,
                     fontWeight: '900',
                     color: '#d9f36a',
                     fontVariant: ['tabular-nums'],
@@ -185,27 +190,22 @@ export default function RepCounter({
                 >
                   {pose.feedback.reps}
                 </Text>
-                <Text style={[ui.body, { color: '#dae4d2' }]}>
-                  Estimated reps · {exercise === 'Biceps curl' ? 'selected arm only' : exercise}
-                </Text>
+                <View style={{ alignItems: 'flex-end' }}>
+                  <Text style={[ui.eyebrow, { color: '#d9f36a' }]}>
+                    {review ? 'SET REVIEW' : pose.feedback.phase.toUpperCase()}
+                  </Text>
+                  <Text style={[ui.caption, { color: '#dae4d2' }]}>
+                    {exercise === 'Biceps curl'
+                      ? 'Selected arm · estimated reps'
+                      : 'Estimated reps'}
+                  </Text>
+                </View>
               </View>
               {!review && (
                 <>
-                  <LivePosePanel
-                    key={`${exercise}:${side}`}
-                    exercise={exercise}
-                    side={side}
-                    active={pose.active}
-                    counter={pose.feedback.reps}
-                    onActiveChange={pose.onActiveChange}
-                    onSample={pose.sample}
-                onTrackingLost={pose.invalidate}
-                    onUnavailable={pose.stop}
-                  />
-                  <View style={ui.card}>
-                    <Text style={ui.title}>{pose.feedback.title}</Text>
-                    <Text style={ui.body}>{pose.feedback.observation}</Text>
-                    <Text style={ui.body}>{pose.feedback.adjustment}</Text>
+                  <View style={{ gap: 5 }}>
+                    <Text style={[ui.body, { fontWeight: '800' }]}>{pose.feedback.title}</Text>
+                    <Text style={ui.caption}>{pose.feedback.adjustment}</Text>
                     {pose.feedback.positives.map((text) => (
                       <Text key={text} style={ui.body}>
                         ✓ {text}
@@ -284,28 +284,51 @@ export default function RepCounter({
               >
                 <Text style={ui.secondaryText}>{saved ? 'Start next set' : 'Reset counter'}</Text>
               </Pressable>
-              <View style={ui.card}>
-                <Text style={ui.title}>Reference positions</Text>
-                <View style={ui.row}>
-                  {EXERCISE_MAP.get(movement.id)!
-                    .images.slice(0, 2)
-                    .map((path, i) => (
-                      <Image
-                        key={path}
-                        source={{ uri: exerciseImage(path) }}
-                        accessibilityLabel={`${exercise} counter reference ${i + 1}`}
-                        contentFit="contain"
-                        style={{
-                          flex: 1,
-                          minWidth: 180,
-                          height: 180,
-                          backgroundColor: '#fff',
-                          borderRadius: 14,
-                        }}
-                      />
-                    ))}
-                </View>
-              </View>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Camera setup & reference"
+                accessibilityState={{ expanded: helpOpen }}
+                onPress={() => setHelpOpen((value) => !value)}
+                style={ui.secondary}
+              >
+                <Text style={ui.secondaryText}>
+                  {helpOpen ? 'Hide camera help' : 'Camera setup & reference'}
+                </Text>
+              </Pressable>
+              {helpOpen && (
+                <>
+                  <View style={ui.card}>
+                    <Text style={ui.title}>Camera setup</Text>
+                    <Text style={ui.body}>{movement.setup}</Text>
+                    <Text style={ui.caption}>
+                      Use a stable phone and even lighting. Camera cycles are estimates, not a
+                      technique certificate. Other exercises use manual logging.
+                    </Text>
+                  </View>
+                  <View style={ui.card}>
+                    <Text style={ui.title}>Reference positions</Text>
+                    <View style={ui.row}>
+                      {EXERCISE_MAP.get(movement.id)!
+                        .images.slice(0, 2)
+                        .map((path, i) => (
+                          <Image
+                            key={path}
+                            source={{ uri: exerciseImage(path) }}
+                            accessibilityLabel={`${exercise} counter reference ${i + 1}`}
+                            contentFit="contain"
+                            style={{
+                              flex: 1,
+                              minWidth: 180,
+                              height: 180,
+                              backgroundColor: '#fff',
+                              borderRadius: 14,
+                            }}
+                          />
+                        ))}
+                    </View>
+                  </View>
+                </>
+              )}
             </>
           )}
         </ScrollView>

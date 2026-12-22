@@ -4,18 +4,12 @@ import { useState } from 'react';
 import { usePoseSession } from '../hooks/use-pose-session';
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import {
-  ActivityIndicator,
-  Linking,
-  Pressable,
-  ScrollView,
-  Text,
-  View,
-} from 'react-native';
+import { ActivityIndicator, Linking, Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Image } from 'expo-image';
 import { useSession } from './session-provider';
 import LivePosePanel from './live-pose-panel';
+import ExercisePicker from './exercise-picker';
 import PhotoInput from './photo-input';
 import { ui } from './ui';
 import { EXERCISE_MAP, exerciseImage } from '../lib/exercises';
@@ -95,9 +89,11 @@ const guides = {
 export default function FormCoachScreen() {
   const { session } = useSession();
   const [exercise, setExercise] = useState<GuideMovement>('Squat');
+  const [guideOpen, setGuideOpen] = useState(false);
   const [experience, setExperience] = useState<'beginner' | 'intermediate'>('beginner');
   const [side, setSide] = useState<'left' | 'right'>('left');
-  const { active, feedback, stop, reset, sample, onActiveChange, invalidate } = usePoseSession(exercise);
+  const { active, feedback, stop, reset, sample, onActiveChange, invalidate } =
+    usePoseSession(exercise);
   const [photo, setPhoto] = useState<ReviewPhoto | null>(null);
   const [consent, setConsent] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -113,7 +109,10 @@ export default function FormCoachScreen() {
     setMessage('');
   };
   const reviewPhoto = async () => {
-    if (!AI_ENABLED) { setMessage(AI_DISABLED_MESSAGE); return; }
+    if (!AI_ENABLED) {
+      setMessage(AI_DISABLED_MESSAGE);
+      return;
+    }
     if (!session) {
       setMessage(
         'Sign in to request an AI photo review. The technique guide and on-device cues use on-device pose AI without a cloud request.',
@@ -166,71 +165,17 @@ export default function FormCoachScreen() {
           <Text style={[ui.link, { textAlign: 'left' }]}>← Back to workout</Text>
         </Pressable>
         <Text style={ui.eyebrow}>GYMCOACH / LEARN YOUR MOVEMENT</Text>
-        <Text style={ui.largeTitle}>Understand your form.</Text>
-        <Text style={ui.subtitle}>
-          Clear setup steps, visible movement cues, and practical adjustments for learning. A camera
-          cannot confirm safe technique or rule out injury.
+        <Text style={[ui.title, { fontSize: 28 }]}>Understand your form.</Text>
+        <Text style={ui.caption}>
+          Side view · full body visible. Camera cues cannot certify technique.
         </Text>
-        <View style={ui.row}>
-          {(['Squat', 'Push-up'] as const).map((e) => (
-            <Pressable
-              key={e}
-              accessibilityRole="button"
-              aria-pressed={exercise === e}
-              disabled={busy}
-              onPress={() => changeExercise(e)}
-              style={[ui.chip, exercise === e && ui.chipActive]}
-            >
-              <Text style={[ui.chipText, exercise === e && ui.chipTextActive]}>{e}</Text>
-            </Pressable>
-          ))}
-        </View>
-        <View style={ui.row}>
-          {(['beginner', 'intermediate'] as const).map((e) => (
-            <Pressable
-              key={e}
-              accessibilityRole="button"
-              aria-pressed={experience === e}
-              disabled={busy}
-              onPress={() => {
-                setExperience(e);
-                setPhotoFeedback(null);
-              }}
-              style={[ui.chip, experience === e && ui.chipActive]}
-            >
-              <Text style={[ui.chipText, experience === e && ui.chipTextActive]}>
-                {e === 'beginner' ? 'Beginner' : 'Intermediate'}
-              </Text>
-            </Pressable>
-          ))}
-        </View>
-        <View style={ui.card}>
-          <Text style={ui.title}>Before your first rep</Text>
-          {guide.steps.map((text, i) => (
-            <Text key={text} style={ui.body}>
-              {i + 1}. {text}
-            </Text>
-          ))}
-          <Text style={ui.message}>{guide[experience]}</Text>
-          <View style={ui.row}>
-            {reference.images.slice(0, 2).map((path, i) => (
-              <Image
-                key={path}
-                source={{ uri: exerciseImage(path) }}
-                accessibilityLabel={`${exercise} reference position ${i + 1}`}
-                style={{
-                  flex: 1,
-                  minWidth: 200,
-                  height: 200,
-                  borderRadius: 15,
-                  backgroundColor: '#fff',
-                }}
-                contentFit="contain"
-                cachePolicy="memory-disk"
-              />
-            ))}
-          </View>
-        </View>
+        <ExercisePicker
+          value={exercise}
+          options={['Squat', 'Push-up'] as const}
+          onChange={changeExercise}
+          disabled={busy}
+          onOpen={() => stop()}
+        />
         <Text style={ui.label}>Which side is visible to the camera?</Text>
         <View style={ui.row}>
           {(['left', 'right'] as const).map((s) => (
@@ -253,6 +198,7 @@ export default function FormCoachScreen() {
         </View>
         <LivePosePanel
           key={`${exercise}:${side}`}
+          compact
           exercise={exercise}
           side={side}
           active={active}
@@ -301,104 +247,177 @@ export default function FormCoachScreen() {
             </Text>
           </Pressable>
         </View>
-        <View style={ui.card}>
-          <Text style={ui.title}>Common things to review</Text>
-          {guide.mistakes.map(([mistake, fix]) => (
-            <View
-              key={mistake}
-              style={{ gap: 6, paddingVertical: 10, borderTopWidth: 1, borderTopColor: '#e1e5dc' }}
-            >
-              <Text style={[ui.body, { fontWeight: '800' }]}>{mistake}</Text>
-              <Text style={ui.body}>{fix}</Text>
-            </View>
-          ))}
-          <Text style={ui.caption}>{guide.limits}</Text>
-          <Pressable accessibilityRole="link" onPress={() => void Linking.openURL(guide.url)}>
-            <Text style={ui.link}>Read the ACE exercise reference</Text>
-          </Pressable>
-        </View>
-        {AI_ENABLED && <View style={ui.card}>
-          <Text style={ui.eyebrow}>OPTIONAL / AI PHOTO REVIEW</Text>
-          <Text style={ui.title}>Review a single position</Text>
-          <Text style={ui.body}>
-            Choose one clear, side-on photo of yourself doing {exercise.toLowerCase()}. A still
-            photo can suggest positioning details to review; it cannot evaluate a full rep or
-            certify technique.
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Technique guide & photos"
+          accessibilityState={{ expanded: guideOpen }}
+          onPress={() => setGuideOpen((value) => !value)}
+          style={ui.secondary}
+        >
+          <Text style={ui.secondaryText}>
+            {guideOpen ? 'Hide technique guide' : 'Technique guide & photos'}
           </Text>
-          {active && (
-            <Text style={ui.message}>
-              Pause live practice before choosing or reviewing a photo.
-            </Text>
-          )}
-          <PhotoInput
-            disabled={busy || active}
-            photo={photo}
-            onChange={(p) => {
-              setPhoto(p);
-              setConsent(false);
-              setPhotoFeedback(null);
-            }}
-          />
-          <Pressable
-            accessibilityRole="checkbox"
-            aria-checked={consent}
-            accessibilityState={{ checked: consent }}
-            disabled={busy}
-            onPress={() => setConsent(!consent)}
-          >
-            <Text style={ui.body}>
-              {consent ? '☑' : '☐'} I agree to send this photo to OpenAI for a limited positioning
-              review. It will not be added to my saved fitness history.
-            </Text>
-          </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            style={ui.button}
-            disabled={busy || active}
-            onPress={reviewPhoto}
-          >
-            {busy ? (
-              <ActivityIndicator color="#d9f36a" />
-            ) : (
-              <Text style={ui.buttonText}>Review my form photo</Text>
-            )}
-          </Pressable>
-          <Text style={ui.caption}>
-            Uses one AI request. Crop out bystanders and identifying details before sending.
-          </Text>
-          {photoFeedback && (
-            <View style={{ gap: 12 }}>
-              <Text style={ui.body}>{photoFeedback.summary}</Text>
-              <ReportAI source="form" content={JSON.stringify(photoFeedback)} />
-              {photoFeedback.usable && (
-                <>
-                  {photoFeedback.positives.map((p, i) => (
-                    <Text key={i} style={ui.body}>
-                      Visible positive: {p}
-                    </Text>
-                  ))}
-                  {photoFeedback.observations.map((o, i) => (
-                    <View
-                      key={i}
-                      style={{ gap: 5, padding: 14, backgroundColor: '#f0f3e9', borderRadius: 12 }}
-                    >
-                      <Text style={[ui.body, { fontWeight: '800' }]}>
-                        To review: {o.observation}
-                      </Text>
-                      <Text style={ui.body}>Try: {o.adjustment}</Text>
-                      <Text style={ui.caption}>Why: {o.why}</Text>
-                    </View>
-                  ))}
-                </>
-              )}
-              {photoFeedback.limitations.map((l, i) => (
-                <Text key={i} style={ui.caption}>
-                  Not confirmed: {l}
-                </Text>
+        </Pressable>
+        {guideOpen && (
+          <>
+            <View style={ui.row}>
+              {(['beginner', 'intermediate'] as const).map((e) => (
+                <Pressable
+                  key={e}
+                  accessibilityRole="button"
+                  aria-pressed={experience === e}
+                  disabled={busy}
+                  onPress={() => {
+                    setExperience(e);
+                    setPhotoFeedback(null);
+                  }}
+                  style={[ui.chip, experience === e && ui.chipActive]}
+                >
+                  <Text style={[ui.chipText, experience === e && ui.chipTextActive]}>
+                    {e === 'beginner' ? 'Beginner' : 'Intermediate'}
+                  </Text>
+                </Pressable>
               ))}
             </View>
-          )}
-        </View>}
+            <View style={ui.card}>
+              <Text style={ui.title}>Before your first rep</Text>
+              {guide.steps.map((text, i) => (
+                <Text key={text} style={ui.body}>
+                  {i + 1}. {text}
+                </Text>
+              ))}
+              <Text style={ui.message}>{guide[experience]}</Text>
+              <View style={ui.row}>
+                {reference.images.slice(0, 2).map((path, i) => (
+                  <Image
+                    key={path}
+                    source={{ uri: exerciseImage(path) }}
+                    accessibilityLabel={`${exercise} reference position ${i + 1}`}
+                    style={{
+                      flex: 1,
+                      minWidth: 200,
+                      height: 200,
+                      borderRadius: 15,
+                      backgroundColor: '#fff',
+                    }}
+                    contentFit="contain"
+                    cachePolicy="memory-disk"
+                  />
+                ))}
+              </View>
+            </View>
+            <View style={ui.card}>
+              <Text style={ui.title}>Common things to review</Text>
+              {guide.mistakes.map(([mistake, fix]) => (
+                <View
+                  key={mistake}
+                  style={{
+                    gap: 6,
+                    paddingVertical: 10,
+                    borderTopWidth: 1,
+                    borderTopColor: '#e1e5dc',
+                  }}
+                >
+                  <Text style={[ui.body, { fontWeight: '800' }]}>{mistake}</Text>
+                  <Text style={ui.body}>{fix}</Text>
+                </View>
+              ))}
+              <Text style={ui.caption}>{guide.limits}</Text>
+              <Pressable accessibilityRole="link" onPress={() => void Linking.openURL(guide.url)}>
+                <Text style={ui.link}>Read the ACE exercise reference</Text>
+              </Pressable>
+            </View>
+          </>
+        )}
+        {AI_ENABLED && (
+          <View style={ui.card}>
+            <Text style={ui.eyebrow}>OPTIONAL / AI PHOTO REVIEW</Text>
+            <Text style={ui.title}>Review a single position</Text>
+            <Text style={ui.body}>
+              Choose one clear, side-on photo of yourself doing {exercise.toLowerCase()}. A still
+              photo can suggest positioning details to review; it cannot evaluate a full rep or
+              certify technique.
+            </Text>
+            {active && (
+              <Text style={ui.message}>
+                Pause live practice before choosing or reviewing a photo.
+              </Text>
+            )}
+            <PhotoInput
+              disabled={busy || active}
+              photo={photo}
+              onChange={(p) => {
+                setPhoto(p);
+                setConsent(false);
+                setPhotoFeedback(null);
+              }}
+            />
+            <Pressable
+              accessibilityRole="checkbox"
+              aria-checked={consent}
+              accessibilityState={{ checked: consent }}
+              disabled={busy}
+              onPress={() => setConsent(!consent)}
+            >
+              <Text style={ui.body}>
+                {consent ? '☑' : '☐'} I agree to send this photo to OpenAI for a limited positioning
+                review. It will not be added to my saved fitness history.
+              </Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              style={ui.button}
+              disabled={busy || active}
+              onPress={reviewPhoto}
+            >
+              {busy ? (
+                <ActivityIndicator color="#d9f36a" />
+              ) : (
+                <Text style={ui.buttonText}>Review my form photo</Text>
+              )}
+            </Pressable>
+            <Text style={ui.caption}>
+              Uses one AI request. Crop out bystanders and identifying details before sending.
+            </Text>
+            {photoFeedback && (
+              <View style={{ gap: 12 }}>
+                <Text style={ui.body}>{photoFeedback.summary}</Text>
+                <ReportAI source="form" content={JSON.stringify(photoFeedback)} />
+                {photoFeedback.usable && (
+                  <>
+                    {photoFeedback.positives.map((p, i) => (
+                      <Text key={i} style={ui.body}>
+                        Visible positive: {p}
+                      </Text>
+                    ))}
+                    {photoFeedback.observations.map((o, i) => (
+                      <View
+                        key={i}
+                        style={{
+                          gap: 5,
+                          padding: 14,
+                          backgroundColor: '#f0f3e9',
+                          borderRadius: 12,
+                        }}
+                      >
+                        <Text style={[ui.body, { fontWeight: '800' }]}>
+                          To review: {o.observation}
+                        </Text>
+                        <Text style={ui.body}>Try: {o.adjustment}</Text>
+                        <Text style={ui.caption}>Why: {o.why}</Text>
+                      </View>
+                    ))}
+                  </>
+                )}
+                {photoFeedback.limitations.map((l, i) => (
+                  <Text key={i} style={ui.caption}>
+                    Not confirmed: {l}
+                  </Text>
+                ))}
+              </View>
+            )}
+          </View>
+        )}
         {message ? (
           <Text accessibilityRole="alert" style={ui.message}>
             {message}

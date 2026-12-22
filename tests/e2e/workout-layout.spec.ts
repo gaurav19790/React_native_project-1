@@ -1,0 +1,77 @@
+import { expect, test } from '@playwright/test';
+import { DEFAULT_PROFILE, INITIAL_STATE } from '../../src/data/default-profile';
+import { trainingGuide } from '../../src/lib/fitness-goals';
+
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(
+    (state) => {
+      localStorage.setItem('gymcoach:welcome:v1', 'seen');
+      localStorage.setItem('fitform:mvp-state:v1', JSON.stringify(state));
+    },
+    {
+      ...INITIAL_STATE,
+      onboardingComplete: true,
+      profile: { ...DEFAULT_PROFILE, name: 'Layout test', city: 'Pune', dateOfBirth: '1996-06-15' },
+    },
+  );
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Explore local demo' }).click();
+  await page.getByRole('tab', { name: 'Workout' }).click();
+});
+
+async function expectPlanInFirstScreen(page: import('@playwright/test').Page) {
+  const first = page.getByRole('checkbox').first();
+  await expect(first).toBeVisible();
+  const bounds = await first.boundingBox();
+  expect(bounds).not.toBeNull();
+  expect(bounds!.y + 35).toBeLessThan(page.viewportSize()!.height - 80);
+}
+
+test('the workout plan starts in the first screen and long guidance opens on demand', async ({
+  page,
+}, info) => {
+  await expectPlanInFirstScreen(page);
+  await expect(
+    page.getByText(trainingGuide(DEFAULT_PROFILE).preparation, { exact: true }),
+  ).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Check my form', exact: true })).toBeVisible();
+  await page.screenshot({ path: `artifacts/workout-grid-${info.project.name}.png`, scale: 'css' });
+  await page.getByRole('button', { name: 'Workout tips', exact: true }).click();
+  await expect(
+    page.getByText(trainingGuide(DEFAULT_PROFILE).preparation, { exact: true }),
+  ).toBeVisible();
+  await page.getByRole('tab', { name: 'Today' }).click();
+  await page.getByRole('tab', { name: 'Workout' }).click();
+  await expectPlanInFirstScreen(page);
+});
+
+test('camera exercise dropdown filters and closes without showing a row of exercise chips', async ({
+  page,
+}, info) => {
+  await page.getByRole('button', { name: 'Exercise rep counter', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Squat', exact: true })).toHaveCount(0);
+  await expect(page.getByText('Camera setup', { exact: true })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Choose exercise', exact: true }).click();
+  await page.getByRole('textbox', { name: 'Search camera exercises', exact: true }).fill('pushup');
+  await expect(page.getByRole('button', { name: 'Biceps curl', exact: true })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Push-up', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Choose exercise', exact: true })).toContainText(
+    'Push-up',
+  );
+  await expect(
+    page.getByRole('textbox', { name: 'Search camera exercises', exact: true }),
+  ).toHaveCount(0);
+  await expect(page.getByLabel('0 tracked reps')).toBeVisible();
+  await page.screenshot({ path: `artifacts/camera-layout-${info.project.name}.png`, scale: 'css' });
+  await page.getByRole('button', { name: 'Choose exercise', exact: true }).click();
+  await page
+    .getByRole('textbox', { name: 'Search camera exercises', exact: true })
+    .fill('not-a-movement');
+  await expect(
+    page.getByText('No supported movement matches your search.', { exact: true }),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Close exercise picker', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Choose exercise', exact: true })).toContainText(
+    'Push-up',
+  );
+});

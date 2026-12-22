@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Linking, Pressable, Text, View } from 'react-native';
+import { Linking, Pressable, Text, View, useWindowDimensions } from 'react-native';
 import {
   landmark,
   PoseCamera,
@@ -17,11 +17,14 @@ export default function LivePosePanel({
   side,
   active,
   counter,
+  compact = false,
   onActiveChange,
   onSample,
   onUnavailable,
   onTrackingLost,
 }: LivePoseProps) {
+  const { height } = useWindowDimensions();
+  const previewHeight = compact ? Math.max(240, Math.min(340, height * 0.4)) : 390;
   const mounted = useRef(true);
   useEffect(() => {
     mounted.current = true;
@@ -51,12 +54,14 @@ export default function LivePosePanel({
   };
   const joint = (name: string) => `${side}${name}` as JointName;
   return (
-    <View style={ui.card}>
-      <Text style={ui.title}>On-device movement cues</Text>
+    <View style={[ui.card, compact && { padding: 14, gap: 6, marginBottom: 0 }]}>
+      <Text style={compact ? [ui.label, { marginTop: 0 }] : ui.title}>
+        {compact ? 'LIVE CAMERA' : 'On-device movement cues'}
+      </Text>
       {active && permission.granted ? (
-        <View style={{ height: 390 }}>
+        <View style={{ height: previewHeight }}>
           <PoseCamera
-            style={{ height: 390, borderRadius: 20, overflow: 'hidden' }}
+            style={{ height: previewHeight, borderRadius: 20, overflow: 'hidden' }}
             facing={facing}
             profile="balanced"
             logLevel={isStagingApp ? 'error' : 'off'}
@@ -162,7 +167,9 @@ export default function LivePosePanel({
           <Text style={[ui.body, { color: '#d7e3cc' }]}>
             {permission.error
               ? 'A native development build is required for live pose tracking. Reference positions remain available without live tracking.'
-              : 'Place the phone on a stable support, show one person side-on, and include the whole body in the frame.'}
+              : compact
+                ? 'Side view · one person · full body in frame.'
+                : 'Place the phone on a stable support, show one person side-on, and include the whole body in the frame.'}
           </Text>
           {!permission.error && (
             <Pressable
@@ -206,8 +213,9 @@ export default function LivePosePanel({
       </View>
       {error ? <Text style={ui.message}>{error}</Text> : null}
       <Text style={ui.caption}>
-        Frames stay on your device. Keep your head in position and review cues between sets. Camera
-        cues are experimental and cannot guarantee correct form or prevent injury.
+        {compact
+          ? 'On-device tracking. Estimates only; stop if uncomfortable.'
+          : 'Frames stay on your device. Keep your head in position and review cues between sets. Camera cues are experimental and cannot guarantee correct form or prevent injury.'}
       </Text>
     </View>
   );

@@ -81,3 +81,10 @@ The redesigned login passed 10 desktop/mobile authentication checks and 70 unit 
 ### Follow-up cleanup and counter build boundary
 
 The temporary USB keep-awake setting was restored to 0 and verified by ADB. One leftover generated staging test identity and its fixture documents were cleaned after the interrupted test session; no owner Google data was modified. The login-redesign build `e3ba3a5a-b8fd-4d54-82d7-38b535b995ca` finished but has not been installed. The subsequent dedicated rep-counter changes are source/browser-tested and require a newer native build plus manually observed movement testing. Previous camera-startup evidence does not validate these new counters.
+
+
+### Optimized pose model startup and subsequent UX changes
+
+On the optimized `ac1ce15` APK (`a6411970-4847-468f-9fae-8207007f69b3`), native logs confirmed TensorFlow Lite initialized, XNNPACK CPU delegates were created and a GPU-unavailable notification was recoverable. The fatal MediaPipe Graph initializer failure was resolved by retaining Flogger caller-lookup classes/metadata. No camera frames were captured or uploaded by the test tools. This confirms model initialization, not exercise-count accuracy.
+
+The owner requested camera-first layout, dropdown movement selection and a less text-heavy workout view, rather than providing an observed five-rep count. The subsequent source/web update is described in [UI simplification](UI_SIMPLIFICATION.md); its native APK check is pending. Original camera permission and USB keep-awake settings were restored after the interrupted staging session; the disposable staging identity/documents were removed. Do not infer a passed count-accuracy test from the model-startup or UI results.

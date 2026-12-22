@@ -4,6 +4,7 @@ export type LivePoseProps = {
   side: 'left' | 'right';
   active: boolean;
   counter?: number;
+  compact?: boolean;
   onActiveChange: (active: boolean) => void;
   onSample: (sample: FormSample) => void;
   onTrackingLost?: (message: string) => void;

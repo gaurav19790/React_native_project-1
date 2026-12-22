@@ -52,7 +52,11 @@ test('exercise selection, discard protection and disabled photo AI are honest', 
   page,
 }) => {
   await page.getByRole('button', { name: 'Exercise rep counter', exact: true }).click();
+  await page.getByRole('button', { name: 'Choose exercise', exact: true }).click();
+  await page.getByRole('textbox', { name: 'Search camera exercises', exact: true }).fill('curl');
+  await expect(page.getByRole('button', { name: 'Squat', exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: 'Biceps curl', exact: true }).click();
+  await page.getByRole('button', { name: 'Camera setup & reference', exact: true }).click();
   await expect(page.getByText(/Experimental single-side curl:/)).toBeVisible();
   await page.getByRole('button', { name: 'Right side', exact: true }).click();
   await page.getByRole('button', { name: 'Finish set & review', exact: true }).click();

@@ -1,5 +1,6 @@
 import { RELEASE_FEATURES } from '../lib/release-features';
 import { StatusBar } from 'expo-status-bar';
+import Feather from '@expo/vector-icons/Feather';
 import { router, usePathname } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import {
@@ -222,6 +223,7 @@ function FitnessApp({ userId }: { userId?: string }) {
   const [exerciseDetail, setExerciseDetail] = useState<CatalogExercise | null>(null);
   const [counterExercise, setCounterExercise] = useState<SupportedMovement | null>(null);
   const [loggingExercise, setLoggingExercise] = useState<Exercise | null>(null);
+  const [trainingTipsOpen, setTrainingTipsOpen] = useState(false);
   const [focus, setFocus] = useState<FocusFilter>('All');
   const [weightEntry, setWeightEntry] = useState('');
 
@@ -605,47 +607,6 @@ function FitnessApp({ userId }: { userId?: string }) {
           title="Your workout"
           right={`${doneCount}/${day.exercises.length}`}
         />
-        <Button
-          label={workoutDoneToday ? 'Mark workout as not done' : 'Mark workout complete'}
-          onPress={toggleWorkoutDay}
-          secondary={workoutDoneToday}
-        />
-        <View style={{ height: 12 }} />
-        {RELEASE_FEATURES.formGuidance && <>
-          <Button label="Check my form" onPress={() => router.push('/form-checker')} secondary />
-          <Button label="Push-up counter" onPress={() => setCounterExercise('Push-up')} secondary />
-          <Button label="Exercise rep counter" onPress={() => setCounterExercise('Squat')} secondary />
-        </>}
-        <View style={{ height: 12 }} />
-        <Button
-          label="Exercise library & workout builder"
-          onPress={() => setBuilderOpen(true)}
-          secondary
-        />
-        <View style={{ height: 16 }} />
-        <Card>
-          <Text style={styles.cardTitle}>{trainingGuide(profile).title}</Text>
-          <Text style={styles.cardHint}>{goalLabel(profile.fitnessGoal)}</Text>
-          <Text style={[styles.cardHint, { marginVertical: 8 }]}>
-            {trainingGuide(profile).preparation}
-          </Text>
-          <Text style={[styles.cardHint, { marginVertical: 8 }]}>
-            {trainingGuide(profile).effort}
-          </Text>
-          <Text style={[styles.cardHint, { marginVertical: 8 }]}>
-            {trainingGuide(profile).progression}
-          </Text>
-          <Text style={styles.cardHint}>{trainingGuide(profile).recovery}</Text>
-          <Text style={styles.cardHint}>
-            Stop a movement if it causes sharp pain. Camera cues cover only limited visible
-            positions and cannot confirm safe technique.
-          </Text>
-        </Card>
-        <View style={{ height: 18 }} />
-        <Text style={styles.sectionTitle}>Choose your workout</Text>
-        <Text style={styles.cardHint}>
-          Follow the daily plan or pick any exercise from the full library.
-        </Text>
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
@@ -667,22 +628,74 @@ function FitnessApp({ userId }: { userId?: string }) {
             />
           ))}
         </ScrollView>
-        <Card style={styles.workoutIntro}>
+        <Card style={[styles.workoutIntro, { padding: 14, gap: 4 }]}>
           <Text style={styles.eyebrow}>
             {day.day.toUpperCase()} · {day.exercises.length} MOVES
+            {'estimatedMinutes' in day ? ` · ${String(day.estimatedMinutes)} MIN` : ''}
           </Text>
-          <Text style={styles.titleLarge}>{day.focus}</Text>
-          <Text style={styles.cardHint}>
-            {profile.experienceLevel} plan · Follow each exercise’s rest guidance
-          </Text>
-          {'estimatedMinutes' in day && (
-            <Text style={styles.cardHint}>
-              About {String(day.estimatedMinutes)} min including warm-up. Take extra time when
-              needed.
-            </Text>
-          )}
+          <Text style={[styles.titleLarge, { fontSize: 22, lineHeight: 27 }]}>{day.focus}</Text>
         </Card>
-        <Text style={styles.sectionTitle}>Pick a focus</Text>
+        <View
+          accessibilityLabel="Workout tools"
+          style={{ flexDirection: 'row', gap: 8, marginVertical: 10 }}
+        >
+          {[
+            {
+              label: 'Library',
+              name: 'Exercise library & workout builder',
+              icon: 'grid' as const,
+              action: () => setBuilderOpen(true),
+            },
+            ...(RELEASE_FEATURES.formGuidance
+              ? [
+                  {
+                    label: 'Form check',
+                    name: 'Check my form',
+                    icon: 'camera' as const,
+                    action: () => router.push('/form-checker'),
+                  },
+                  {
+                    label: 'Push-ups',
+                    name: 'Push-up counter',
+                    icon: 'activity' as const,
+                    action: () => setCounterExercise('Push-up'),
+                  },
+                  {
+                    label: 'Rep counter',
+                    name: 'Exercise rep counter',
+                    icon: 'repeat' as const,
+                    action: () => setCounterExercise('Squat'),
+                  },
+                ]
+              : []),
+          ].map((tool) => (
+            <Pressable
+              key={tool.name}
+              accessibilityRole="button"
+              accessibilityLabel={tool.name}
+              onPress={tool.action}
+              style={({ pressed }) => ({
+                flex: 1,
+                minHeight: 68,
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: 6,
+                backgroundColor: pressed ? '#e2ebce' : '#edf2e4',
+                borderRadius: 14,
+                borderWidth: 1,
+                borderColor: '#dce5d0',
+              })}
+            >
+              <Feather name={tool.icon} size={21} color="#345620" />
+              <Text
+                style={{ color: '#345620', fontSize: 11, fontWeight: '700', textAlign: 'center' }}
+              >
+                {tool.label}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
+
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
@@ -718,37 +731,53 @@ function FitnessApp({ userId }: { userId?: string }) {
                   </View>
                   <Text style={styles.arrow}>{checked ? '✓' : '›'}</Text>
                 </Pressable>
-                {exercise.exerciseId && (
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={`Learn ${exercise.name}`}
-                    onPress={() =>
-                      setExerciseDetail(EXERCISE_MAP.get(exercise.exerciseId!) ?? null)
-                    }
-                    style={{ paddingVertical: 12, paddingHorizontal: 18 }}
-                  >
-                    <Text style={styles.textLink}>View photos & instructions →</Text>
-                  </Pressable>
-                )}
-                {day.focus !== 'Active recovery' && (
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={`Log sets for ${exercise.name}`}
-                    onPress={() => setLoggingExercise(exercise)}
-                    style={{ padding: 18 }}
-                  >
-                    <Text style={styles.textLink}>
-                      Log weight & {/sec|hold|min/i.test(exercise.reps) ? 'duration' : 'reps'}
-                      {state.trainingLogs.some(
-                        (log) =>
-                          log.date === today &&
-                          log.exerciseId === (exercise.exerciseId ?? `name:${exercise.name}`),
-                      )
-                        ? ' · Saved today'
-                        : ''}
-                    </Text>
-                  </Pressable>
-                )}
+                <View
+                  style={{ flexDirection: 'row', gap: 8, paddingHorizontal: 18, paddingBottom: 14 }}
+                >
+                  {exercise.exerciseId && (
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={`Learn ${exercise.name}`}
+                      onPress={() =>
+                        setExerciseDetail(EXERCISE_MAP.get(exercise.exerciseId!) ?? null)
+                      }
+                      style={{
+                        paddingVertical: 10,
+                        paddingHorizontal: 14,
+                        minHeight: 44,
+                        borderRadius: 12,
+                        backgroundColor: '#edf2e4',
+                      }}
+                    >
+                      <Text style={styles.textLink}>Guide & photos</Text>
+                    </Pressable>
+                  )}
+                  {day.focus !== 'Active recovery' && (
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={`Log sets for ${exercise.name}`}
+                      onPress={() => setLoggingExercise(exercise)}
+                      style={{
+                        paddingVertical: 10,
+                        paddingHorizontal: 14,
+                        minHeight: 44,
+                        borderRadius: 12,
+                        backgroundColor: '#edf2e4',
+                      }}
+                    >
+                      <Text style={styles.textLink}>
+                        Log {/sec|hold|min/i.test(exercise.reps) ? 'duration' : 'sets'}
+                        {state.trainingLogs.some(
+                          (log) =>
+                            log.date === today &&
+                            log.exerciseId === (exercise.exerciseId ?? `name:${exercise.name}`),
+                        )
+                          ? ' · Saved today'
+                          : ''}
+                      </Text>
+                    </Pressable>
+                  )}
+                </View>
               </View>
             );
           })}
@@ -758,9 +787,55 @@ function FitnessApp({ userId }: { userId?: string }) {
             </Text>
           ) : null}
         </View>
+        <View style={{ height: 16 }} />
+        <Button
+          label={workoutDoneToday ? 'Mark workout as not done' : 'Mark workout complete'}
+          onPress={toggleWorkoutDay}
+          secondary={workoutDoneToday}
+        />
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Workout tips"
+          accessibilityState={{ expanded: trainingTipsOpen }}
+          onPress={() => setTrainingTipsOpen((value) => !value)}
+          style={{
+            paddingVertical: 16,
+            flexDirection: 'row',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+          }}
+        >
+          <Text style={styles.textLink}>Training tips · {goalLabel(profile.fitnessGoal)}</Text>
+          <Feather
+            name={trainingTipsOpen ? 'chevron-up' : 'chevron-down'}
+            size={20}
+            color="#345620"
+          />
+        </Pressable>
+        {trainingTipsOpen && (
+          <>
+            <Card>
+              <Text style={styles.cardTitle}>{trainingGuide(profile).title}</Text>
+              <Text style={styles.cardHint}>{goalLabel(profile.fitnessGoal)}</Text>
+              <Text style={[styles.cardHint, { marginVertical: 8 }]}>
+                {trainingGuide(profile).preparation}
+              </Text>
+              <Text style={[styles.cardHint, { marginVertical: 8 }]}>
+                {trainingGuide(profile).effort}
+              </Text>
+              <Text style={[styles.cardHint, { marginVertical: 8 }]}>
+                {trainingGuide(profile).progression}
+              </Text>
+              <Text style={styles.cardHint}>{trainingGuide(profile).recovery}</Text>
+              <Text style={styles.cardHint}>
+                Stop a movement if it causes sharp pain. Camera cues cover only limited visible
+                positions and cannot confirm safe technique.
+              </Text>
+            </Card>
+          </>
+        )}
         <Text style={styles.smallDisclaimer}>
-          Tap an exercise when you finish it. Open the library to search movements and build your
-          own workout. Adjust the load to what feels safe and controlled.
+          Tap a move when finished. Use Log sets to record your work.
         </Text>
       </>
     );
@@ -1446,6 +1521,7 @@ function FitnessApp({ userId }: { userId?: string }) {
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         <ScrollView
+          key={tab}
           contentContainerStyle={styles.scrollContent}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}

@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { DEFAULT_PROFILE, INITIAL_STATE } from '../../src/data/default-profile';
 
 test.beforeEach(async ({ page }) => {
-  await page.clock.setFixedTime(new Date('2026-11-20T12:00:00Z')); 
+  await page.clock.setFixedTime(new Date('2026-11-20T12:00:00Z'));
   await page.addInitScript(
     (data) => {
       localStorage.setItem('gymcoach:welcome:v1', 'seen');
@@ -96,7 +96,9 @@ test('form guide explains corrections and never fabricates a live score on web',
   await page.getByRole('button', { name: 'Check my form', exact: true }).click();
   await expect(page.getByText('Understand your form.', { exact: true })).toBeVisible();
   await expect(page.getByText('No live assessment yet', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Choose exercise', exact: true }).click();
   await page.getByRole('button', { name: 'Push-up', exact: true }).click();
+  await page.getByRole('button', { name: 'Technique guide & photos', exact: true }).click();
   await page.getByRole('button', { name: 'Intermediate', exact: true }).click();
   await expect(
     page.getByText('Hips drifting away from the body line', { exact: true }),

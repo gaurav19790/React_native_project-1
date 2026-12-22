@@ -128,3 +128,12 @@ The Java 25 CI repair passed both full GitHub workflows for `c85ff5a`; the owner
 The replacement APK `83cf291b-fc6c-4d14-aa80-11b4ed9ef079` installed and started successfully, but its new diagnostics exposed `DETECTOR_INIT_FAILED`. Retrying within the same process revealed MediaPipe `Graph` static initialization failing with `IllegalStateException: no caller found on the stack`. This matches the release/R8 failure reported in [MediaPipe issue 6138](https://github.com/google-ai-edge/mediapipe/issues/6138).
 
 The SDK already ships keep rules for MediaPipe and protobuf, but not the Flogger stack-lookup dependency. Added an app-level keep rule for `com.google.common.flogger.**` and retained source/line/inner-class metadata. Release minification remains enabled. The previous recoverable-event handler correction remains valid, but did not resolve this separate fatal initializer failure. A further optimized native build and an observed movement check are required. No live rep-count test has passed yet.
+
+
+### Optimized model initialization verified; workout/camera UX simplified
+
+Build `a6411970-4847-468f-9fae-8207007f69b3` from `ac1ce15` passed signature, API 36 and 16 KB ZIP/ELF checks (37 native libraries), installed and successfully initialized TensorFlow Lite/XNNPACK CPU tracking. The previous fatal MediaPipe Graph initializer failure did not recur. A recoverable GPU-unavailable event was handled as compatible CPU tracking. No quantified five-rep result was supplied; live count accuracy is still not a passed test.
+
+The owner clarified the main problem was camera layout/selection and the text-heavy workout tab. See [the UI update and previews](UI_SIMPLIFICATION.md): searchable dropdowns, compact camera/count display, expandable setup/photos, compact workout tool icons, adjacent exercise action buttons, training guidance on demand and tab scroll reset. Local verification: 80 unit tests, 20 desktop/mobile regression executions plus repeated focused UI checks, and Android/iOS Hermes exports. New native layout verification requires the next APK.
+
+The interrupted disposable staging account was cleaned. After USB reauthorization, the phone's existing ADB key was used and original camera permission/USB keep-awake settings were verified restored (camera denied, keep-awake 0). No owner Google data was changed.

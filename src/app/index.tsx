@@ -1,4 +1,5 @@
 import WelcomeScreen from '../components/welcome-screen';
+import BirthDatePicker from '../components/birth-date-picker';
 import ProfileQuickActions from '../components/profile-quick-actions';
 import ProgressInsights from '../components/progress-insights';
 import { LOCAL_PREVIEW_ALLOWED } from '../lib/local-preview';
@@ -1239,21 +1240,19 @@ function FitnessApp({ userId }: { userId?: string }) {
                 <View key={key}>
                   <Text style={styles.inputLabel}>
                     {key === 'dateOfBirth'
-                      ? 'Date of birth · YYYY-MM-DD'
+                      ? 'Date of birth'
                       : key[0].toUpperCase() + key.slice(1)}
                   </Text>
-                  <TextInput
-                    accessibilityLabel={key === 'dateOfBirth' ? 'Date of birth' : key}
+                  {key === 'dateOfBirth' ? <BirthDatePicker value={profileForm.dateOfBirth} onChange={(dateOfBirth) => patchProfileForm({ dateOfBirth, age: ageFromBirthDate(dateOfBirth) })} /> : <TextInput
+                    accessibilityLabel={key}
                     style={styles.profileInputWrap}
                     value={profileForm[key]}
                     onChangeText={(text) =>
                       patchProfileForm(
-                        key === 'dateOfBirth'
-                          ? { dateOfBirth: text, age: ageFromBirthDate(text) }
-                          : { [key]: text },
+                        { [key]: text },
                       )
                     }
-                  />
+                  />}
                 </View>
               ))}
               <View style={styles.inputGrid}>

@@ -93,6 +93,27 @@
         "EXPO_PUBLIC_RELEASE_MODE": "full"
       }
     },
+    "firebase-play-internal": {
+      "extends": "release-candidate",
+      "developmentClient": false,
+      "env": {
+        "GYMCOACH_FIREBASE_ENV": "production",
+        "GYMCOACH_FOUNDATION_CHECK": "0",
+        "GYMCOACH_SANDBOX_UI": "0",
+        "GYMCOACH_STAGING_APP": "0",
+        "EXPO_PUBLIC_LOCAL_PREVIEW": "false",
+        "EXPO_PUBLIC_ACCOUNT_BACKEND": "firebase",
+        "EXPO_PUBLIC_PRIVACY_POLICY_URL": "https://myguide2tech.blogspot.com/p/privacy-policy.html",
+        "EXPO_PUBLIC_STAGING_TEST_CONTROLS": "false",
+        "EXPO_PUBLIC_REVENUECAT_USE_TEST_STORE": "false",
+        "EXPO_PUBLIC_ADMOB_USE_TEST_ADS": "false",
+        "EXPO_PUBLIC_AI_ENABLED": "false",
+        "EXPO_PUBLIC_RELEASE_MODE": "full"
+      },
+      "android": {
+        "buildType": "app-bundle"
+      }
+    },
     "firebase-core-preview": {
       "extends": "firebase-foundation",
       "developmentClient": false,

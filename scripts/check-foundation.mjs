@@ -63,6 +63,15 @@ try {
 console.log('Free-tier foundation checks passed: separate projects, matching packages, paid services off, production rejects test controls.');
 
 const releaseBuilds = read('eas.json').build;
+const playInternal = releaseBuilds['firebase-play-internal'];
+assert.equal(playInternal.extends, 'release-candidate');
+assert.equal(playInternal.android.buildType, 'app-bundle');
+assert.equal(playInternal.env.GYMCOACH_FIREBASE_ENV, 'production');
+assert.equal(playInternal.env.EXPO_PUBLIC_ACCOUNT_BACKEND, 'firebase');
+for (const flag of ['GYMCOACH_STAGING_APP', 'GYMCOACH_FOUNDATION_CHECK', 'GYMCOACH_SANDBOX_UI'])
+  assert.equal(playInternal.env[flag], '0');
+for (const flag of ['EXPO_PUBLIC_LOCAL_PREVIEW', 'EXPO_PUBLIC_STAGING_TEST_CONTROLS', 'EXPO_PUBLIC_AI_ENABLED', 'EXPO_PUBLIC_REVENUECAT_USE_TEST_STORE'])
+  assert.equal(playInternal.env[flag], 'false');
 assert.equal(releaseBuilds.production.env.EXPO_PUBLIC_RELEASE_MODE, 'core', 'Production starts with core features until release gates pass.');
 assert.equal(releaseBuilds['firebase-customer-preview'].env.EXPO_PUBLIC_RELEASE_MODE, 'full', 'Staging retains full feature verification.');
 

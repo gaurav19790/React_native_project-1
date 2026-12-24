@@ -78,7 +78,7 @@ test('verified Google identity prefills a blank onboarding name and displays the
   await page.getByRole('button', { name: 'Sign in →', exact: true }).click();
   await expect(page.getByLabel('What should we call you?', { exact: true })).toHaveValue(displayName);
   await expect(page.getByText(`Signed in as ${email}`, { exact: true })).toBeVisible();
-  await expect(page.getByLabel('Date of birth', { exact: true })).toHaveValue('');
+  await expect(page.getByRole('button', { name: 'Date of birth', exact: true })).toContainText('Select date of birth');
 });
 
 

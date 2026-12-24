@@ -1,5 +1,6 @@
 import { AI_ENABLED, AI_DISABLED_MESSAGE } from '../lib/capabilities';
 import ReportAI from './report-ai';
+import BirthDatePicker from './birth-date-picker';
 import AsyncStorage from '../lib/device-storage';
 import { ComponentRef, useEffect, useRef, useState } from 'react';
 import {
@@ -356,7 +357,10 @@ export default function PersonalOnboarding({
                   Google can supply your name and email. Enter your birth date and fitness details
                   below.
                 </Text>
-                {text('Date of birth', 'dateOfBirth', 'YYYY-MM-DD')}
+                <View style={{ gap: 8, marginBottom: 12 }}>
+                  <Text style={ui.label}>Date of birth</Text>
+                  <BirthDatePicker value={draft.dateOfBirth} onChange={(dateOfBirth) => patch({ dateOfBirth, age: ageFromBirthDate(dateOfBirth) })} />
+                </View>
                 <Text style={ui.caption}>For adults aged 18 and over.</Text>
                 <View style={ui.row}>
                   <View style={{ flex: 1 }}>{text('City', 'city', 'e.g. Bengaluru')}</View>

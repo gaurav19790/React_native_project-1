@@ -15,7 +15,7 @@ TypeScript, lint and all 80 existing unit tests passed. Foundation, repository-s
 
 ## Mobile previews
 
-Demo data only; no user photos or account data appear in these previews.
+Automated web staging-fixture data only; no user photos or account data appear in these previews. The fixture-only local demo label is not available in customer Android/iOS builds. These are review images, not Play Store screenshots. Current increment status: [session and membership checks](SESSION_MEMBERSHIP_RELEASE_CHECK.md).
 
 ![Profile overview](previews/profile-dashboard-mobile.png)
 

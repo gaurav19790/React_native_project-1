@@ -17,7 +17,13 @@ test('onboarding validates, resumes, personalizes and persists tracking', async 
   await page.getByRole('button', { name: 'Continue →' }).click();
   await expect(page.getByRole('alert')).toContainText('name');
   await page.getByRole('textbox', { name: 'What should we call you?' }).fill('Alex');
-  await page.getByRole('textbox', { name: 'Date of birth' }).fill('1996-06-15');
+  await page.getByRole('button', { name: 'Date of birth', exact: true }).click();
+  await page.getByRole('button', { name: 'Choose birth year' }).click();
+  await page.getByRole('button', { name: 'Birth year 1996', exact: true }).click();
+  await page.getByRole('button', { name: 'Choose birth month' }).click();
+  await page.getByRole('button', { name: 'Birth month June', exact: true }).click();
+  await page.getByRole('button', { name: 'Birth date 1996-06-15', exact: true }).click();
+  await page.getByRole('button', { name: 'Confirm birth date' }).click();
   await page.getByRole('textbox', { name: 'City', exact: true }).fill('Pune');
   await page.getByRole('button', { name: 'Continue →' }).click();
   await page

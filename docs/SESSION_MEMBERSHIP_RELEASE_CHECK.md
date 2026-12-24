@@ -18,13 +18,26 @@ This increment is prepared for isolated Android testing. It is not a certificati
 
 - TypeScript, lint and 88 unit tests passed, including startup/stale-account refresh scenarios and paid-feature policy checks.
 - Full web staging-fixture suite: 52 passed; six cases intentionally skipped for the separate customer/core exports.
-- Actual customer web export with preview disabled: both desktop/mobile login-required checks passed. Signup, login and reload offered no demo route or signed-out dashboard.
+- Actual customer web export with preview disabled: both desktop/mobile login-required checks passed. Four additional core-mode route checks passed (58 browser checks total across separate exports). Signup, login and reload offered no demo route or signed-out dashboard.
 - Before installing this increment, the owner's already installed 1.0.7 test app was confirmed to have a verified Google session. A full force-stop/cold restart restored signed-in navigation and three checked profile fields matched the private pre-test signature. No owner data was modified. The owner subsequently confirmed the exact swipe-away/reopen flow worked on that installed baseline. The new increment still requires its own native check.
+
+GitHub [quality run 51530675038](https://github.com/gaurav19790/React_native_project-1/actions/runs/51530675038) passed for `bb617e1`, including both Firebase rule suites, browser tests, Android/iOS bundle exports and customer/core gates.
 
 ## Remaining release gates
 
 - Install the newly built APK and repeat Google login, Recent Apps dismissal, cold startup and saved-data checks. The owner also reported an intermittent logout, so one passing baseline restart is not treated as a complete diagnosis.
 - Verify real Google Play sandbox purchase/restore/expiry, Coach Plus unlocking and paid-user ad removal. Unit/UI entitlement checks are not a substitute for a store transaction.
 - Verify native banner/interstitial/rewarded delivery and consent behavior. Test placements use test ad IDs.
-- Validate the production Firebase backend/profile, legal links, Play declarations and an unused version code before creating the public release AAB. This increment does not publish or merge anything.
+- Validate the production Firebase backend/profile, legal links, Play declarations and an unused version code before creating the public release AAB. Rotate the RevenueCat secret previously shared in chat; do not place private keys in the app. This increment does not publish or merge anything.
 - Live cloud AI remains off under the agreed zero-cost budget. Form feedback/rep accuracy is still a separate physical validation task.
+
+## Incremental release order
+
+1. Internal testing: the account, onboarding, manual tracking and workout-plan increment from commit `bb617e1`. Staging Android build: `4a2cac37-6780-483c-bb65-e58f3108d3dd`. Verify native startup and preserved profile before considering a production Firebase core build.
+2. Revenue release: validate Google Play license-test purchases, restore, cancellation/expiry, entitlement locking, consent and all three ad formats. Enable monetized listing text only when these checks pass.
+3. Camera release: physically evaluate supported movements, tracking loss and unsuitable angles; publish only the validated scope. Automated UI tests do not establish rep-count accuracy.
+4. Cloud coaching release: connect an approved provider/backend and benchmark quality, privacy and actual cost within the future INR 1,000/month allocation before selling scan quotas. Keep manual tools usable when AI is unavailable.
+
+No merge, Play publishing, paid provisioning or live AI activation is included in this increment.
+
+Android artifact checks for build `4a2cac37-6780-483c-bb65-e58f3108d3dd` passed: expected staging package and signer, target API 36, 16 KB ZIP alignment and all 37 native-library ELF alignments. The APK installed over GymCoach Test without clearing data. Native behavior results follow separately.

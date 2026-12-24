@@ -6,8 +6,8 @@
   "firestore": {
     "database": "(default)",
     "location": "asia-south1",
-    "rules": "firebase/firestore.production.rules",
-    "indexes": "firebase/firestore.indexes.json"
+    "rules": "firebase/firestore.customer.rules",
+    "indexes": "firebase/firestore.customer.indexes.json"
   },
   "auth": {
     "providers": {

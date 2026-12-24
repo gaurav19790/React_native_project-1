@@ -5,7 +5,7 @@ export function AdsProvider({ children }: { children: ReactNode }) {
 export function AdScreenGate(_props: { active: boolean }) {
   return null;
 }
-export function FreeUserAdBanner(_props: { visible: boolean }) {
+export function FreeUserAdBanner(_props: { visible: boolean; compact?: boolean }) {
   return null;
 }
 export function AdsPrivacyControl() {

@@ -5,6 +5,9 @@ import { trainingGuide } from '../../src/lib/fitness-goals';
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(
     (state) => {
+      const now = new Date();
+      const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+      state.completedExercises = [`${today}:0:0:Retired exercise`];
       localStorage.setItem('gymcoach:welcome:v1', 'seen');
       localStorage.setItem('fitform:mvp-state:v1', JSON.stringify(state));
     },
@@ -17,6 +20,7 @@ test.beforeEach(async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Explore local demo' }).click();
   await page.getByRole('tab', { name: 'Workout' }).click();
+  await page.getByText('Mon', { exact: true }).click();
 });
 
 async function expectPlanInFirstScreen(page: import('@playwright/test').Page) {
@@ -31,6 +35,8 @@ test('the workout plan starts in the first screen and long guidance opens on dem
   page,
 }, info) => {
   await expectPlanInFirstScreen(page);
+  await expect(page.getByText('0/6', { exact: true })).toBeVisible();
+  await expect(page.getByRole('checkbox')).toHaveCount(6);
   await expect(
     page.getByText(trainingGuide(DEFAULT_PROFILE).preparation, { exact: true }),
   ).toHaveCount(0);

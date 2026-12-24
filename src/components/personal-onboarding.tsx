@@ -59,16 +59,20 @@ export default function PersonalOnboarding({
   initialProfile,
   onComplete,
   onAccount,
+  preview = false,
 }: {
   initialProfile: UserProfile;
   onComplete: (p: UserProfile) => void;
   onAccount?: () => void;
+  preview?: boolean;
 }) {
   const { session } = useSession();
   const draftKey = `gymcoach:onboarding:${session?.user.id ?? 'demo'}`;
-  const [draft, setDraft] = useState(() => prefillAccountName(initialProfile, session?.user.displayName));
+  const [draft, setDraft] = useState(() =>
+    prefillAccountName(initialProfile, session?.user.displayName),
+  );
   const [step, setStep] = useState(0);
-  const [loaded, setLoaded] = useState(false);
+  const [loaded, setLoaded] = useState(preview);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [suggestion, setSuggestion] = useState<{
@@ -83,30 +87,40 @@ export default function PersonalOnboarding({
   }, [step]);
   useEffect(() => {
     let active = true;
+    if (preview) {
+      return () => {
+        active = false;
+      };
+    }
     AsyncStorage.getItem(draftKey)
       .then((raw) => {
         if (raw && active) {
           try {
             const saved = JSON.parse(raw);
-            setDraft(prefillAccountName({ ...initialProfile, ...saved.profile }, session?.user.displayName));
+            setDraft(
+              prefillAccountName(
+                { ...initialProfile, ...saved.profile },
+                session?.user.displayName,
+              ),
+            );
             setStep(Math.max(0, Math.min(5, Number(saved.step) || 0)));
           } catch {}
         }
       })
       .finally(() => {
         if (active) {
-          setDraft(current => prefillAccountName(current, session?.user.displayName));
+          setDraft((current) => prefillAccountName(current, session?.user.displayName));
           setLoaded(true);
         }
       });
     return () => {
       active = false;
     };
-  }, [draftKey, initialProfile, session?.user.displayName]);
+  }, [draftKey, initialProfile, session?.user.displayName, preview]);
   useEffect(() => {
-    if (loaded)
+    if (loaded && !preview)
       AsyncStorage.setItem(draftKey, JSON.stringify({ profile: draft, step })).catch(() => {});
-  }, [draft, step, loaded, draftKey]);
+  }, [draft, step, loaded, draftKey, preview]);
   const patch = (p: Partial<UserProfile>) => {
     setDraft((current) => ({ ...current, ...p }));
     setError('');
@@ -203,14 +217,18 @@ export default function PersonalOnboarding({
     setError('');
     if (step === 5 && result.success) {
       onComplete(result.data);
-      void AsyncStorage.removeItem(draftKey);
+      if (!preview) void AsyncStorage.removeItem(draftKey);
     } else {
       setDraft(candidate);
       setStep(step + 1);
     }
   };
   const interpret = async () => {
-    if (!AI_ENABLED) { setError(AI_DISABLED_MESSAGE); return; }
+    if (preview) { setError('AI requests are unavailable in this preview.'); return; }
+    if (!AI_ENABLED) {
+      setError(AI_DISABLED_MESSAGE);
+      return;
+    }
     if (busy) return;
     if (!session) {
       setError('Sign in to use AI. You can still choose your goal below in the demo.');
@@ -244,9 +262,15 @@ export default function PersonalOnboarding({
   const plan = buildPlan(draft);
   return (
     <SafeAreaView style={ui.safe}>
-      {onAccount && <Pressable accessibilityRole="button" style={{ alignSelf: 'flex-end', padding: 14 }} onPress={onAccount}>
-        <Text style={ui.link}>Account & privacy</Text>
-      </Pressable>}
+      {onAccount && (
+        <Pressable
+          accessibilityRole="button"
+          style={{ alignSelf: 'flex-end', padding: 14 }}
+          onPress={onAccount}
+        >
+          <Text style={ui.link}>Account & privacy</Text>
+        </Pressable>
+      )}
       <View style={s.shell}>
         {wide && (
           <View style={s.sidebar}>
@@ -324,9 +348,14 @@ export default function PersonalOnboarding({
             </Text>
             {step === 0 && (
               <>
-                {session?.user.email && <Text style={ui.caption}>Signed in as {session.user.email}</Text>}
+                {session?.user.email && (
+                  <Text style={ui.caption}>Signed in as {session.user.email}</Text>
+                )}
                 {text('What should we call you?', 'name', 'Your name')}
-                <Text style={ui.caption}>Google can supply your name and email. Enter your birth date and fitness details below.</Text>
+                <Text style={ui.caption}>
+                  Google can supply your name and email. Enter your birth date and fitness details
+                  below.
+                </Text>
                 {text('Date of birth', 'dateOfBirth', 'YYYY-MM-DD')}
                 <Text style={ui.caption}>For adults aged 18 and over.</Text>
                 <View style={ui.row}>
@@ -349,26 +378,32 @@ export default function PersonalOnboarding({
                   'I want to get stronger and gain muscle while training three days a week…',
                   true,
                 )}
-                {AI_ENABLED && <>
-                {check(
-                  'Use AI to interpret my goal and explain my plan. My goal and selected fitness details will be sent to OpenAI when I request assistance.',
-                  draft.aiConsent,
-                  () => patch({ aiConsent: !draft.aiConsent }),
+                {AI_ENABLED && (
+                  <>
+                    {check(
+                      'Use AI to interpret my goal and explain my plan. My goal and selected fitness details will be sent to OpenAI when I request assistance.',
+                      draft.aiConsent,
+                      () => patch({ aiConsent: !draft.aiConsent }),
+                    )}
+                    <Pressable
+                      disabled={busy}
+                      accessibilityRole="button"
+                      style={ui.secondary}
+                      onPress={interpret}
+                    >
+                      {busy ? (
+                        <ActivityIndicator color="#30472b" />
+                      ) : (
+                        <Text style={ui.secondaryText}>✦ Help me choose with AI</Text>
+                      )}
+                    </Pressable>
+                  </>
                 )}
-                <Pressable
-                  disabled={busy}
-                  accessibilityRole="button"
-                  style={ui.secondary}
-                  onPress={interpret}
-                >
-                  {busy ? (
-                    <ActivityIndicator color="#30472b" />
-                  ) : (
-                    <Text style={ui.secondaryText}>✦ Help me choose with AI</Text>
-                  )}
-                </Pressable>
-                </>}
-                {!AI_ENABLED && <Text style={ui.caption}>Choose a goal below. AI assistance is off in this release.</Text>}
+                {!AI_ENABLED && (
+                  <Text style={ui.caption}>
+                    Choose a goal below. AI assistance is off in this release.
+                  </Text>
+                )}
                 {AI_ENABLED && suggestion && (
                   <View style={s.note}>
                     <Text style={ui.body}>{suggestion.explanation}</Text>
@@ -468,7 +503,7 @@ export default function PersonalOnboarding({
                     patch({
                       workoutLocation: v,
                       availableEquipment:
-                        v === 'home' ? [] : ['dumbbells', 'barbell', 'cable_machine'],
+                        v === 'home' ? [] : ['dumbbells', 'barbell', 'cable_machine', 'machines'],
                     }),
                 )}
                 <Text style={ui.label}>Days of movement per week</Text>
@@ -487,13 +522,16 @@ export default function PersonalOnboarding({
                   (v) => patch({ sessionDurationMinutes: v }),
                 )}
                 <Text style={ui.label}>Available equipment</Text>
-                {['dumbbells', 'barbell', 'cable_machine'].map((v) =>
-                  check(v.replace('_', ' '), draft.availableEquipment.includes(v), () =>
-                    patch({
-                      availableEquipment: draft.availableEquipment.includes(v)
-                        ? draft.availableEquipment.filter((x) => x !== v)
-                        : [...draft.availableEquipment, v],
-                    }),
+                {['dumbbells', 'barbell', 'cable_machine', 'machines'].map((v) =>
+                  check(
+                    v === 'machines' ? 'Gym machines' : v.replace('_', ' '),
+                    draft.availableEquipment.includes(v),
+                    () =>
+                      patch({
+                        availableEquipment: draft.availableEquipment.includes(v)
+                          ? draft.availableEquipment.filter((x) => x !== v)
+                          : [...draft.availableEquipment, v],
+                      }),
                   ),
                 )}
                 <Text style={ui.caption}>
@@ -646,7 +684,11 @@ export default function PersonalOnboarding({
                 style={[ui.button, { flex: 1 }]}
               >
                 <Text style={ui.buttonText}>
-                  {step === 5 ? 'Start my journey →' : 'Continue →'}
+                  {step === 5
+                    ? preview
+                      ? 'Close walkthrough →'
+                      : 'Start my journey →'
+                    : 'Continue →'}
                 </Text>
               </Pressable>
             </View>

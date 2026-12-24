@@ -156,6 +156,7 @@ export function useFitnessStore(userId?: string) {
     setState(next);
     persist(snapshot.current);
     if (userId && !conflict) setStatus('Changes waiting to sync');
+    return storageQueue.current;
   };
   const resolveConflict = async (keep: 'local' | 'cloud') => {
     if (!userId || !accountCloudConfigured || accountIsDeleting(userId) || inFlight.current) return;

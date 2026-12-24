@@ -1,3 +1,4 @@
+import { LOCAL_PREVIEW_ALLOWED } from '../lib/local-preview';
 import { useEffect, useState } from 'react';
 import AsyncStorage from '../lib/device-storage';
 import WelcomeScreen from './welcome-screen';
@@ -52,15 +53,23 @@ function LegacyAuthScreen() {
       setMessage('Use a password with at least 8 characters.');
       return;
     }
-    if (mode === 'login' && !password) { setMessage('Enter your password.'); return; }
+    if (mode === 'login' && !password) {
+      setMessage('Enter your password.');
+      return;
+    }
     if ((mode === 'confirm' || mode === 'verify') && !/^\d{6,10}$/.test(token.trim())) {
-      setMessage('Enter the confirmation code from your email.'); return;
+      setMessage('Enter the confirmation code from your email.');
+      return;
     }
     setBusy(true);
     setMessage('');
     try {
       if (mode === 'confirm') {
-        const result = await supabase.auth.verifyOtp({ email: email.trim(), token: token.trim(), type: 'signup' });
+        const result = await supabase.auth.verifyOtp({
+          email: email.trim(),
+          token: token.trim(),
+          type: 'signup',
+        });
         if (result.error) throw result.error;
         setMessage('Email confirmed.');
       } else if (mode === 'verify') {
@@ -81,12 +90,19 @@ function LegacyAuthScreen() {
       } else {
         const result =
           mode === 'signup'
-            ? await supabase.auth.signUp({ email: email.trim(), password, options: { emailRedirectTo: getAuthRedirect() } })
+            ? await supabase.auth.signUp({
+                email: email.trim(),
+                password,
+                options: { emailRedirectTo: getAuthRedirect() },
+              })
             : await supabase.auth.signInWithPassword({ email: email.trim(), password });
         if (result.error) throw result.error;
         if (!result.data.session) {
-          setMode('confirm'); setToken('');
-          setMessage('Check your email and enter its confirmation code here. You can also use the confirmation link, then sign in.');
+          setMode('confirm');
+          setToken('');
+          setMessage(
+            'Check your email and enter its confirmation code here. You can also use the confirmation link, then sign in.',
+          );
         }
       }
     } catch (e) {
@@ -97,10 +113,19 @@ function LegacyAuthScreen() {
   };
   const google = async () => {
     if (busy) return;
-    setBusy(true); setMessage('');
-    try { await signInWithGoogle(); }
-    catch (error) { setMessage(error instanceof Error ? error.message : 'Could not start Google sign-in. Try email instead.'); }
-    finally { setBusy(false); }
+    setBusy(true);
+    setMessage('');
+    try {
+      await signInWithGoogle();
+    } catch (error) {
+      setMessage(
+        error instanceof Error
+          ? error.message
+          : 'Could not start Google sign-in. Try email instead.',
+      );
+    } finally {
+      setBusy(false);
+    }
   };
   if (welcome === null)
     return (
@@ -111,9 +136,12 @@ function LegacyAuthScreen() {
   if (welcome)
     return (
       <WelcomeScreen
+        showTour={!LOCAL_PREVIEW_ALLOWED}
+        startLabel={LOCAL_PREVIEW_ALLOWED ? 'Build my plan →' : 'Create account →'}
         onStart={() => {
           leaveWelcome();
-          setDemo(true);
+          if (LOCAL_PREVIEW_ALLOWED) setDemo(true);
+          else setMode('signup');
         }}
         onSignIn={() => {
           leaveWelcome();
@@ -143,18 +171,27 @@ function LegacyAuthScreen() {
                 ? 'Create your account'
                 : mode === 'confirm'
                   ? 'Confirm your email'
-                : mode === 'login'
-                  ? 'Welcome back'
-                  : 'Reset your password'}
+                  : mode === 'login'
+                    ? 'Welcome back'
+                    : 'Reset your password'}
             </Text>
             {cloudConfigured ? (
               <>
-                {(mode === 'signup' || mode === 'login') && <>
-                  <Pressable accessibilityRole="button" style={ui.secondary} disabled={busy} onPress={() => void google()}>
-                    <Text style={ui.secondaryText}>Continue with Google</Text>
-                  </Pressable>
-                  <Text style={[ui.caption, { textAlign: 'center' }]}>or continue with email</Text>
-                </>}
+                {(mode === 'signup' || mode === 'login') && (
+                  <>
+                    <Pressable
+                      accessibilityRole="button"
+                      style={ui.secondary}
+                      disabled={busy}
+                      onPress={() => void google()}
+                    >
+                      <Text style={ui.secondaryText}>Continue with Google</Text>
+                    </Pressable>
+                    <Text style={[ui.caption, { textAlign: 'center' }]}>
+                      or continue with email
+                    </Text>
+                  </>
+                )}
                 <Text style={ui.label}>Email address</Text>
                 <TextInput
                   style={ui.input}
@@ -168,10 +205,14 @@ function LegacyAuthScreen() {
                 />
                 {(mode === 'verify' || mode === 'confirm') && (
                   <>
-                    <Text style={ui.label}>{mode === 'confirm' ? 'Confirmation code' : 'Recovery code'}</Text>
+                    <Text style={ui.label}>
+                      {mode === 'confirm' ? 'Confirmation code' : 'Recovery code'}
+                    </Text>
                     <TextInput
                       style={ui.input}
-                      accessibilityLabel={mode === 'confirm' ? 'Confirmation code' : 'Recovery code'}
+                      accessibilityLabel={
+                        mode === 'confirm' ? 'Confirmation code' : 'Recovery code'
+                      }
                       value={token}
                       onChangeText={setToken}
                       keyboardType="number-pad"
@@ -213,24 +254,44 @@ function LegacyAuthScreen() {
                         ? 'Create account →'
                         : mode === 'confirm'
                           ? 'Confirm email →'
-                        : mode === 'login'
-                          ? 'Sign in →'
-                          : mode === 'reset'
-                            ? 'Send recovery email'
-                            : 'Update password'}
+                          : mode === 'login'
+                            ? 'Sign in →'
+                            : mode === 'reset'
+                              ? 'Send recovery email'
+                              : 'Update password'}
                     </Text>
                   )}
                 </Pressable>
-                {mode === 'confirm' && <Pressable accessibilityRole="button" disabled={busy} onPress={async () => {
-                  if (!supabase || busy) return;
-                  setBusy(true); setMessage('');
-                  try {
-                    const { error } = await supabase.auth.resend({ type: 'signup', email: email.trim(), options: { emailRedirectTo: getAuthRedirect() } });
-                    if (error) throw error;
-                    setMessage('A new code was requested. Check your email; allow a minute before requesting another.');
-                  } catch (error) { setMessage(error instanceof Error ? error.message : 'Could not resend. Try again.'); }
-                  finally { setBusy(false); }
-                }}><Text style={ui.link}>Resend confirmation code</Text></Pressable>}
+                {mode === 'confirm' && (
+                  <Pressable
+                    accessibilityRole="button"
+                    disabled={busy}
+                    onPress={async () => {
+                      if (!supabase || busy) return;
+                      setBusy(true);
+                      setMessage('');
+                      try {
+                        const { error } = await supabase.auth.resend({
+                          type: 'signup',
+                          email: email.trim(),
+                          options: { emailRedirectTo: getAuthRedirect() },
+                        });
+                        if (error) throw error;
+                        setMessage(
+                          'A new code was requested. Check your email; allow a minute before requesting another.',
+                        );
+                      } catch (error) {
+                        setMessage(
+                          error instanceof Error ? error.message : 'Could not resend. Try again.',
+                        );
+                      } finally {
+                        setBusy(false);
+                      }
+                    }}
+                  >
+                    <Text style={ui.link}>Resend confirmation code</Text>
+                  </Pressable>
+                )}
                 <Pressable
                   accessibilityRole="button"
                   disabled={busy}
@@ -240,9 +301,13 @@ function LegacyAuthScreen() {
                   }}
                 >
                   <Text style={ui.link}>
-                    {mode === 'confirm' ? 'Already confirmed? Sign in' : mode === 'reset' || mode === 'verify' ? 'Back to sign in' : mode === 'signup'
-                      ? 'Already a member? Sign in'
-                      : 'New here? Create an account'}
+                    {mode === 'confirm'
+                      ? 'Already confirmed? Sign in'
+                      : mode === 'reset' || mode === 'verify'
+                        ? 'Back to sign in'
+                        : mode === 'signup'
+                          ? 'Already a member? Sign in'
+                          : 'New here? Create an account'}
                   </Text>
                 </Pressable>
                 {mode === 'login' && (
@@ -253,24 +318,31 @@ function LegacyAuthScreen() {
               </>
             ) : (
               <Text style={ui.body}>
-                Try the local demo to explore your personal plan. Account creation and cloud
-                features become available when this installation is connected to Supabase.
+                Account setup is unavailable in this installation. Contact support or try again
+                later.
               </Text>
             )}
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => setDemo(true)}
-              style={ui.secondary}
-            >
-              <Text style={ui.secondaryText}>Explore local demo</Text>
-            </Pressable>
+            {LOCAL_PREVIEW_ALLOWED && (
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => setDemo(true)}
+                style={ui.secondary}
+              >
+                <Text style={ui.secondaryText}>Explore local demo</Text>
+              </Pressable>
+            )}
           </View>
           <Text style={ui.caption}>
             Built around consistency. No extreme transformations, just your next step.
           </Text>
-          <Pressable accessibilityRole="link" onPress={() => {
-            void Linking.openURL(supportUrl('GymCoach sign-in help')).catch(() => setMessage(`Email ${SUPPORT_EMAIL} for help.`));
-          }}>
+          <Pressable
+            accessibilityRole="link"
+            onPress={() => {
+              void Linking.openURL(supportUrl('GymCoach sign-in help')).catch(() =>
+                setMessage(`Email ${SUPPORT_EMAIL} for help.`),
+              );
+            }}
+          >
             <Text style={ui.link}>Contact GymCoach support</Text>
           </Pressable>
         </ScrollView>

@@ -1,6 +1,6 @@
 import { AI_ENABLED, AI_DISABLED_MESSAGE } from '../lib/capabilities';
 import ReportAI from './report-ai';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import Feather from '@expo/vector-icons/Feather';
 import type { ComponentProps } from 'react';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -96,7 +96,7 @@ export default function NutritionTracker({
   profile: UserProfile;
   meals: LoggedMeal[];
   today: string;
-  onSave: (meal: LoggedMeal) => void;
+  onSave: (meal: LoggedMeal) => void | Promise<void>;
   onRemove: (id: string) => void;
   mealIdeas?: { meal: string; options: string[] }[];
   onEntryOpenChange?: (open: boolean) => void;
@@ -104,6 +104,9 @@ export default function NutritionTracker({
   const { session } = useSession();
   const [date, setDate] = useState(today);
   const [entryOpen, setEntryOpen] = useState(false);
+  const [savingMeal, setSavingMeal] = useState(false);
+  const savingRef = useRef(false);
+  const draftId = useRef<string | undefined>(undefined);
   const [guideOpen, setGuideOpen] = useState(false);
   useEffect(() => {
     onEntryOpenChange?.(entryOpen);
@@ -120,6 +123,8 @@ export default function NutritionTracker({
     if (mealGroup) setGroup(mealGroup);
   };
   const closeEntry = () => {
+    if (savingRef.current) return;
+    draftId.current = undefined;
     setEntryOpen(false);
     setPhoto(null);
     setEstimate(null);
@@ -172,7 +177,8 @@ export default function NutritionTracker({
     setEditorNote(note);
     setMessage('Review the meal fields below, then choose Log meal.');
   };
-  const log = () => {
+  const log = async () => {
+    if (savingRef.current) return;
     const parsed = mealDraftSchema.safeParse({
       ...form,
       calories: form.calories.trim() ? Number(form.calories.replace(',', '.')) : NaN,
@@ -186,14 +192,22 @@ export default function NutritionTracker({
       setMessage(parsed.error.issues[0].message);
       return;
     }
-    const meal = createMeal(parsed.data, date, source, editing?.id);
-    onSave({ ...meal, createdAt: editing?.createdAt ?? meal.createdAt });
-    setForm(empty);
-    setEditing(null);
-    setEditorNote('');
-    setSource('manual');
-    setMessage(editing ? 'Meal updated.' : 'Meal logged. Your daily totals are updated.');
-    closeEntry();
+    const meal = createMeal(parsed.data, date, source, editing?.id ?? draftId.current);
+    draftId.current = meal.id;
+    savingRef.current = true;
+    setSavingMeal(true);
+    try {
+      await onSave({ ...meal, createdAt: editing?.createdAt ?? meal.createdAt });
+      savingRef.current = false;
+      setSource('manual');
+      closeEntry();
+      setMessage('Meal saved on this device. Account sync may still be pending.');
+    } catch {
+      setMessage('Meal was not saved to device storage. Keep this editor open and retry.');
+    } finally {
+      savingRef.current = false;
+      setSavingMeal(false);
+    }
   };
   const analyze = async () => {
     if (!AI_ENABLED) {
@@ -814,8 +828,16 @@ export default function NutritionTracker({
                       />
                     </View>
                   ))}
-                  <Pressable accessibilityRole="button" style={ui.button} onPress={log}>
-                    <Text style={ui.buttonText}>{editing ? 'Save meal changes' : 'Log meal'}</Text>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityState={{ disabled: savingMeal, busy: savingMeal }}
+                    disabled={savingMeal}
+                    style={ui.button}
+                    onPress={() => void log()}
+                  >
+                    <Text style={ui.buttonText}>
+                      {savingMeal ? 'Saving meal…' : editing ? 'Save meal changes' : 'Log meal'}
+                    </Text>
                   </Pressable>
                   {editing && (
                     <Pressable

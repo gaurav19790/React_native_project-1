@@ -60,7 +60,10 @@ export default function MembershipOffer({
       setSubscribed(false);
       try {
         if (FIREBASE_ACCOUNTS && Platform.OS === 'web') {
-          if (active) setNotice('Subscriptions are available in the Android app. Core tracking stays free here.');
+          if (active)
+            setNotice(
+              'Subscriptions are available in the Android app. Core tracking stays free here.',
+            );
           return;
         }
         if (Platform.OS !== 'web') {
@@ -172,10 +175,11 @@ export default function MembershipOffer({
               close.
             </Text>
             <Text style={[ui.body, { color: '#c4d1b8' }]}>
-              Coach Plus removes banner and workout-completion ads. Core workout and nutrition tracking stays free.
+              Coach Plus removes banner and workout-completion ads. Core workout and nutrition
+              tracking stays free.
             </Text>
           </View>
-          <Text style={ui.title}>Your routine, without ads.</Text>
+          <Text style={ui.title}>Your routine, with more room.</Text>
           {[
             [
               'Core tools stay free',
@@ -186,8 +190,16 @@ export default function MembershipOffer({
               'Coach Plus removes banner and workout-completion ads while your membership is active.',
             ],
             [
+              'More room to plan',
+              'Save up to 50 custom routines. Starter includes 3, and existing routines remain available after a downgrade.',
+            ],
+            [
+              'Longer activity summaries',
+              'Review recorded training and food entries across 30 or 90 days. Starter includes a 7-day summary.',
+            ],
+            [
               'You stay in control',
-              'Manage or cancel your subscription anytime. Your subscription removes ads; it does not include AI services.',
+              'Manage or cancel your subscription anytime. Coach Plus includes these planning tools and removes ads; it does not include AI services.',
             ],
           ].map(([title, detail]) => (
             <View key={title} style={{ flexDirection: 'row', gap: 13 }}>
@@ -344,7 +356,8 @@ export default function MembershipOffer({
             <Text style={ui.secondaryText}>Continue with Starter — free</Text>
           </Pressable>
           <Text style={ui.caption}>
-            Starter includes workout and meal tracking, the exercise library and saved workouts. AI features are off in this release.{' '}
+            Starter includes workout and meal tracking, the exercise library and saved workouts. AI
+            features are off in this release.{' '}
             {native
               ? 'Store confirmation shows any eligible introductory offer and renewal terms.'
               : 'No free trial is included in this offer.'}{' '}

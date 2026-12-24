@@ -1,3 +1,5 @@
+> Historical checklist: Supabase-era items below are not the current Firebase acceptance report. See [current session and membership checks](SESSION_MEMBERSHIP_RELEASE_CHECK.md).
+
 # Historical release checks — 3 December 2026
 
 > Superseded by [PRODUCTION_AUDIT.md](PRODUCTION_AUDIT.md). This document describes the old Supabase build, not the Firebase customer release. Do not use its AI setup instructions, dependency counts or artifact paths for the current launch. The 1.0.6/code8 build failed startup testing and must not be published.

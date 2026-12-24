@@ -60,7 +60,9 @@ test('all schedules respect requested days, equipment, session budget and recove
   }
   const short = buildPlan({ ...validProfile(), sessionDurationMinutes: 15 });
   const long = buildPlan({ ...validProfile(), sessionDurationMinutes: 90 });
-  assert.ok(short.workout.split[0].exercises.length < long.workout.split[0].exercises.length);
+  assert.equal(short.workout.split[0].exercises.length, 6);
+  assert.equal(long.workout.split[0].exercises.length, 6);
+  assert.ok(short.workout.split[0].exercises[0].sets < long.workout.split[0].exercises[0].sets);
 });
 test('allergies hide meals with unverified ingredient lists', () => {
   const plan = buildPlan({ ...validProfile(), foodAllergies: ['milk'] });
@@ -117,6 +119,8 @@ test('every goal and experience produces a usable plan with beginner recovery an
           assert.ok(day.exercises.length >= 2);
           assert.equal(new Set(day.exercises.map((e) => e.exerciseId)).size, day.exercises.length);
           for (const e of day.exercises) assert.ok(EXERCISE_MAP.has(e.exerciseId!));
+          if (day.focus !== 'Active recovery')
+            assert.ok(day.exercises.length >= 6 && day.exercises.length <= 7);
           if (experienceLevel === 'beginner' && day.focus !== 'Active recovery') {
             for (const e of day.exercises)
               assert.equal(EXERCISE_MAP.get(e.exerciseId!)!.level, 'beginner');
@@ -158,4 +162,81 @@ test('starter time estimates account for working sets, rest and warm-up at every
           `${experienceLevel}: ${day.estimatedMinutes} > ${sessionDurationMinutes}`,
         );
     }
+});
+
+test('equipped leg sessions sequence compounds before accessories with six or seven references', () => {
+  const p = {
+    ...validProfile(),
+    workoutDaysPerWeek: 4,
+    workoutLocation: 'gym' as const,
+    availableEquipment: ['dumbbells', 'barbell', 'cable_machine', 'machines'],
+    sessionDurationMinutes: 60,
+  };
+  const intermediate = buildPlan({ ...p, experienceLevel: 'intermediate' }).workout.split.find(
+    (day) => day.focus === 'Legs and core',
+  )!;
+  assert.deepEqual(
+    intermediate.exercises.map((e) => e.exerciseId),
+    [
+      'Barbell_Squat',
+      'Romanian_Deadlift',
+      'Dumbbell_Lunges',
+      'Leg_Extensions',
+      'Lying_Leg_Curls',
+      'Standing_Calf_Raises',
+    ],
+  );
+  const advanced = buildPlan({ ...p, experienceLevel: 'advanced' }).workout.split.find(
+    (day) => day.focus === 'Legs and core',
+  )!;
+  assert.equal(advanced.exercises.length, 7);
+  assert.deepEqual(
+    advanced.exercises.slice(0, 4).map((e) => e.exerciseId),
+    ['Barbell_Squat', 'Romanian_Deadlift', 'Dumbbell_Lunges', 'Leg_Press'],
+  );
+});
+test('six-movement templates remain unique, equipment-compatible and within selected time', () => {
+  const aliases: Record<string, string> = {
+    dumbbell: 'dumbbells',
+    barbell: 'barbell',
+    cable: 'cable_machine',
+    machine: 'machines',
+  };
+  for (const experienceLevel of ['beginner', 'intermediate', 'advanced'] as const)
+    for (const workoutLocation of ['home', 'gym'] as const)
+      for (const availableEquipment of [
+        [],
+        ['dumbbells'],
+        ['barbell'],
+        ['cable_machine'],
+        ['machines'],
+        ['dumbbells', 'barbell', 'cable_machine', 'machines'],
+      ])
+        for (const sessionDurationMinutes of [15, 30, 45, 75, 90]) {
+          const plan = buildPlan({
+            ...validProfile(),
+            experienceLevel,
+            workoutLocation,
+            availableEquipment,
+            sessionDurationMinutes,
+            workoutDaysPerWeek: 4,
+          });
+          for (const day of plan.workout.split.filter((day) => day.focus !== 'Active recovery')) {
+            assert.ok(day.exercises.length >= 6 && day.exercises.length <= 7);
+            assert.equal(
+              new Set(day.exercises.map((e) => e.exerciseId)).size,
+              day.exercises.length,
+            );
+            assert.ok(day.estimatedMinutes <= sessionDurationMinutes);
+            for (const move of day.exercises) {
+              const catalog = EXERCISE_MAP.get(move.exerciseId!)!;
+              assert.ok(catalog);
+              if (catalog.equipment && catalog.equipment !== 'body only')
+                assert.ok(
+                  availableEquipment.includes(aliases[catalog.equipment] ?? catalog.equipment),
+                );
+              if (experienceLevel === 'beginner') assert.equal(catalog.level, 'beginner');
+            }
+          }
+        }
 });

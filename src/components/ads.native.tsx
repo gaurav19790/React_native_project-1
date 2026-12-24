@@ -337,7 +337,7 @@ export function AdScreenGate({ active }: { active: boolean }) {
   }, [active, setScreenActive]);
   return null;
 }
-export function FreeUserAdBanner({ visible }: { visible: boolean }) {
+export function FreeUserAdBanner({ visible, compact = false }: { visible: boolean; compact?: boolean }) {
   const { sdk, ready } = useContext(Runtime);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
@@ -352,9 +352,9 @@ export function FreeUserAdBanner({ visible }: { visible: boolean }) {
     <View
       style={{
         alignItems: 'center',
-        marginTop: 24,
-        paddingTop: 20,
-        paddingBottom: 20,
+        marginTop: compact ? 0 : 24,
+        paddingTop: compact ? 8 : 20,
+        paddingBottom: compact ? 8 : 20,
         borderTopWidth: 1,
         borderColor: '#dce2d5',
         gap: 8,

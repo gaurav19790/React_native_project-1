@@ -1,3 +1,5 @@
+import { useState } from 'react';
+import { RELEASE_FEATURES } from '../lib/release-features';
 import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle, Line, Path, Rect } from 'react-native-svg';
@@ -6,11 +8,58 @@ import { ui } from './ui';
 export default function WelcomeScreen({
   onStart,
   onSignIn,
+  startLabel = 'Create account →',
+  showTour = true,
+  secondaryLabel = 'Sign in',
 }: {
   onStart: () => void;
   onSignIn: () => void;
+  startLabel?: string;
+  showTour?: boolean;
+  secondaryLabel?: string;
 }) {
   const wide = useWindowDimensions().width >= 850;
+  const [page, setPage] = useState(0);
+  const pages = [
+    {
+      title: 'Know your next move.',
+      subtitle: 'Ordered workouts that fit your level, available equipment and time.',
+      features: [
+        ['01', 'Prepare first', 'Warm-up guidance before your working sets.'],
+        [
+          '02',
+          'Follow a balanced session',
+          'Six movements on strength days, with recovery days between.',
+        ],
+        ['03', 'Learn as you train', 'Visual exercise references and your own set history.'],
+      ],
+    },
+    {
+      title: 'See your full day.',
+      subtitle: 'Keep workouts, food and progress together in one account.',
+      features: [
+        ['01', 'Log your meals', 'Review portions, calories and macros before saving.'],
+        ['02', 'Track your training', 'Record sets, reps, weights and timed exercises.'],
+        ['03', 'Keep your progress', 'Saved account data and clear device/cloud sync status.'],
+      ],
+    },
+    {
+      title: 'Start free. Build consistency.',
+      subtitle: 'Create an account, choose your goal and build a routine you can repeat.',
+      features: [
+        ['01', 'Core tools stay free', 'Workout plans, manual food tracking and basic progress.'],
+        ['02', 'Choose your own exercises', 'Starter includes three saved custom routines.'],
+        [
+          '03',
+          RELEASE_FEATURES.newPurchases ? 'More room with Coach Plus' : 'Your next step',
+          RELEASE_FEATURES.newPurchases
+            ? 'Ad-free use, up to 50 routines and longer activity summaries.'
+            : 'Begin with your goal and adjust the plan as you learn.',
+        ],
+      ],
+    },
+  ];
+  const current = pages[showTour ? page : 0];
   return (
     <SafeAreaView style={ui.safe}>
       <ScrollView contentContainerStyle={s.container}>
@@ -22,24 +71,18 @@ export default function WelcomeScreen({
             <Text style={s.wordmark}>gymcoach.</Text>
           </View>
           <Pressable accessibilityRole="button" onPress={onSignIn}>
-            <Text style={ui.link}>Sign in</Text>
+            <Text style={ui.link}>{secondaryLabel}</Text>
           </Pressable>
         </View>
         <View style={[s.main, { flexDirection: wide ? 'row' : 'column' }]}>
           <View style={{ flex: 1, gap: 20 }}>
             <Text style={ui.eyebrow}>A LITTLE MORE YOU. EVERY DAY.</Text>
             <Text style={[s.headline, { fontSize: wide ? 62 : 44, lineHeight: wide ? 68 : 49 }]}>
-              Your goals.{'\n'}A clearer path.
+              {current.title}
             </Text>
-            <Text style={[ui.subtitle, { maxWidth: 430 }]}>
-              Training, food, and progress — brought together in a plan that fits your life.
-            </Text>
+            <Text style={[ui.subtitle, { maxWidth: 430 }]}>{current.subtitle}</Text>
             <View style={{ gap: 18, marginVertical: 8 }}>
-              {[
-                ['01', 'Tell us about you', 'Your goals, your routine, your starting point.'],
-                ['02', 'Meet your personal plan', 'A weekly routine, plus clear daily targets.'],
-                ['03', 'Make it your own', 'Choose exercises yourself or ask your AI coach.'],
-              ].map(([n, title, body]) => (
+              {current.features.map(([n, title, body]) => (
                 <View key={n} style={{ flexDirection: 'row', gap: 16 }}>
                   <Text style={s.number}>{n}</Text>
                   <View style={{ flex: 1 }}>
@@ -51,13 +94,34 @@ export default function WelcomeScreen({
             </View>
             <Pressable
               accessibilityRole="button"
-              onPress={onStart}
+              onPress={() => (showTour && page < pages.length - 1 ? setPage(page + 1) : onStart())}
               style={[ui.button, { minHeight: 58 }]}
             >
-              <Text style={ui.buttonText}>Build my plan →</Text>
+              <Text style={ui.buttonText}>
+                {showTour && page < pages.length - 1 ? 'Continue tour →' : startLabel}
+              </Text>
             </Pressable>
+            {showTour && (
+              <View
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                }}
+              >
+                <Text
+                  accessibilityLabel={`Feature tour page ${page + 1} of ${pages.length}`}
+                  style={ui.caption}
+                >
+                  {page + 1} / {pages.length}
+                </Text>
+                <Pressable accessibilityRole="button" onPress={onStart}>
+                  <Text style={ui.link}>Skip intro</Text>
+                </Pressable>
+              </View>
+            )}
             <Text style={ui.caption}>
-              No payment needed for your starter plan. AI assistance is optional.
+              An account is required. Core tracking stays free. Cloud AI is off in this release.
             </Text>
           </View>
           <View style={[s.preview, { flex: wide ? 1 : undefined }]}>

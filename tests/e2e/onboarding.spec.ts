@@ -10,7 +10,7 @@ test('onboarding validates, resumes, personalizes and persists tracking', async 
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto('/');
-  await expect(page.getByText('Your goals. A clearer path.', { exact: true })).toBeVisible();
+  await expect(page.getByText('Know your next move.', { exact: true })).toBeVisible();
   await page.screenshot({ path: `artifacts/welcome-${testInfo.project.name}.png`, scale: 'css', fullPage: true });
   await page.getByRole('button', { name: /^(Build my plan →|Explore local demo)$/ }).click();
   await expect(page.getByText('First, let’s meet.')).toBeVisible();

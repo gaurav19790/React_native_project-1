@@ -1,3 +1,7 @@
+import WelcomeScreen from '../components/welcome-screen';
+import ProfileQuickActions from '../components/profile-quick-actions';
+import ProgressInsights from '../components/progress-insights';
+import { LOCAL_PREVIEW_ALLOWED } from '../lib/local-preview';
 import { RELEASE_FEATURES } from '../lib/release-features';
 import { StatusBar } from 'expo-status-bar';
 import Feather from '@expo/vector-icons/Feather';
@@ -197,7 +201,7 @@ export default function IndexRoute() {
         <Text>Opening your account…</Text>
       </View>
     );
-  if (!session && !demo) return <AuthScreen />;
+  if (!session && !(LOCAL_PREVIEW_ALLOWED && demo)) return <AuthScreen />;
   return <FitnessApp key={session?.user.id ?? 'demo'} userId={session?.user.id} />;
 }
 
@@ -228,6 +232,9 @@ function FitnessApp({ userId }: { userId?: string }) {
   const [trainingTipsOpen, setTrainingTipsOpen] = useState(false);
   const [profileSection, setProfileSection] = useState<ProfileSection>('details');
   const [foodEntryOpen, setFoodEntryOpen] = useState(false);
+  const [onboardingPreviewOpen, setOnboardingPreviewOpen] = useState(false);
+  const [onboardingPreviewStage, setOnboardingPreviewStage] = useState<'tour' | 'setup'>('tour');
+  const [warmupOpen, setWarmupOpen] = useState(false);
   const [focus, setFocus] = useState<FocusFilter>('All');
   const [weightEntry, setWeightEntry] = useState('');
 
@@ -344,8 +351,8 @@ function FitnessApp({ userId }: { userId?: string }) {
         })),
       }
     : plan.workout.split[activeDayIndex % plan.workout.split.length];
-  const doneCount = state.completedExercises.filter((id) =>
-    id.startsWith(`${today}:${workoutKey}:`),
+  const doneCount = currentDay.exercises.filter((exercise, index) =>
+    state.completedExercises.includes(`${today}:${workoutKey}:${index}:${exercise.name}`),
   ).length;
   const workoutDoneToday = state.completedWorkoutDays.includes(today);
   const challengeDay = state.challengeStartDate
@@ -710,7 +717,9 @@ function FitnessApp({ userId }: { userId?: string }) {
           ))}
         </ScrollView>
         <View style={styles.exerciseList}>
-          {filtered.map(({ exercise, index }) => {
+          <Pressable accessibilityRole="button" accessibilityLabel="Warm-up and session guidance" accessibilityState={{ expanded: warmupOpen }} onPress={() => setWarmupOpen(!warmupOpen)} style={[styles.rowBetween, { backgroundColor: '#eff5df', padding: 12, borderRadius: 14, marginBottom: 12 }]}><Text style={styles.cardTitle}>Warm-up & session guide</Text><Feather name={warmupOpen ? 'chevron-up' : 'chevron-down'} size={18} color={COLORS.green} /></Pressable>
+        {warmupOpen && <Card><Text style={styles.cardHint}>{'warmup' in day ? day.warmup : 'Begin with easy movement and light rehearsal sets before your working load.'}</Text><Text style={styles.cardHint}>{'trainingNote' in day ? day.trainingNote : 'Use a manageable load and rest until ready.'}</Text><Text style={styles.cardHint}>{'cooldown' in day ? day.cooldown : 'Finish with a few minutes of easy movement.'}</Text></Card>}
+        {filtered.map(({ exercise, index }) => {
             const id = `${today}:${workoutKey}:${index}:${exercise.name}`;
             const checked = state.completedExercises.includes(id);
             return (
@@ -736,7 +745,7 @@ function FitnessApp({ userId }: { userId?: string }) {
                   <Text style={styles.arrow}>{checked ? '✓' : '›'}</Text>
                 </Pressable>
                 <View
-                  style={{ flexDirection: 'row', gap: 8, paddingHorizontal: 18, paddingBottom: 14 }}
+                  style={{ flexDirection: 'column', gap: 8, paddingHorizontal: 18, paddingBottom: 14 }}
                 >
                   {exercise.exerciseId && (
                     <Pressable
@@ -852,12 +861,23 @@ function FitnessApp({ userId }: { userId?: string }) {
       profile={profile}
       meals={state.meals}
       today={today}
-      onSave={(meal) =>
-        persistState((current) => ({
-          ...current,
-          meals: [...current.meals.filter((m) => m.id !== meal.id), meal],
-        }))
-      }
+      onSave={async (meal) => {
+        const previous = state.meals.find((entry) => entry.id === meal.id);
+        try {
+          await persistState((current) => ({
+            ...current,
+            meals: [...current.meals.filter((entry) => entry.id !== meal.id), meal],
+          }));
+        } catch (error) {
+          persistState((current) => ({
+            ...current,
+            meals: previous
+              ? [...current.meals.filter((entry) => entry.id !== meal.id), previous]
+              : current.meals.filter((entry) => entry.id !== meal.id),
+          }));
+          throw error;
+        }
+      }}
       onRemove={(id) =>
         persistState((current) => ({ ...current, meals: current.meals.filter((m) => m.id !== id) }))
       }
@@ -872,6 +892,7 @@ function FitnessApp({ userId }: { userId?: string }) {
     return (
       <>
         <Header eyebrow="YOUR JOURNEY" title="Progress" />
+        <ProgressInsights state={state} today={today} onUpgrade={() => setOfferOpen(true)} />
         <Card style={styles.progressHero}>
           <Text style={styles.eyebrow}>CURRENT WEIGHT</Text>
           <View style={styles.rowBetween}>
@@ -1177,6 +1198,7 @@ function FitnessApp({ userId }: { userId?: string }) {
     return (
       <>
         <Header eyebrow="YOUR SPACE" title="Profile" />
+        <ProfileQuickActions onPreview={() => { setOnboardingPreviewStage('tour'); setOnboardingPreviewOpen(true); }} />
         <ProfileOverview
           profile={profileForm}
           email={session?.user.email}
@@ -1310,12 +1332,14 @@ function FitnessApp({ userId }: { userId?: string }) {
                       patchProfileForm({
                         workoutLocation: value,
                         availableEquipment:
-                          value === 'home' ? [] : ['dumbbells', 'barbell', 'cable_machine'],
+                          value === 'home' ? [] : ['dumbbells', 'barbell', 'cable_machine', 'machines'],
                       })
                     }
                   />
                 ))}
               </View>
+              <Text style={styles.inputLabel}>Available equipment</Text>
+              <View style={styles.profileChoices}>{['dumbbells', 'barbell', 'cable_machine', 'machines'].map(value => <Pill key={value} label={value === 'machines' ? 'Gym machines' : value.replace('_', ' ')} active={profileForm.availableEquipment.includes(value)} onPress={() => patchProfileForm({ availableEquipment: profileForm.availableEquipment.includes(value) ? profileForm.availableEquipment.filter(item => item !== value) : [...profileForm.availableEquipment, value] })} />)}</View>
               <Text style={styles.inputLabel}>Experience</Text>
               <View style={styles.profileChoices}>
                 {(['beginner', 'intermediate', 'advanced'] as const).map((value) => (
@@ -1464,12 +1488,20 @@ function FitnessApp({ userId }: { userId?: string }) {
           !loggingExercise &&
           !counterExercise &&
           !foodEntryOpen &&
+          !onboardingPreviewOpen &&
           !conflict &&
           tab !== 'Profile'
         }
       />
       <StatusBar style="dark" />
+      <Modal visible={onboardingPreviewOpen} animationType="slide" presentationStyle="fullScreen" onRequestClose={() => setOnboardingPreviewOpen(false)}>
+        <SafeAreaView style={{ flex: 1, backgroundColor: COLORS.paper }}>
+          <View style={{ padding: 14, gap: 4 }}><Button label="Close onboarding preview" secondary onPress={() => setOnboardingPreviewOpen(false)} /><Text style={styles.cardHint}>Preview only. Changes here will not replace your saved profile.</Text></View>
+          {onboardingPreviewStage === 'tour' ? <WelcomeScreen startLabel="Continue to setup preview →" secondaryLabel="Close preview" onStart={() => setOnboardingPreviewStage('setup')} onSignIn={() => setOnboardingPreviewOpen(false)} /> : <OnboardingFlow preview initialProfile={profile} onComplete={() => setOnboardingPreviewOpen(false)} />}
+        </SafeAreaView>
+      </Modal>
       <WorkoutBuilder
+        onUpgrade={() => { setBuilderOpen(false); setOfferOpen(true); }}
         visible={builderOpen}
         onClose={() => setBuilderOpen(false)}
         profile={profile}
@@ -1559,19 +1591,21 @@ function FitnessApp({ userId }: { userId?: string }) {
           showsVerticalScrollIndicator={false}
         >
           {content[tab]()}
-          <FreeUserAdBanner
-            visible={
-              (tab === 'Today' || tab === 'Progress') &&
-              pathname === '/' &&
-              !builderOpen &&
-              !offerOpen &&
-              !exerciseDetail &&
-              !loggingExercise &&
-          !counterExercise &&
-              !conflict
-            }
-          />
         </ScrollView>
+        <FreeUserAdBanner
+          compact
+          visible={
+            (['Today', 'Workout', 'Food', 'Progress'] as TabKey[]).includes(tab) &&
+            pathname === '/' &&
+            !builderOpen &&
+            !offerOpen &&
+            !exerciseDetail &&
+            !loggingExercise &&
+            !counterExercise &&
+            !foodEntryOpen &&
+            !conflict
+          }
+        />
         <View style={styles.bottomNav}>
           {nav.map((item) => (
             <Pressable

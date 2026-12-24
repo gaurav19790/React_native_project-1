@@ -1,3 +1,5 @@
+import { Image } from 'expo-image';
+import { EXERCISE_MAP, exerciseImage } from '../lib/exercises';
 import { useState } from 'react';
 import {
   Keyboard,
@@ -100,6 +102,7 @@ export default function ExercisePicker<T extends string>({
                 style={ui.input}
               />
               <ScrollView
+                contentContainerStyle={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}
                 keyboardShouldPersistTaps="handled"
                 style={{ maxHeight: 320, flexShrink: 1 }}
               >
@@ -114,15 +117,40 @@ export default function ExercisePicker<T extends string>({
                       close();
                     }}
                     style={{
-                      paddingVertical: 18,
-                      paddingHorizontal: 12,
-                      borderBottomWidth: 1,
-                      borderBottomColor: '#dce2d5',
-                      flexDirection: 'row',
-                      justifyContent: 'space-between',
+                      width: '48%',
+                      flexGrow: 1,
+                      padding: 10,
+                      borderRadius: 16,
+                      borderWidth: 1,
+                      borderColor: option === value ? '#345620' : '#dce2d5',
+                      backgroundColor: '#fff',
+                      gap: 8,
                     }}
                   >
+                    {(() => {
+                      const id = (
+                        {
+                          Squat: 'Bodyweight_Squat',
+                          'Push-up': 'Pushups',
+                          'Biceps curl': 'Dumbbell_Bicep_Curl',
+                        } as Record<string, string>
+                      )[option];
+                      const ref = EXERCISE_MAP.get(id)?.images[0];
+                      return ref ? (
+                        <Image
+                          source={{ uri: exerciseImage(ref) }}
+                          accessibilityLabel={`${option} exercise reference`}
+                          contentFit="contain"
+                          style={{ width: '100%', height: 110, borderRadius: 10 }}
+                        />
+                      ) : null;
+                    })()}
                     <Text style={[ui.body, { fontSize: 16, fontWeight: '700' }]}>{option}</Text>
+                    <Text style={ui.caption}>
+                      {option === 'Biceps curl'
+                        ? 'Experimental · one arm'
+                        : 'Supported live movement'}
+                    </Text>
                     {option === value && <Feather name="check" size={20} color="#345620" />}
                   </Pressable>
                 ))}

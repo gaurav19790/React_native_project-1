@@ -36,6 +36,12 @@ test('partial cache corruption preserves valid food and workout screens', async 
 test('previous sets can be copied and rest timer reconciles elapsed background time', async ({ page }) => {
   await page.getByRole('tab', { name: 'Workout' }).click();
   await page.getByText('Mon', { exact: true }).click();
+  await page.getByRole('button', { name: 'Exercise library & workout builder' }).click();
+  await page.getByRole('textbox', { name: 'Search exercises', exact: true }).fill('Pushups');
+  await page.getByRole('button', { name: 'Add Pushups', exact: true }).click();
+  await page.getByRole('button', { name: 'My workout (1)', exact: true }).click();
+  await page.getByRole('button', { name: 'Save & use workout →', exact: true }).click();
+  await page.getByRole('button', { name: 'Close library', exact: true }).click();
   await page.getByRole('button', { name: 'Log sets for Pushups', exact: true }).click();
   await page.getByRole('button', { name: 'Copy previous session' }).click();
   await expect(page.getByRole('textbox', { name: 'Set 1 reps', exact: true })).toHaveValue('8');

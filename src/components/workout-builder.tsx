@@ -1,3 +1,6 @@
+import { RELEASE_FEATURES } from '../lib/release-features';
+import { savedRoutineLimit } from '../lib/feature-access';
+import { useMembership } from './membership-provider';
 import { AI_ENABLED, AI_DISABLED_MESSAGE } from '../lib/capabilities';
 import ReportAI from './report-ai';
 import { Image } from 'expo-image';
@@ -43,6 +46,7 @@ export default function WorkoutBuilder({
   onSave,
   onActivate,
   onDelete,
+  onUpgrade,
 }: {
   visible: boolean;
   onClose: () => void;
@@ -52,8 +56,11 @@ export default function WorkoutBuilder({
   onSave: (w: SavedWorkout) => void;
   onActivate: (id: string | null) => void;
   onDelete: (id: string) => void;
+  onUpgrade: () => void;
 }) {
   const { session } = useSession();
+  const { status: membership } = useMembership();
+  const routineLimit = savedRoutineLimit(membership);
   const [section, setSection] = useState<'browse' | 'draft' | 'coach' | 'saved'>('browse');
   const [query, setQuery] = useState('');
   const [muscle, setMuscle] = useState('All');
@@ -113,7 +120,10 @@ export default function WorkoutBuilder({
   const updateEntry = (index: number, patch: Partial<WorkoutEntry>) =>
     setEntries((current) => current.map((e, i) => (i === index ? { ...e, ...patch } : e)));
   const request = async () => {
-    if (!AI_ENABLED) { setMessage(AI_DISABLED_MESSAGE); return; }
+    if (!AI_ENABLED) {
+      setMessage(AI_DISABLED_MESSAGE);
+      return;
+    }
     if (!session) {
       setMessage('Sign in to request an AI workout. You can build one manually in the demo.');
       return;
@@ -154,8 +164,14 @@ export default function WorkoutBuilder({
       );
       return;
     }
-    if (workouts.length >= 50) {
-      setMessage('You have 50 saved workouts. Remove one before adding another.');
+    if (workouts.length >= routineLimit) {
+      setMessage(
+        membership === 'unknown'
+          ? 'Checking your membership. Please retry when your account is ready.'
+          : membership === 'paid'
+            ? 'You have 50 saved workouts. Remove one before adding another.'
+            : 'Starter includes 3 saved routines. Coach Plus includes up to 50. Existing routines remain available.',
+      );
       return;
     }
     const workout: SavedWorkout = {
@@ -246,6 +262,15 @@ export default function WorkoutBuilder({
       {section === 'saved' && (
         <View style={ui.card}>
           <Text style={ui.title}>Your saved workouts</Text>
+          <Text style={ui.caption}>
+            {workouts.length} saved ·{' '}
+            {membership === 'paid' ? 'Coach Plus: up to 50 routines' : 'Starter: 3 routines'}
+          </Text>
+          {RELEASE_FEATURES.newPurchases && membership !== 'paid' && (
+            <Pressable accessibilityRole="button" style={ui.secondary} onPress={onUpgrade}>
+              <Text style={ui.secondaryText}>Unlock more saved routines</Text>
+            </Pressable>
+          )}
           {workouts.length ? (
             workouts.map((w) => (
               <View
@@ -388,13 +413,20 @@ export default function WorkoutBuilder({
               </View>
               <Text style={ui.caption}>Track this exercise in</Text>
               <View style={ui.row}>
-                {(['reps', 'seconds'] as const).map(mode => <Pressable key={mode}
-                  accessibilityRole="radio" accessibilityState={{ checked: (e.mode ?? 'reps') === mode }}
-                  accessibilityLabel={`Track ${EXERCISE_MAP.get(e.exerciseId)!.name} in ${mode}`}
-                  style={(e.mode ?? 'reps') === mode ? ui.button : ui.secondary}
-                  onPress={() => updateEntry(index, { mode })}>
-                  <Text style={(e.mode ?? 'reps') === mode ? ui.buttonText : ui.secondaryText}>{mode === 'seconds' ? 'Seconds' : 'Reps'}</Text>
-                </Pressable>)}
+                {(['reps', 'seconds'] as const).map((mode) => (
+                  <Pressable
+                    key={mode}
+                    accessibilityRole="radio"
+                    accessibilityState={{ checked: (e.mode ?? 'reps') === mode }}
+                    accessibilityLabel={`Track ${EXERCISE_MAP.get(e.exerciseId)!.name} in ${mode}`}
+                    style={(e.mode ?? 'reps') === mode ? ui.button : ui.secondary}
+                    onPress={() => updateEntry(index, { mode })}
+                  >
+                    <Text style={(e.mode ?? 'reps') === mode ? ui.buttonText : ui.secondaryText}>
+                      {mode === 'seconds' ? 'Seconds' : 'Reps'}
+                    </Text>
+                  </Pressable>
+                ))}
               </View>
               <View style={ui.row}>
                 {(
@@ -452,6 +484,13 @@ export default function WorkoutBuilder({
           </Text>
         </View>
       )}
+      {RELEASE_FEATURES.newPurchases &&
+        workouts.length >= routineLimit &&
+        membership === 'free' && (
+          <Pressable accessibilityRole="button" style={ui.secondary} onPress={onUpgrade}>
+            <Text style={ui.secondaryText}>Explore Coach Plus routine limit</Text>
+          </Pressable>
+        )}
       {message ? (
         <Text accessibilityRole="alert" style={ui.message}>
           {message}

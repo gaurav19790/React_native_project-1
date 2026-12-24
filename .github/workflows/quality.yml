@@ -21,6 +21,7 @@ jobs:
       EXPO_PUBLIC_ACCOUNT_BACKEND: firebase
       GYMCOACH_FIREBASE_ENV: staging
       GYMCOACH_STAGING_APP: '1'
+      EXPO_PUBLIC_LOCAL_PREVIEW: 'true'
       E2E_EXPORT_DIR: dist
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -54,4 +55,14 @@ jobs:
         env:
           EXPO_PUBLIC_RELEASE_MODE: core
           E2E_EXPORT_DIR: artifacts/core-release-ci
+      - name: Export customer authentication gate
+        run: node node_modules/expo/bin/cli export --platform web --output-dir artifacts/customer-auth-ci --max-workers 2
+        env:
+          EXPO_PUBLIC_LOCAL_PREVIEW: 'false'
+      - name: Verify customer login is required
+        run: npm run test:e2e -- tests/e2e/customer-access.spec.ts
+        env:
+          EXPO_PUBLIC_LOCAL_PREVIEW: 'false'
+          E2E_EXPORT_DIR: artifacts/customer-auth-ci
+
 # No deployments, production secrets, or cloud billing changes run in CI.

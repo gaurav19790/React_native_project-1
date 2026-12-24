@@ -10,27 +10,103 @@ export type Exercise = {
   reps: string;
   rest?: string;
 };
-const moves = [
-  ['Pushups', 'Push', ''],
-  ['Dumbbell_Floor_Press', 'Push', 'dumbbells'],
-  ['Standing_Dumbbell_Press', 'Push', 'dumbbells'],
-  ['Barbell_Bench_Press_-_Medium_Grip', 'Push', 'barbell'],
-  ['Superman', 'Pull', ''],
-  ['One-Arm_Dumbbell_Row', 'Pull', 'dumbbells'],
-  ['Dumbbell_Bicep_Curl', 'Pull', 'dumbbells'],
-  ['Seated_Cable_Rows', 'Pull', 'cable_machine'],
-  ['Bodyweight_Squat', 'Legs', ''],
-  ['Butt_Lift_Bridge', 'Legs', ''],
-  ['Bodyweight_Walking_Lunge', 'Legs', ''],
-  ['Goblet_Squat', 'Legs', 'dumbbells'],
-  ['Dead_Bug', 'Core', ''],
-  ['Plank', 'Core', ''],
-].map(([exerciseId, group, equipment]) => ({
-  exerciseId,
-  group,
-  equipment,
-  name: EXERCISE_MAP.get(exerciseId)!.name,
-}));
+// Curated alternatives preserve movement order; unknown catalog items are never invented.
+const squat = ['Barbell_Squat', 'Leg_Press', 'Dumbbell_Squat', 'Bodyweight_Squat'];
+const hinge = ['Romanian_Deadlift', 'Stiff-Legged_Dumbbell_Deadlift', 'Butt_Lift_Bridge'];
+const singleLeg = ['Dumbbell_Lunges', 'Bodyweight_Walking_Lunge'];
+const press = ['Barbell_Bench_Press_-_Medium_Grip', 'Dumbbell_Bench_Press', 'Pushups'];
+const row = ['Seated_Cable_Rows', 'One-Arm_Dumbbell_Row', 'Bent_Over_Barbell_Row', 'Superman'];
+const bodyFallback = [
+  'Bodyweight_Squat',
+  'Pushups',
+  'Butt_Lift_Bridge',
+  'Superman',
+  'Bodyweight_Walking_Lunge',
+  'Dead_Bug',
+  'Plank',
+  'Single_Leg_Glute_Bridge',
+  'Side_Bridge',
+];
+function available(id: string, p: UserProfile) {
+  const e = EXERCISE_MAP.get(id);
+  if (!e || (p.experienceLevel === 'beginner' && e.level !== 'beginner')) return false;
+  if (
+    ['Barbell_Bench_Press_-_Medium_Grip', 'Dumbbell_Bench_Press'].includes(id) &&
+    p.workoutLocation !== 'gym'
+  )
+    return false;
+  const equipment = e.equipment;
+  if (!equipment || equipment === 'body only') return true;
+  return p.availableEquipment.includes(
+    (
+      {
+        dumbbell: 'dumbbells',
+        barbell: 'barbell',
+        cable: 'cable_machine',
+        machine: 'machines',
+      } as Record<string, string>
+    )[equipment] ?? equipment,
+  );
+}
+function strengthMovements(p: UserProfile, kind: 'full' | 'upper' | 'legs', variant: number) {
+  const core = variant % 2 ? ['Plank', 'Dead_Bug'] : ['Dead_Bug', 'Plank'];
+  const slots =
+    kind === 'full'
+      ? [
+          p.experienceLevel === 'beginner'
+            ? ['Dumbbell_Squat', 'Leg_Press', 'Bodyweight_Squat']
+            : squat,
+          press,
+          hinge,
+          row,
+          ['Standing_Dumbbell_Press', 'Dumbbell_Lunges', 'Bodyweight_Walking_Lunge'],
+          core,
+        ]
+      : kind === 'upper'
+        ? [
+            press,
+            row,
+            ['Standing_Dumbbell_Press', 'Pushups_Close_and_Wide_Hand_Positions'],
+            ['Wide-Grip_Lat_Pulldown', 'Pushups_Close_and_Wide_Hand_Positions', 'Dead_Bug'],
+            ['Dumbbell_Bicep_Curl', 'Side_Bridge'],
+            ['Triceps_Pushdown', 'Pushups_Close_and_Wide_Hand_Positions', 'Plank'],
+          ]
+        : [
+            squat,
+            hinge,
+            singleLeg,
+            ['Leg_Extensions', 'Dumbbell_Step_Ups', 'Single_Leg_Glute_Bridge'],
+            ['Lying_Leg_Curls', 'Seated_Leg_Curl', 'Butt_Lift_Bridge', 'Side_Bridge'],
+            ['Standing_Calf_Raises', 'Dumbbell_Seated_One-Leg_Calf_Raise', 'Plank', 'Dead_Bug'],
+          ];
+  if (p.experienceLevel === 'advanced' && p.sessionDurationMinutes >= 45) {
+    slots.splice(
+      kind === 'legs' ? 3 : 4,
+      0,
+      kind === 'legs'
+        ? ['Leg_Press', 'Leg_Extensions', 'Dead_Bug']
+        : ['Side_Lateral_Raise', 'Side_Bridge'],
+    );
+  }
+  const chosen: string[] = [];
+  const fallback =
+    kind === 'upper'
+      ? [
+          'Pushups',
+          'Superman',
+          'Pushups_Close_and_Wide_Hand_Positions',
+          'Crunches',
+          'Dead_Bug',
+          'Side_Bridge',
+          'Plank',
+        ]
+      : bodyFallback;
+  for (const options of slots) {
+    const id = [...options, ...fallback].find((id) => !chosen.includes(id) && available(id, p));
+    if (id) chosen.push(id);
+  }
+  return chosen;
+}
 const schedules: Record<number, number[]> = {
   2: [0, 3],
   3: [0, 2, 4],
@@ -44,31 +120,26 @@ const weekdays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Satur
 export function buildPlan(p: UserProfile) {
   const base = source.fitnessPlans[p.fitnessGoal === 'lean_muscle' ? 'bulking' : p.fitnessGoal];
   const days = schedules[p.workoutDaysPerWeek] ?? schedules[3];
-  const eligible = moves.filter(
-    (m) =>
-      (!m.equipment || p.availableEquipment.includes(m.equipment)) &&
-      (p.experienceLevel !== 'beginner' || EXERCISE_MAP.get(m.exerciseId)?.level === 'beginner'),
-  );
-  const sets =
+  const restSeconds =
+    p.sessionDurationMinutes <= 20
+      ? 45
+      : p.sessionDurationMinutes <= 30
+        ? 75
+        : p.experienceLevel === 'beginner'
+          ? 90
+          : p.experienceLevel === 'advanced' && p.sessionDurationMinutes >= 75
+            ? 150
+            : 120;
+  const preferredSets =
     p.sessionDurationMinutes <= 20
       ? 1
-      : p.experienceLevel === 'beginner' || p.sessionDurationMinutes <= 30
+      : p.experienceLevel === 'beginner'
         ? 2
         : p.experienceLevel === 'advanced' && p.sessionDurationMinutes >= 75
           ? 4
           : 3;
-  const restSeconds =
-    p.sessionDurationMinutes <= 20
-      ? 90
-      : p.experienceLevel === 'beginner' || p.sessionDurationMinutes <= 30
-        ? 120
-        : 180;
-  // Budget 12 controlled reps (3 seconds each) and the upper rest allowance per set.
-  const minutesPerSet = (36 + restSeconds) / 60;
-  const count = Math.max(
-    3,
-    Math.min(6, Math.floor((p.sessionDurationMinutes - 5) / (sets * minutesPerSet))),
-  );
+  const estimate = (count: number, sets: number) =>
+    Math.ceil(7 + count * sets * 0.6 + (Math.max(0, count * sets - 1) * restSeconds) / 60);
   const strengthLimit =
     p.experienceLevel === 'beginner' ? 3 : p.experienceLevel === 'advanced' ? 5 : 4;
   const strengthDays: number[] = [];
@@ -81,27 +152,18 @@ export function buildPlan(p: UserProfile) {
       continue;
     strengthDays.push(day);
   }
-  const split = days.map((day, i) => {
+  const split = days.map((day) => {
     const recovery = !strengthDays.includes(day);
-    const groups =
+    const strengthIndex = strengthDays.indexOf(day);
+    const kind =
       p.experienceLevel === 'beginner' || p.workoutDaysPerWeek <= 3
-        ? ['Push', 'Pull', 'Legs', 'Core']
-        : i % 2 === 0
-          ? ['Push', 'Pull', 'Core']
-          : ['Legs', 'Core'];
-    const chosen = recovery
-      ? []
-      : [0, 1].flatMap((round) =>
-          groups.flatMap((g, groupIndex) => {
-            const candidates = eligible.filter((m) => m.group === g);
-            if (!candidates.length) return [];
-            const offset = (i + groupIndex) % candidates.length;
-            return [candidates[(offset + round) % candidates.length]];
-          }),
-        );
-    const unique = [...new Map(chosen.map((m) => [m.name, m])).values()];
-    // Round-robin groups so a short full-body session still includes legs.
-    const balanced = unique;
+        ? 'full'
+        : strengthIndex % 2 === 0
+          ? 'upper'
+          : 'legs';
+    const chosen = recovery ? [] : strengthMovements(p, kind, strengthIndex);
+    let sets = preferredSets;
+    while (sets > 1 && estimate(chosen.length, sets) > p.sessionDurationMinutes) sets--;
     const exercises: Exercise[] = recovery
       ? [
           {
@@ -119,26 +181,37 @@ export function buildPlan(p: UserProfile) {
             rest: 'As needed',
           },
         ]
-      : balanced.slice(0, count).map((m) => ({
-          exerciseId: m.exerciseId,
-          name: m.name,
+      : chosen.map((id) => ({
+          exerciseId: id,
+          name: EXERCISE_MAP.get(id)!.name,
           sets,
-          reps: m.name === 'Plank' ? '15–30 sec hold' : '8–12',
-          rest:
-            restSeconds === 90 ? '60–90 sec' : restSeconds === 120 ? '90–120 sec' : '120–180 sec',
+          reps: ['Plank', 'Side_Bridge'].includes(id) ? '15–30 sec hold' : '8–12',
+          rest: `${Math.max(30, restSeconds - 30)}–${restSeconds} sec`,
         }));
     return {
       day: weekdays[day],
       estimatedMinutes: recovery
         ? Math.min(20, Math.max(5, p.sessionDurationMinutes - 5)) + 5
-        : Math.ceil(5 + exercises.length * sets * minutesPerSet),
+        : estimate(exercises.length, sets),
       focus: recovery
         ? 'Active recovery'
-        : groups.length === 4
+        : kind === 'full'
           ? 'Full body'
-          : i % 2 === 0
+          : kind === 'upper'
             ? 'Upper body'
             : 'Legs and core',
+      warmup: recovery
+        ? 'Start at an easy pace and keep the whole session comfortable.'
+        : kind === 'legs'
+          ? 'Start with 5 minutes of easy movement. Rehearse an unloaded squat and hip hinge, then use a light practice set before your working load.'
+          : 'Start with 5 minutes of easy movement. Rehearse the first press, pull and lower-body movement with a light or unloaded practice set.',
+      cooldown:
+        'Finish with about 2 minutes of easy movement. Stop if painful or unwell; stretch only within a comfortable range.',
+      trainingNote: recovery
+        ? 'Recovery is part of the plan; this is not another lifting day.'
+        : sets === 1
+          ? 'Express practice: one comfortable set per movement, light load, several reps in reserve. Rest longer if needed; the time is an estimate.'
+          : `${sets} working sets per movement. Start with a manageable load and stop before technique deteriorates. Rest longer if needed. Equipment choices control substitutions.`,
       exercises,
     };
   });

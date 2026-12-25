@@ -29,3 +29,14 @@ Still required before public monetized rollout:
 - Previous temporary phone keep-awake and camera permissions were restored and verified. The private test screenshot was removed; no owner fitness records changed.
 
 Final AAB path, signature, manifest and native alignment results will be added when local compilation finishes. Review-branch changes are not automatically merged or published.
+
+## Final signed artifact
+
+- File: [GymCoach 1.0.7 (10), signed AAB](../artifacts/GymCoach-1.0.7-10-Play-Internal.aab), saved locally under `D:/fitness/artifacts/` (binary artifacts are intentionally not committed).
+- Main package `com.gaurav19790.gymcoach`, target API 36, version name 1.0.7, version code 10.
+- Built unsigned by [GitHub CI run 51824536675](https://github.com/gaurav19790/React_native_project-1/actions/runs/51824536675) from `e5453f2`; downloaded and signed locally with the previously confirmed upload certificate. The upload keystore/passwords were not sent to GitHub.
+- Google bundletool validation, signature verification, upload-certificate match, non-debuggable release manifest, production AdMob App ID and 16 KB bundle packaging alignment passed.
+- All 74 checked 64-bit native libraries passed ELF 16 KB alignment. Embedded configuration points to `gymcoach-19790-prod` with staging flags false.
+- SHA-256: `F19D62E773E8317978EB764B24360C3D49604EEFDCCBF8C9441C606EDB74FBBF`.
+
+Upload to Google Play Internal testing first. Public rollout remains pending the legal links, Play-installed sign-in, real license-test purchase/restore/expiry, ad delivery/removal and physical form/rep validation listed above. Native purchase controls remain disabled while Terms are missing. No Play upload, merge or public rollout was performed.

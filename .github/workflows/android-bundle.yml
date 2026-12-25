@@ -1,0 +1,80 @@
+name: GymCoach unsigned Play bundle
+
+on:
+  push:
+    branches: [codex/firebase-foundation-20261209]
+    paths:
+      - .github/workflows/android-bundle.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: play-bundle-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  unsigned-bundle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      CI: '1'
+      EXPO_NO_TELEMETRY: '1'
+      # RevenueCat Android SDK public key; never a secret/server API key.
+      EXPO_PUBLIC_REVENUECAT_ANDROID_API_KEY: goog_IFLcthmRsbcindmCZTTevMraoyC
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+      - run: npm ci
+      - name: Apply the explicit Play candidate configuration
+        run: |
+          node --input-type=module <<'NODE'
+          import { readFileSync, appendFileSync } from 'node:fs';
+          const profile = JSON.parse(readFileSync('eas.json', 'utf8')).build['firebase-play-internal'];
+          for (const [key, value] of Object.entries(profile.env)) {
+            appendFileSync(process.env.GITHUB_ENV, `${key}=${value}\n`);
+          }
+          NODE
+      - run: npm run check:secrets
+      - run: npm run check:foundation
+      - run: node node_modules/expo/bin/cli prebuild --platform android --no-install
+      - name: Set the candidate version and remove signing from this remote build
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          p = Path('android/app/build.gradle')
+          text = p.read_text()
+          assert 'com.gaurav19790.gymcoach' in text
+          assert 'signingConfig signingConfigs.debug' in text
+          text = re.sub(r'versionCode \d+', 'versionCode 10', text)
+          text = text.replace('signingConfig signingConfigs.debug', 'signingConfig null')
+          p.write_text(text)
+          p = Path('android/gradle.properties')
+          text = re.sub(r'org.gradle.jvmargs=.*', 'org.gradle.jvmargs=-Xmx4096m -XX:MaxMetaspaceSize=1024m', p.read_text())
+          p.write_text(text)
+          PY
+      - name: Compile unsigned release bundle
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew :app:bundleRelease --no-daemon --max-workers=2 --console=plain
+      - name: Upload unsigned candidate for local signing
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: gymcoach-unsigned-play-10
+          path: android/app/build/outputs/bundle/release/app-release.aab
+          if-no-files-found: error
+          retention-days: 3
+
+# No keystore, signing password, deployments or Play publishing in this workflow.

@@ -19,4 +19,13 @@ Still required before public monetized rollout:
 4. Physically validate supported form/rep tracking. Automatic exercise recognition and live cloud photo/video coaching are not delivered. Cloud AI awaits an approved provider/backend and future spending authorization.
 5. Rotate the RevenueCat secret previously shared in chat; private keys must stay outside the APK and repository.
 
-Build ID, version code, signature verification and final test results will be recorded after the cloud bundle finishes. Review-branch changes are not automatically merged or published.
+## Verification so far
+
+- TypeScript and lint passed; 88 unit tests passed using serialized execution to fit this machine's memory.
+- Browser coverage: 46 full-mode cases passed, plus all 10 Firebase authentication cases in a separate run with the required Firebase runner flag. The six core/customer-export cases are covered separately by CI. The initial calendar test expected an ARIA attribute not emitted for web buttons; it now checks the actual clamped date shown to the user. No app date calculation was changed to satisfy that assertion.
+- [GitHub quality run 51572368780](https://github.com/gaurav19790/React_native_project-1/actions/runs/51572368780) passed for source commit `785a917`, including both Firebase rule suites, Android/iOS bundles and separate core/customer gates.
+- Production verified-owner rules and the payload index exemption are deployed. Google provider is enabled and supplied certificate fingerprints are registered. Spark billing is unchanged.
+- EAS free Android build quota was exhausted, so no cloud build was created. Its version counter advanced from 9 to 10. A local release build is using version code 10 and the existing upload credentials, with SDK downloads, temporary files and Gradle caches on D:.
+- Previous temporary phone keep-awake and camera permissions were restored and verified. The private test screenshot was removed; no owner fitness records changed.
+
+Final AAB path, signature, manifest and native alignment results will be added when local compilation finishes. Review-branch changes are not automatically merged or published.

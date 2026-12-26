@@ -1,0 +1,688 @@
+{
+  "fitnessPlans": {
+    "cutting": {
+      "goal": "Lose body fat while maintaining muscle mass",
+      "calorieStrategy": "calorie_deficit",
+      "calorieAdjustment": "-300 to -500 kcal",
+      "macronutrients": {
+        "protein": "1.6-2.2g per kg body weight",
+        "carbs": "Moderate",
+        "fats": "20-30% of daily calories"
+      },
+      "workout": {
+        "daysPerWeek": 5,
+        "split": [
+          {
+            "day": "Monday",
+            "focus": "Chest and Triceps",
+            "exercises": [
+              {
+                "name": "Bench Press",
+                "sets": 4,
+                "reps": "10-12",
+                "rest": "60-90 sec"
+              },
+              {
+                "name": "Incline Dumbbell Press",
+                "sets": 3,
+                "reps": "12",
+                "rest": "60 sec"
+              },
+              {
+                "name": "Cable Fly",
+                "sets": 3,
+                "reps": "12-15",
+                "rest": "60 sec"
+              },
+              {
+                "name": "Tricep Pushdown",
+                "sets": 3,
+                "reps": "12",
+                "rest": "60 sec"
+              }
+            ]
+          },
+          {
+            "day": "Tuesday",
+            "focus": "Back and Biceps",
+            "exercises": [
+              {
+                "name": "Lat Pulldown",
+                "sets": 4,
+                "reps": "10-12"
+              },
+              {
+                "name": "Seated Cable Row",
+                "sets": 3,
+                "reps": "12"
+              },
+              {
+                "name": "Dumbbell Bicep Curl",
+                "sets": 3,
+                "reps": "12"
+              }
+            ]
+          },
+          {
+            "day": "Wednesday",
+            "focus": "Legs and Abs",
+            "exercises": [
+              {
+                "name": "Squats",
+                "sets": 4,
+                "reps": "10-12"
+              },
+              {
+                "name": "Leg Press",
+                "sets": 3,
+                "reps": "12"
+              },
+              {
+                "name": "Leg Curl",
+                "sets": 3,
+                "reps": "12"
+              },
+              {
+                "name": "Plank",
+                "sets": 3,
+                "reps": "30-60 sec"
+              }
+            ]
+          },
+          {
+            "day": "Thursday",
+            "focus": "Shoulders and Arms",
+            "exercises": [
+              {
+                "name": "Shoulder Press",
+                "sets": 3,
+                "reps": "12"
+              },
+              {
+                "name": "Lateral Raises",
+                "sets": 3,
+                "reps": "15"
+              },
+              {
+                "name": "Hammer Curls",
+                "sets": 3,
+                "reps": "12"
+              }
+            ]
+          },
+          {
+            "day": "Friday",
+            "focus": "Full Body and Cardio",
+            "exercises": [
+              {
+                "name": "Deadlift",
+                "sets": 3,
+                "reps": "8-10"
+              },
+              {
+                "name": "Push Ups",
+                "sets": 3,
+                "reps": "15"
+              },
+              {
+                "name": "Treadmill",
+                "sets": 1,
+                "reps": "20 min"
+              }
+            ]
+          },
+          {
+            "day": "Saturday",
+            "focus": "Optional Cardio and Core",
+            "exercises": [
+              {
+                "name": "Treadmill",
+                "sets": 1,
+                "reps": "20-30 min"
+              },
+              {
+                "name": "Plank",
+                "sets": 3,
+                "reps": "30-45 sec"
+              },
+              {
+                "name": "Bicycle Crunch",
+                "sets": 3,
+                "reps": "15 each side"
+              }
+            ]
+          },
+          {
+            "day": "Sunday",
+            "focus": "Optional Recovery and Mobility",
+            "exercises": [
+              {
+                "name": "Walking",
+                "sets": 1,
+                "reps": "20-30 min easy pace"
+              },
+              {
+                "name": "Hip Flexor Stretch",
+                "sets": 2,
+                "reps": "30 sec each side"
+              },
+              {
+                "name": "Cat-Cow Stretch",
+                "sets": 2,
+                "reps": "10 slow reps"
+              }
+            ]
+          }
+        ],
+        "cardio": {
+          "frequency": "3-4 days per week",
+          "duration": "20-30 minutes",
+          "type": [
+            "Walking",
+            "Cycling",
+            "Treadmill"
+          ]
+        },
+        "recovery": {
+          "restDays": [
+            "Saturday",
+            "Sunday"
+          ],
+          "sleep": "7-9 hours"
+        }
+      },
+      "diet": {
+        "mealFrequency": 5,
+        "meals": [
+          {
+            "meal": "Breakfast",
+            "options": [
+              "Oats with milk and eggs",
+              "Paneer bhurji with whole wheat roti",
+              "Greek yogurt with fruits"
+            ]
+          },
+          {
+            "meal": "Mid Morning",
+            "options": [
+              "Apple and almonds",
+              "Greek yogurt",
+              "Sprouts"
+            ]
+          },
+          {
+            "meal": "Lunch",
+            "options": [
+              "Chicken breast with rice and vegetables",
+              "Dal, roti, paneer and salad",
+              "Rajma with rice and salad"
+            ]
+          },
+          {
+            "meal": "Evening Snack",
+            "options": [
+              "Protein shake",
+              "Roasted chana",
+              "Boiled eggs"
+            ]
+          },
+          {
+            "meal": "Dinner",
+            "options": [
+              "Grilled chicken with vegetables",
+              "Paneer with roti and salad",
+              "Dal with vegetables and roti"
+            ]
+          }
+        ]
+      }
+    },
+    "bulking": {
+      "goal": "Build muscle and increase body weight",
+      "calorieStrategy": "calorie_surplus",
+      "calorieAdjustment": "+200 to +300 kcal",
+      "macronutrients": {
+        "protein": "1.6-2.2g per kg body weight",
+        "carbs": "High",
+        "fats": "20-30% of daily calories"
+      },
+      "workout": {
+        "daysPerWeek": 5,
+        "split": [
+          {
+            "day": "Monday",
+            "focus": "Chest and Triceps",
+            "exercises": [
+              {
+                "name": "Bench Press",
+                "sets": 4,
+                "reps": "6-10"
+              },
+              {
+                "name": "Incline Dumbbell Press",
+                "sets": 3,
+                "reps": "8-12"
+              },
+              {
+                "name": "Cable Fly",
+                "sets": 3,
+                "reps": "10-12"
+              },
+              {
+                "name": "Tricep Extension",
+                "sets": 3,
+                "reps": "10-12"
+              }
+            ]
+          },
+          {
+            "day": "Tuesday",
+            "focus": "Back and Biceps",
+            "exercises": [
+              {
+                "name": "Deadlift",
+                "sets": 3,
+                "reps": "5-8"
+              },
+              {
+                "name": "Pull Ups",
+                "sets": 3,
+                "reps": "8-10"
+              },
+              {
+                "name": "Barbell Row",
+                "sets": 4,
+                "reps": "8-10"
+              },
+              {
+                "name": "Barbell Curl",
+                "sets": 3,
+                "reps": "10-12"
+              }
+            ]
+          },
+          {
+            "day": "Wednesday",
+            "focus": "Legs",
+            "exercises": [
+              {
+                "name": "Squats",
+                "sets": 4,
+                "reps": "8-10"
+              },
+              {
+                "name": "Leg Press",
+                "sets": 3,
+                "reps": "10-12"
+              },
+              {
+                "name": "Romanian Deadlift",
+                "sets": 3,
+                "reps": "10"
+              },
+              {
+                "name": "Calf Raises",
+                "sets": 4,
+                "reps": "15"
+              }
+            ]
+          },
+          {
+            "day": "Thursday",
+            "focus": "Shoulders and Abs",
+            "exercises": [
+              {
+                "name": "Overhead Press",
+                "sets": 4,
+                "reps": "8-10"
+              },
+              {
+                "name": "Lateral Raises",
+                "sets": 3,
+                "reps": "12-15"
+              },
+              {
+                "name": "Reverse Fly",
+                "sets": 3,
+                "reps": "12"
+              },
+              {
+                "name": "Hanging Leg Raises",
+                "sets": 3,
+                "reps": "12"
+              }
+            ]
+          },
+          {
+            "day": "Friday",
+            "focus": "Upper Body",
+            "exercises": [
+              {
+                "name": "Incline Bench Press",
+                "sets": 3,
+                "reps": "10"
+              },
+              {
+                "name": "Lat Pulldown",
+                "sets": 3,
+                "reps": "10-12"
+              },
+              {
+                "name": "Dumbbell Shoulder Press",
+                "sets": 3,
+                "reps": "10"
+              },
+              {
+                "name": "Hammer Curl",
+                "sets": 3,
+                "reps": "12"
+              }
+            ]
+          },
+          {
+            "day": "Saturday",
+            "focus": "Optional Arms and Calves",
+            "exercises": [
+              {
+                "name": "Dumbbell Bicep Curl",
+                "sets": 3,
+                "reps": "10-12"
+              },
+              {
+                "name": "Tricep Pushdown",
+                "sets": 3,
+                "reps": "10-12"
+              },
+              {
+                "name": "Calf Raises",
+                "sets": 3,
+                "reps": "12-15"
+              }
+            ]
+          },
+          {
+            "day": "Sunday",
+            "focus": "Optional Recovery and Mobility",
+            "exercises": [
+              {
+                "name": "Walking",
+                "sets": 1,
+                "reps": "20-30 min easy pace"
+              },
+              {
+                "name": "Hip Flexor Stretch",
+                "sets": 2,
+                "reps": "30 sec each side"
+              },
+              {
+                "name": "Cat-Cow Stretch",
+                "sets": 2,
+                "reps": "10 slow reps"
+              }
+            ]
+          }
+        ],
+        "cardio": {
+          "frequency": "1-2 days per week",
+          "duration": "15-20 minutes",
+          "type": [
+            "Walking",
+            "Cycling"
+          ]
+        },
+        "recovery": {
+          "restDays": [
+            "Saturday",
+            "Sunday"
+          ],
+          "sleep": "7-9 hours"
+        }
+      },
+      "diet": {
+        "mealFrequency": 5,
+        "meals": [
+          {
+            "meal": "Breakfast",
+            "options": [
+              "Oats, milk, banana and peanut butter",
+              "Paneer paratha with curd",
+              "Egg omelette with whole wheat bread"
+            ]
+          },
+          {
+            "meal": "Mid Morning",
+            "options": [
+              "Banana and mixed nuts",
+              "Peanut butter sandwich",
+              "Milk and dates"
+            ]
+          },
+          {
+            "meal": "Lunch",
+            "options": [
+              "Chicken rice bowl with vegetables",
+              "Paneer rice bowl with dal",
+              "Rajma rice with curd"
+            ]
+          },
+          {
+            "meal": "Evening Snack",
+            "options": [
+              "Banana protein shake",
+              "Boiled eggs and toast",
+              "Paneer sandwich"
+            ]
+          },
+          {
+            "meal": "Dinner",
+            "options": [
+              "Chicken with rice and vegetables",
+              "Paneer with roti and dal",
+              "Soy chunks with rice"
+            ]
+          }
+        ]
+      }
+    },
+    "normal": {
+      "goal": "Maintain healthy body weight and improve overall fitness",
+      "calorieStrategy": "maintenance",
+      "calorieAdjustment": "0 kcal",
+      "macronutrients": {
+        "protein": "1.2-2.0g per kg body weight",
+        "carbs": "Balanced",
+        "fats": "20-35% of daily calories"
+      },
+      "workout": {
+        "daysPerWeek": 4,
+        "split": [
+          {
+            "day": "Monday",
+            "focus": "Full Body",
+            "exercises": [
+              {
+                "name": "Squats",
+                "sets": 3,
+                "reps": "12"
+              },
+              {
+                "name": "Push Ups",
+                "sets": 3,
+                "reps": "12"
+              },
+              {
+                "name": "Lat Pulldown",
+                "sets": 3,
+                "reps": "12"
+              },
+              {
+                "name": "Plank",
+                "sets": 3,
+                "reps": "30 sec"
+              }
+            ]
+          },
+          {
+            "day": "Tuesday",
+            "focus": "Cardio and Core",
+            "exercises": [
+              {
+                "name": "Treadmill",
+                "sets": 1,
+                "reps": "20 min"
+              },
+              {
+                "name": "Bicycle Crunch",
+                "sets": 3,
+                "reps": "15"
+              },
+              {
+                "name": "Plank",
+                "sets": 3,
+                "reps": "30-45 sec"
+              }
+            ]
+          },
+          {
+            "day": "Thursday",
+            "focus": "Upper Body",
+            "exercises": [
+              {
+                "name": "Bench Press",
+                "sets": 3,
+                "reps": "12"
+              },
+              {
+                "name": "Dumbbell Row",
+                "sets": 3,
+                "reps": "12"
+              },
+              {
+                "name": "Shoulder Press",
+                "sets": 3,
+                "reps": "12"
+              }
+            ]
+          },
+          {
+            "day": "Friday",
+            "focus": "Lower Body",
+            "exercises": [
+              {
+                "name": "Goblet Squat",
+                "sets": 3,
+                "reps": "12"
+              },
+              {
+                "name": "Romanian Deadlift",
+                "sets": 3,
+                "reps": "12"
+              },
+              {
+                "name": "Lunges",
+                "sets": 3,
+                "reps": "10 each leg"
+              }
+            ]
+          },
+          {
+            "day": "Saturday",
+            "focus": "Optional Cardio and Core",
+            "exercises": [
+              {
+                "name": "Treadmill",
+                "sets": 1,
+                "reps": "20-30 min"
+              },
+              {
+                "name": "Bicycle Crunch",
+                "sets": 3,
+                "reps": "15 each side"
+              },
+              {
+                "name": "Plank",
+                "sets": 3,
+                "reps": "30-45 sec"
+              }
+            ]
+          },
+          {
+            "day": "Sunday",
+            "focus": "Optional Recovery and Mobility",
+            "exercises": [
+              {
+                "name": "Walking",
+                "sets": 1,
+                "reps": "20-30 min easy pace"
+              },
+              {
+                "name": "Hip Flexor Stretch",
+                "sets": 2,
+                "reps": "30 sec each side"
+              },
+              {
+                "name": "Cat-Cow Stretch",
+                "sets": 2,
+                "reps": "10 slow reps"
+              }
+            ]
+          }
+        ],
+        "cardio": {
+          "frequency": "2-3 days per week",
+          "duration": "20-30 minutes",
+          "type": [
+            "Walking",
+            "Cycling",
+            "Swimming"
+          ]
+        },
+        "recovery": {
+          "restDays": [
+            "Wednesday",
+            "Saturday",
+            "Sunday"
+          ],
+          "sleep": "7-9 hours"
+        }
+      },
+      "diet": {
+        "mealFrequency": 4,
+        "meals": [
+          {
+            "meal": "Breakfast",
+            "options": [
+              "Oats and milk",
+              "Eggs and whole wheat toast",
+              "Paneer sandwich"
+            ]
+          },
+          {
+            "meal": "Lunch",
+            "options": [
+              "Dal, rice and vegetables",
+              "Chicken with roti and salad",
+              "Paneer with roti"
+            ]
+          },
+          {
+            "meal": "Evening Snack",
+            "options": [
+              "Fruit and nuts",
+              "Greek yogurt",
+              "Roasted chana"
+            ]
+          },
+          {
+            "meal": "Dinner",
+            "options": [
+              "Vegetable khichdi with curd",
+              "Chicken with vegetables",
+              "Dal and roti"
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

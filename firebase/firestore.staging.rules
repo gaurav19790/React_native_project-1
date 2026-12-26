@@ -1,0 +1,27 @@
+rules_version = '2';
+// Prototype model: foundationChecks/{uid}, temporary staging-only probe.
+// Required fields: ownerUid string (immutable and matches caller), status 'ok',
+// checkedAt timestamp (server time). No customer records are enabled.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function owns(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+    function validProbe(data, uid) {
+      return data.keys().hasAll(['ownerUid', 'status', 'checkedAt'])
+        && data.keys().hasOnly(['ownerUid', 'status', 'checkedAt'])
+        && data.ownerUid is string && data.ownerUid == uid
+        && data.status == 'ok'
+        && data.checkedAt is timestamp && data.checkedAt == request.time;
+    }
+    match /foundationChecks/{uid} {
+      allow read, delete: if owns(uid);
+      allow create: if owns(uid) && validProbe(request.resource.data, uid);
+      allow update: if owns(uid) && validProbe(request.resource.data, uid)
+        && request.resource.data.ownerUid == resource.data.ownerUid;
+    }
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

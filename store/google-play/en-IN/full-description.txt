@@ -1,0 +1,27 @@
+Build a training routine you can follow with GymCoach, your workout planner, gym log and manual calorie tracker.
+
+Whether you are starting your first gym routine or have years of training experience, choose exercises and record the work you actually do. Adjust your plan to your schedule, equipment and fitness goals.
+
+PLAN YOUR WORKOUTS
+Choose goals including lean muscle, muscle building, fat loss and general fitness. Set your experience level, training days, available equipment and session length to create a starting routine. Review the plan and adjust it to your ability.
+
+LEARN THE MOVEMENTS
+Browse an exercise library with instructions and reference images. Search for movements, build your own workouts and choose repetitions or timed sets. Use the images as a reference while learning each exercise.
+
+KEEP A USEFUL GYM LOG
+Record sets, repetitions, weight or hold duration. Edit today's working sets, review recent training and use the rest timer between sets. Keep track of your sessions without relying on memory.
+
+TRACK FOOD AND CALORIES
+Log meals manually or select foods from the library. Enter your portions and review daily calories, protein, carbohydrates and fat. Edit your entries and browse previous days. Nutrition values and daily targets are estimates for you to review.
+
+FOLLOW YOUR PROGRESS
+Record body weight and review your history. Your signed-in account keeps your fitness records together. Changes are saved on your device and retried when cloud sync becomes available; sync conflicts ask you which copy to keep.
+
+TRAIN AT YOUR OWN LEVEL
+Beginners can start with a suggested routine and exercise references. Experienced lifters can create custom workouts and log their own loads, repetitions and durations. GymCoach supports your planning and tracking; progress depends on your training, nutrition, recovery and individual circumstances.
+
+You control your account and can export your fitness data or request account deletion from Profile.
+
+GymCoach provides fitness information and nutrition estimates. It does not provide medical advice or guarantee results. Stop an exercise if it causes pain and seek qualified advice when needed.
+
+Support: gauravlaunchroom@gmail.com

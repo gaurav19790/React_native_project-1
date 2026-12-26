@@ -40,6 +40,12 @@ jobs:
         run: |
           node --input-type=module <<'NODE'
           import { readFileSync, appendFileSync } from 'node:fs';
+          const { android, plugins } = JSON.parse(readFileSync('app.json', 'utf8')).expo;
+          const target = plugins.find(item => item[0] === 'expo-build-properties')?.[1].android.targetSdkVersion;
+          if (!Number.isInteger(android.versionCode) || android.versionCode < 11 || !(target >= 36)) {
+            throw new Error('Play updates require version code 11 or later and target API 36 or higher.');
+          }
+          appendFileSync(process.env.GITHUB_ENV, `PLAY_VERSION_CODE=${android.versionCode}\n`);
           const profile = JSON.parse(readFileSync('eas.json', 'utf8')).build['firebase-play-internal'];
           for (const [key, value] of Object.entries(profile.env)) {
             appendFileSync(process.env.GITHUB_ENV, `${key}=${value}\n`);
@@ -52,12 +58,12 @@ jobs:
         run: |
           python3 - <<'PY'
           from pathlib import Path
-          import re
+          import os, re
           p = Path('android/app/build.gradle')
           text = p.read_text()
           assert 'com.gaurav19790.gymcoach' in text
           assert 'signingConfig signingConfigs.debug' in text
-          text = re.sub(r'versionCode \d+', 'versionCode 10', text)
+          assert re.search(r'versionCode\s+' + os.environ['PLAY_VERSION_CODE'] + r'\b', text)
           text = text.replace('signingConfig signingConfigs.debug', 'signingConfig null')
           p.write_text(text)
           p = Path('android/gradle.properties')
@@ -72,7 +78,7 @@ jobs:
       - name: Upload unsigned candidate for local signing
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: gymcoach-unsigned-play-10
+          name: gymcoach-unsigned-play-${{ env.PLAY_VERSION_CODE }}
           path: android/app/build/outputs/bundle/release/app-release.aab
           if-no-files-found: error
           retention-days: 3

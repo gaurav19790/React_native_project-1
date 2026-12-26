@@ -13,6 +13,10 @@ test('reviewed counter sets append without replacing earlier work or other movem
   const first = appendCounterSet([], draft, now);
   const second = appendCounterSet(first, { ...draft, reps: '8' }, now);
   assert.equal(second.length, 1);
+  const annotated = [{ ...first[0], notes: 'Use the same stance', sets: first[0].sets.map((set) => ({ ...set, kind: 'warmup' as const })) }];
+  const appended = appendCounterSet(annotated, draft, now)[0];
+  assert.equal(appended.notes, 'Use the same stance');
+  assert.equal(appended.sets[0].kind, 'warmup');
   assert.deepEqual(
     second[0].sets.map((s) => s.amount),
     [12, 8],

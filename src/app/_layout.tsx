@@ -6,6 +6,7 @@ import { MembershipProvider } from '../components/membership-provider';
 import { AdsProvider } from '../components/ads';
 import { FirebaseFoundationProbe } from '../components/firebase-foundation-probe';
 import { DiagnosticsInitializer } from '../components/diagnostics-initializer';
+import FitnessDataProvider from '../components/fitness-data-provider';
 
 export default function RootLayout() {
   return (
@@ -16,7 +17,7 @@ export default function RootLayout() {
       <SessionProvider>
         <MembershipProvider>
           <AdsProvider>
-            <Stack screenOptions={{ headerShown: false }} />
+            <FitnessDataProvider><Stack screenOptions={{ headerShown: false }} /></FitnessDataProvider>
           </AdsProvider>
         </MembershipProvider>
       </SessionProvider>

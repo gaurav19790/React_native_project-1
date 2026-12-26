@@ -1,5 +1,6 @@
 import type { SavedWorkout } from '../lib/exercises';
 import type { TrainingLog } from '../lib/training-log';
+import type { FormHistoryRecord } from '../lib/form-history';
 
 export type FitnessGoal = 'cutting' | 'bulking' | 'lean_muscle' | 'normal';
 export type DietPreference = 'vegetarian' | 'omnivore';
@@ -75,6 +76,7 @@ export type LoggedMeal = {
 };
 export type WeighIn = { id: string; weightKg: number; date: string; createdAt?: string };
 export type AppState = {
+  formHistory?: FormHistoryRecord[];
   trainingLogs: TrainingLog[];
   savedWorkouts: SavedWorkout[];
   activeWorkoutId: string | null;
@@ -90,6 +92,7 @@ export type AppState = {
 };
 
 export const INITIAL_STATE: AppState = {
+  formHistory: [],
   trainingLogs: [],
   savedWorkouts: [],
   activeWorkoutId: null,

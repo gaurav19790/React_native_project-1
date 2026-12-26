@@ -5,6 +5,7 @@ import { accountCloudConfigured, loadCloudFitness, saveCloudFitness } from '../l
 import { accountIsDeleting, markAccountDeleting } from '../lib/account-deletion';
 import { restoreState } from '../lib/state-recovery';
 import { reconcileFitnessSnapshot } from '../lib/fitness-sync';
+import { FitnessHistoryLimitError } from '../lib/firebase-fitness-model';
 
 type Snapshot = { state: AppState; revision: number; dirty: boolean };
 export { restoreState } from '../lib/state-recovery';
@@ -71,8 +72,9 @@ export function useFitnessStore(userId?: string) {
       setStatus(
         snapshot.current.dirty ? 'Changes waiting to sync' : 'All changes saved to your account',
       );
-    } catch {
-      if (mounted.current) setStatus('Saved on this device. Cloud sync will retry.');
+    } catch (error) {
+      if (mounted.current) setStatus(error instanceof FitnessHistoryLimitError
+        ? error.message : 'Saved on this device. Cloud sync will retry.');
     } finally {
       inFlight.current = false;
     }

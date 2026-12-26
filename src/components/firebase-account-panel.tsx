@@ -10,6 +10,7 @@ import { firebaseErrorMessage } from '../lib/firebase-errors';
 import { exportFitnessData } from '../lib/export-fitness';
 import { manageStoreSubscription, restoreStorePurchases } from '../lib/store-billing';
 import { SUPPORT_EMAIL, supportUrl } from '../lib/support';
+import { usePolicyLinks } from '../hooks/use-policy-links';
 import { useSession } from './account-context';
 import { useMembership } from './membership-provider';
 import { AdsPrivacyControl } from './ads';
@@ -24,6 +25,7 @@ export default function FirebaseAccountPanel({ state, syncStatus, onSync }: {
   const { session, setDemo } = useSession();
   const { status, refresh } = useMembership();
   const [offer, setOffer] = useState(false);
+  const links = usePolicyLinks(true);
   const [providers, setProviders] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const inFlight = useRef(false);
@@ -67,7 +69,7 @@ export default function FirebaseAccountPanel({ state, syncStatus, onSync }: {
       {session ? <>
         <Text style={ui.body}>{status === 'paid' ? 'Coach Plus · Ad-free membership active' : status === 'free'
           ? RELEASE_FEATURES.ads ? 'Starter · Free with ads' : 'Starter · Core tracking' : 'Checking membership · Ads paused'}</Text>
-        <Text style={ui.caption}>{RELEASE_FEATURES.newPurchases ? 'Workout plans and manual nutrition tracking stay free. Coach Plus removes ads. AI features are off.' : 'Workout plans and manual nutrition tracking are available. New subscriptions are not offered in this release.'}</Text>
+        <Text style={ui.caption}>{RELEASE_FEATURES.newPurchases ? 'Workout plans and manual nutrition tracking stay free. Coach Plus removes ads. Cloud AI is off.' : 'Workout plans and manual nutrition tracking are available. New subscriptions are not offered in this release.'}</Text>
         {Platform.OS !== 'web' && <>
           {RELEASE_FEATURES.newPurchases && <Pressable accessibilityRole="button" disabled={busy} style={ui.button} onPress={() => setOffer(true)}>
             <Text style={ui.buttonText}>{status === 'paid' ? 'View membership' : 'Explore Coach Plus options'}</Text>
@@ -110,6 +112,12 @@ export default function FirebaseAccountPanel({ state, syncStatus, onSync }: {
         <Text style={ui.secondaryText}>Contact GymCoach support</Text>
       </Pressable>
       <Text selectable style={ui.caption}>{SUPPORT_EMAIL}</Text>
+      {([['Privacy policy', links.privacy], ['Subscription terms', links.terms], ['Delete account without the app', links.deletion]] as const)
+        .map(([label, url]) => url?.startsWith('https://') ? (
+          <Pressable key={label} accessibilityRole="link" onPress={() => void Linking.openURL(url).catch(() => setMessage(`Email ${SUPPORT_EMAIL} for help.`))}>
+            <Text style={ui.link}>{label}</Text>
+          </Pressable>
+        ) : null)}
       {busy && <Text style={ui.caption}>Working…</Text>}
       {message ? <Text accessibilityRole="alert" style={ui.message}>{message}</Text> : null}
     </View>

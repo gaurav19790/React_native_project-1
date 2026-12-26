@@ -3,6 +3,7 @@ import { DEFAULT_PROFILE, INITIAL_STATE, getLocalDateKey, type AppState, type Us
 import { ageFromBirthDate, profileSchema } from './profile';
 import { restoreWorkouts } from './exercises';
 import { restoreTrainingLogs } from './training-log';
+import { restoreFormHistory } from './form-history';
 
 const date = z.string().refine((value) =>
   /^\d{4}-\d{2}-\d{2}$/.test(value) && getLocalDateKey(new Date(`${value}T12:00:00`)) === value);
@@ -63,6 +64,7 @@ export function restoreState(raw: unknown): AppState {
     activeWorkoutId: workouts.some((workout) => workout.id === source.activeWorkoutId)
       ? source.activeWorkoutId as string : null,
     trainingLogs: restoreTrainingLogs(source.trainingLogs),
+    formHistory: restoreFormHistory(source.formHistory),
     completedExercises: [...new Set(rows(source.completedExercises, id))],
     completedWorkoutDays: [...new Set(rows(source.completedWorkoutDays, date))].sort(),
     meals: distinct(rows(source.meals, meal)),

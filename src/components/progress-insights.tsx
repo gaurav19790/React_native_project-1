@@ -6,6 +6,7 @@ import type { AppState } from '../data/default-profile';
 import { canUseInsightRange } from '../lib/feature-access';
 import { useMembership } from './membership-provider';
 import { ui } from './ui';
+import { trainingTotals } from '../lib/training-log';
 export default function ProgressInsights({
   state,
   today,
@@ -23,6 +24,7 @@ export default function ProgressInsights({
   const meals = state.meals.filter((meal) => meal.date >= start && meal.date <= today);
   const logs = state.trainingLogs.filter((log) => log.date >= start && log.date <= today);
   const foodDays = new Set(meals.map((meal) => meal.date)).size;
+  const totals = trainingTotals(logs);
   return (
     <View style={ui.card}>
       <Text style={ui.title}>Your activity summary</Text>
@@ -51,7 +53,11 @@ export default function ProgressInsights({
       <View style={[ui.row, { gap: 14 }]}>
         {[
           [String(new Set(logs.map((log) => log.date)).size), 'Training days'],
-          [String(logs.reduce((sum, log) => sum + log.sets.length, 0)), 'Sets logged'],
+          [String(totals.workingSets), 'Working sets'],
+          [String(totals.reps), 'Reps'],
+          [String(totals.seconds), 'Timed work · sec'],
+          [String(totals.volumeKg), 'Added weight × reps · kg'],
+          [String(totals.warmupSets), 'Warm-up sets'],
           [String(foodDays), 'Food days'],
           [
             foodDays

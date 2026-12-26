@@ -96,7 +96,13 @@ export default function LivePosePanel({
                   const visible = landmark(frame, joint(name));
                   return p && p.visibility >= 0.7 && visible.visibility >= 0.7 ? p : undefined;
                 };
+                const recognition = (() => { try { return {
+                    shoulder: landmark(frame, joint('Shoulder')), hip: landmark(frame, joint('Hip')),
+                    knee: landmark(frame, joint('Knee')), ankle: landmark(frame, joint('Ankle')),
+                    elbow: landmark(frame, joint('Elbow')), wrist: landmark(frame, joint('Wrist')),
+                  }; } catch { return undefined; } })();
                 onSample({
+                  recognition,
                   timestamp: frame.timestamp,
                   angle: frame.angles?.[`${side}${exercise === 'Squat' ? 'Knee' : 'Elbow'}`],
                   joints: names.map((name) => landmark(frame, joint(name))),

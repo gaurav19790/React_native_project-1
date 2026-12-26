@@ -68,7 +68,7 @@ test('exercise selection, discard protection and disabled photo AI are honest', 
   await page.getByRole('button', { name: 'Close counter', exact: true }).click();
   await page.getByRole('button', { name: 'Discard unsaved set', exact: true }).click();
   await page.getByRole('button', { name: 'Check my form', exact: true }).click();
-  await expect(page.getByText('Understand your form.', { exact: true })).toBeVisible();
+  await expect(page.getByText('Form Studio', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Review my form photo', exact: true })).toHaveCount(
     0,
   );

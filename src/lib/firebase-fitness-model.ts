@@ -1,10 +1,11 @@
 import { restoreState } from './state-recovery';
 import type { AppState } from '../data/default-profile';
 export const MAX_FITNESS_PAYLOAD = 200000;
+export class FitnessHistoryLimitError extends Error {}
 export function encodeFitnessState(state: AppState) {
   const payload = JSON.stringify(restoreState(state));
   if (payload.length > MAX_FITNESS_PAYLOAD)
-    throw new Error('Cloud history is at its current size limit. Export your data before removing older records. Your device copy is kept.');
+    throw new FitnessHistoryLimitError('Cloud history is full. This device keeps your changes. Export your data before removing older records.');
   return payload;
 }
 export function decodeFitnessState(data: Record<string, unknown> | null) {

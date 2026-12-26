@@ -1,246 +1,290 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
-  KeyboardAvoidingView,
-  Modal,
-  Platform,
-  Pressable,
-  ScrollView,
-  Text,
-  TextInput,
-  View,
+  KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet,
+  Text, TextInput, View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import Feather from '@expo/vector-icons/Feather';
 import type { Exercise } from '../lib/planner';
 import { getLocalDateKey } from '../data/default-profile';
-import { describeTrainingSet, trainingLogSchema, type TrainingLog } from '../lib/training-log';
+import {
+  describeTrainingSet, displayLoad, exerciseBests, parseLoad, summarizeTraining,
+  trainingLogSchema, type TrainingLog, type WeightUnit,
+} from '../lib/training-log';
 import { ui } from './ui';
 import RestTimer from './rest-timer';
 
-type Row = { weight: string; amount: string; rir: string };
-export default function WorkingSetLog({
-  exercise,
-  logs,
-  onSave,
-  onDelete,
-  onClose,
-}: {
+type Row = {
+  weight: string;
+  // Keep the exact stored value across display-unit changes until the user edits it.
+  originalKg?: number;
+  amount: string;
+  rir: string;
+  kind: 'working' | 'warmup';
+};
+type Props = {
   exercise: Exercise;
   logs: TrainingLog[];
-  onSave: (log: TrainingLog) => void;
-  onDelete: (exerciseId: string, date: string) => void;
+  onSave: (log: TrainingLog) => Promise<void>;
+  onDelete: (exerciseId: string, date: string) => Promise<void>;
   onClose: () => void;
-}) {
-  const date = getLocalDateKey();
-  const exerciseId = exercise.exerciseId ?? `name:${exercise.name}`;
-  const history = logs
-    .filter((log) => log.exerciseId === exerciseId)
-    .sort((a, b) => b.date.localeCompare(a.date));
-  const existing = history.find((log) => log.date === date);
-  const previous = history.find((log) => log.date < date);
-  const plannedMode = /sec|hold|min/i.test(exercise.reps) ? 'seconds' : 'reps';
-  const mode = existing?.mode ?? plannedMode;
-  const [rows, setRows] = useState<Row[]>(
-    () =>
-      existing?.sets.map((set) => ({
-        weight: String(set.weightKg),
-        amount: String(set.amount),
-        rir: set.rir === null ? '' : String(set.rir),
-      })) ??
-      Array.from({ length: Math.min(10, exercise.sets) }, () => ({
-        weight: '',
-        amount: '',
-        rir: '',
-      })),
+};
+
+const emptyRow = (): Row => ({ weight: '', amount: '', rir: '', kind: 'working' });
+const fromLog = (entry: TrainingLog, unit: WeightUnit): Row[] => entry.sets.map(set => ({
+  weight: String(displayLoad(set.weightKg, unit)),
+  originalKg: set.weightKg,
+  amount: String(set.amount),
+  rir: set.rir === null ? '' : String(set.rir),
+  kind: set.kind ?? 'working',
+}));
+const whole = (text: string) => /^\d+$/.test(text.trim()) ? Number(text) : NaN;
+const hasInput = (row: Row) => Boolean(row.weight.trim() || row.amount.trim() || row.rir.trim());
+const countLabel = (count: number) => `${count} working ${count === 1 ? 'set' : 'sets'}`;
+
+function PastSession({ log, unit }: { log: TrainingLog; unit: WeightUnit }) {
+  const totals = summarizeTraining(log);
+  return (
+    <View style={s.panel}>
+      <Text style={ui.eyebrow}>{log.date}</Text>
+      <Text style={s.name}>{countLabel(totals.workingSets)} · {totals.warmupSets} warm-up · {totals.totalAmount} {log.mode === 'seconds' ? 'sec' : 'reps'}</Text>
+      {totals.externalVolumeKg !== null && <Text style={s.hint}>Added weight × reps · {totals.externalVolumeKg} kg</Text>}
+      {log.sets.map((set, i) => <Text key={i} style={ui.body}>{i + 1}. {describeTrainingSet(set, log.mode, unit)}</Text>)}
+      {!!log.notes && <Text style={s.hint}>{log.notes}</Text>}
+    </View>
   );
+}
+
+export default function WorkingSetLog({ exercise, logs, onSave, onDelete, onClose }: Props) {
+  const [date] = useState(() => getLocalDateKey());
+  const exerciseId = exercise.exerciseId ?? `name:${exercise.name}`;
+  const history = logs.filter(log => log.exerciseId === exerciseId && log.date <= date)
+    .sort((a, b) => b.date.localeCompare(a.date));
+  const existing = history.find(log => log.date === date);
+  const previous = history.find(log => log.date < date);
+  const plannedMode = /sec|hold|min/i.test(exercise.reps) ? 'seconds' : 'reps';
+  const [mode, setMode] = useState<TrainingLog['mode']>(existing?.mode ?? plannedMode);
+  const [unit, setUnit] = useState<WeightUnit>(existing?.unit ?? previous?.unit ?? 'kg');
+  const [rows, setRows] = useState<Row[]>(() => existing
+    ? fromLog(existing, unit)
+    : Array.from({ length: Math.min(10, Math.max(1, exercise.sets)) }, emptyRow));
+  const [notes, setNotes] = useState(existing?.notes ?? '');
   const [error, setError] = useState('');
-  const update = (index: number, key: keyof Row, text: string) => {
-    setRows((current) => current.map((row, i) => (i === index ? { ...row, [key]: text } : row)));
+  const [saving, setSaving] = useState(false);
+  const [confirm, setConfirm] = useState<'discard' | 'delete' | 'replace' | null>(null);
+  const [dirty, setDirty] = useState(false);
+  const [tips, setTips] = useState(false);
+  const saveLock = useRef(false);
+  const best = exerciseBests(history, exerciseId, mode);
+  const changeRows = (next: Row[]) => {
+    setDirty(true);
+    setRows(next);
     setError('');
   };
-  const save = () => {
-    const result = trainingLogSchema.safeParse({
-      exerciseId,
-      exerciseName: exercise.name,
-      date,
-      mode,
-      sets: rows.map((row) => ({
-        weightKg: row.weight.trim() ? Number(row.weight.replace(',', '.')) : 0,
-        amount: row.amount.trim() ? Number(row.amount) : NaN,
-        rir: row.rir.trim() ? Number(row.rir) : null,
-      })),
-      updatedAt: new Date().toISOString(),
-    });
-    if (!result.success) {
-      setError(
-        `Complete every set: weight 0–1000 kg, ${mode === 'seconds' ? 'duration 1–3600 seconds' : '1–100 reps'}, and optional reserve 0–5.`,
-      );
+  const update = (index: number, patch: Partial<Row>) => {
+    changeRows(rows.map((row, i) => i === index ? { ...row, ...patch } : row));
+  };
+  const load = (row: Row) => row.originalKg ?? parseLoad(row.weight, unit);
+  const switchUnits = () => {
+    const next = unit === 'kg' ? 'lb' : 'kg';
+    if (rows.some(row => !Number.isFinite(load(row)) || load(row) > 1000)) {
+      setError('Check the weight before switching units.');
       return;
     }
-    onSave(result.data);
-    onClose();
+    setRows(rows.map(row => row.weight.trim() ? {
+      ...row, weight: String(displayLoad(load(row), next)), originalKg: load(row),
+    } : row));
+    setUnit(next);
+    setError('');
   };
+  const close = () => {
+    if (saveLock.current) return;
+    if (confirm) setConfirm(null);
+    else if (dirty) setConfirm('discard');
+    else onClose();
+  };
+  const copyPrevious = () => {
+    if (previous && previous.mode === mode) changeRows(fromLog(previous, unit));
+    setConfirm(null);
+  };
+  const save = async (deleting = false) => {
+    if (saveLock.current) return;
+    // A planned set is a suggestion. Only populated rows belong in the diary.
+    const sets = rows.filter(hasInput).map(row => ({
+      weightKg: load(row), amount: whole(row.amount), kind: row.kind,
+      rir: mode === 'reps' && row.rir.trim() ? whole(row.rir) : null,
+    }));
+    const result = trainingLogSchema.safeParse({
+      exerciseId, exerciseName: exercise.name, date, mode, unit, notes, sets,
+      updatedAt: new Date().toISOString(),
+    });
+    if (!deleting && !result.success) {
+      setError(`Complete every set you started. Enter ${mode === 'seconds' ? '1–3600 seconds' : '1–100 reps and optional reserve 0–5'}. Weight is optional (0–${unit === 'kg' ? '1000 kg' : '2204.622 lb'}).`);
+      return;
+    }
+    saveLock.current = true;
+    setSaving(true);
+    setConfirm(null);
+    try {
+      if (deleting) await onDelete(exerciseId, date);
+      else if (result.success) await onSave(result.data);
+      onClose();
+    } catch {
+      setError('Could not save on this device. Your entries are still here. Try again.');
+    } finally {
+      saveLock.current = false;
+      setSaving(false);
+    }
+  };
+  const amountLabel = mode === 'reps' ? 'reps' : 'seconds';
   return (
-    <Modal visible animationType="slide" onRequestClose={onClose} presentationStyle="fullScreen">
+    <Modal visible animationType="slide" onRequestClose={close} presentationStyle="fullScreen">
       <SafeAreaView style={ui.safe}>
-        <KeyboardAvoidingView
-          style={{ flex: 1 }}
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        >
-          <ScrollView
-            keyboardShouldPersistTaps="handled"
-            contentContainerStyle={{
-              padding: 24,
-              gap: 18,
-              maxWidth: 650,
-              width: '100%',
-              alignSelf: 'center',
-            }}
-          >
-            <View style={ui.row}>
-              <Text style={[ui.title, { flex: 1 }]}>Log working sets</Text>
-              <Pressable accessibilityRole="button" onPress={onClose}>
-                <Text style={ui.link}>Close set log</Text>
+        <KeyboardAvoidingView style={s.wrap} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+          <View style={s.line}>
+            <View style={{ flex: 1 }}>
+              <Text style={ui.eyebrow}>SET LOG  /  {date}</Text>
+              <Text style={ui.title}>{exercise.name}</Text>
+            </View>
+            <Pressable accessibilityRole="button" accessibilityLabel="Close set log" disabled={saving} style={s.action} onPress={close}>
+              <Feather name="x" size={24} color="#19291e" />
+            </Pressable>
+          </View>
+          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={s.content}>
+            <View style={s.line}>
+              <Pressable accessibilityRole="button" accessibilityLabel="How to log sets" accessibilityState={{ expanded: tips }} onPress={() => setTips(!tips)} style={s.action}>
+                <Text style={ui.link}>How to log</Text>
+              </Pressable>
+              <View style={{ flex: 1 }} />
+              {!existing && (
+                <Pressable accessibilityRole="button" accessibilityLabel="Switch reps and seconds"
+                  disabled={saving || rows.some(hasInput)} style={s.chip}
+                  onPress={() => { setMode(mode === 'reps' ? 'seconds' : 'reps'); setError(''); }}>
+                  <Text style={ui.chipText}>{mode === 'reps' ? 'Reps' : 'Seconds'}{!rows.some(hasInput) && ' ↕'}</Text>
+                </Pressable>
+              )}
+              <Pressable accessibilityRole="button" accessibilityLabel={`Switch weight to ${unit === 'kg' ? 'lb' : 'kg'}`} disabled={saving} style={s.chip} onPress={switchUnits}>
+                <Text style={ui.chipText}>{unit === 'kg' ? 'kg → lb' : 'lb → kg'}</Text>
               </Pressable>
             </View>
-            <Text style={ui.subtitle}>{exercise.name}</Text>
-            <Text style={ui.caption}>
-              Today · {date}. Save the sets you actually performed. Reopening updates today’s entry.
-              Earlier dates stay in your history.
-            </Text>
-            <Text style={ui.body}>
-              Enter the total external load in kg. Use 0 for unloaded/bodyweight movements; record
-              dumbbell loads consistently.{' '}
-              {mode === 'reps'
-                ? 'Reps in reserve means how many more controlled reps you think you could perform; leave blank if unsure.'
-                : 'Record the hold duration in seconds. Leave repetitions in reserve blank for timed sets.'}
-            </Text>
-            {previous && (
-              <View style={ui.card}>
-                <Text style={ui.label}>Previous session · {previous.date}</Text>
-                {previous.sets.map((set, i) => (
-                  <Text key={i} style={ui.caption}>
-                    {i + 1}. {describeTrainingSet(set, previous.mode)}
-                  </Text>
-                ))}
-                {previous.mode === mode && (
-                  <Pressable accessibilityRole="button" style={ui.secondary} onPress={() => {
-                    setRows(previous.sets.map((set) => ({
-                      weight: String(set.weightKg), amount: String(set.amount),
-                      rir: set.rir === null ? '' : String(set.rir),
-                    })));
-                    setError('');
-                  }}>
-                    <Text style={ui.secondaryText}>Copy previous session</Text>
+            <Text style={s.hint}>Enter one set to start. Leave unused rows blank. Use 0 for bodyweight.</Text>
+            {tips && <Text style={ui.body}>
+              Record the total added weight, including both dumbbells if using two. Tap Working to mark a warm-up. Warm-ups stay in history and are excluded from working totals.
+              {mode === 'reps' ? ' Reserve means how many more controlled reps you could have done. Leave it blank if unsure.' : ' Enter the time in seconds for each hold.'}
+            </Text>}
+            {existing && existing.mode !== plannedMode && <Text style={s.hint}>
+              Today’s saved sets use {mode === 'seconds' ? 'seconds' : 'repetitions'}. The saved unit stays the same when the plan changes.
+            </Text>}
+            {previous && <View style={s.previous}>
+              <Text style={s.name}>Previous session · {previous.date}</Text>
+              {!!previous.notes && <Text style={ui.body}>{previous.notes}</Text>}
+              {previous.mode === mode && <Pressable accessibilityRole="button" disabled={saving} onPress={() => rows.some(hasInput) ? setConfirm('replace') : copyPrevious()}>
+                <Text style={ui.link}>Copy previous session</Text>
+              </Pressable>}
+            </View>}
+            {rows.map((row, index) => (
+              <View key={index} style={s.panel}>
+                <View style={s.line}>
+                  <Text style={s.name}>Set {index + 1}</Text>
+                  <Pressable accessibilityRole="button" accessibilityLabel={`Set ${index + 1} type: ${row.kind === 'warmup' ? 'warm-up' : 'working'}`}
+                    disabled={saving} style={[s.type, row.kind === 'warmup' && { backgroundColor: '#fceccd' }]}
+                    onPress={() => update(index, { kind: row.kind === 'warmup' ? 'working' : 'warmup' })}>
+                    <Text style={ui.chipText}>{row.kind === 'warmup' ? 'Warm-up' : 'Working'} ↕</Text>
+                  </Pressable>
+                  <View style={{ flex: 1 }} />
+                  {rows.length > 1 && <Pressable accessibilityRole="button" accessibilityLabel={`Remove set ${index + 1}`} style={s.action}
+                    disabled={saving} onPress={() => changeRows(rows.filter((_, i) => i !== index))}>
+                    <Feather name="minus-circle" size={20} color="#677361" />
+                  </Pressable>}
+                </View>
+                {previous?.mode === mode && previous.sets[index] && (
+                  <Text style={s.hint}>Last time · {describeTrainingSet(previous.sets[index], mode, unit)}</Text>
+                )}
+                <View style={s.line}>
+                  <View style={s.field}>
+                    <Text style={s.hint}>Weight · {unit}</Text>
+                    <TextInput accessibilityLabel={`Set ${index + 1} weight ${unit}`} style={s.input} keyboardType="decimal-pad"
+                      placeholder="0" value={row.weight} editable={!saving}
+                      onChangeText={weight => update(index, { weight, originalKg: undefined })} />
+                  </View>
+                  <View style={s.field}>
+                    <Text style={s.hint}>{mode === 'reps' ? 'Reps' : 'Hold · sec'}</Text>
+                    <TextInput accessibilityLabel={`Set ${index + 1} ${amountLabel}`} style={s.input} keyboardType="number-pad"
+                      value={row.amount} editable={!saving} placeholder="—" onChangeText={amount => update(index, { amount })} />
+                  </View>
+                  {mode === 'reps' && <View style={s.field}>
+                    <Text style={s.hint}>Reserve · 0–5</Text>
+                    <TextInput accessibilityLabel={`Set ${index + 1} reps in reserve`} style={s.input} keyboardType="number-pad"
+                      value={row.rir} editable={!saving} placeholder="—" onChangeText={rir => update(index, { rir })} />
+                  </View>}
+                </View>
+                {index > 0 && !hasInput(row) && !!rows[index - 1].amount && (
+                  <Pressable accessibilityRole="button" disabled={saving} onPress={() => update(index, { ...rows[index - 1], kind: row.kind, rir: '' })}>
+                    <Text style={ui.link}>Repeat set {index}</Text>
                   </Pressable>
                 )}
               </View>
-            )}
-            {existing && existing.mode !== plannedMode && <Text style={ui.caption}>
-              Today’s saved sets use {mode === 'seconds' ? 'seconds' : 'repetitions'}. To switch units, delete today’s entry before starting a new log. Existing values are never converted automatically.
-            </Text>}
-            <RestTimer guidance={exercise.rest} />
-            <Text style={ui.label}>Today’s working sets</Text>
-            {rows.map((row, index) => (
-              <View key={index} style={ui.card}>
-                <View style={ui.row}>
-                  <Text style={[ui.label, { flex: 1 }]}>Set {index + 1}</Text>
-                  {rows.length > 1 && (
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel={`Remove set ${index + 1}`}
-                      onPress={() => setRows((current) => current.filter((_, i) => i !== index))}
-                    >
-                      <Text style={ui.link}>Remove</Text>
-                    </Pressable>
-                  )}
-                </View>
-                <View style={ui.row}>
-                  <View style={{ flex: 1 }}>
-                    <Text style={ui.caption}>Weight · kg</Text>
-                    <TextInput
-                      accessibilityLabel={`Set ${index + 1} weight kg`}
-                      style={ui.input}
-                      keyboardType="decimal-pad"
-                      placeholder="0"
-                      value={row.weight}
-                      onChangeText={(value) => update(index, 'weight', value)}
-                    />
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Text style={ui.caption}>{mode === 'seconds' ? 'Hold · sec' : 'Reps'}</Text>
-                    <TextInput
-                      accessibilityLabel={`Set ${index + 1} ${mode === 'seconds' ? 'seconds' : 'reps'}`}
-                      style={ui.input}
-                      keyboardType="number-pad"
-                      value={row.amount}
-                      onChangeText={(value) => update(index, 'amount', value)}
-                    />
-                  </View>
-                  {mode === 'reps' && (
-                    <View style={{ flex: 1 }}>
-                      <Text style={ui.caption}>Reserve · 0–5</Text>
-                      <TextInput
-                        accessibilityLabel={`Set ${index + 1} reps in reserve`}
-                        style={ui.input}
-                        keyboardType="number-pad"
-                        placeholder="Optional"
-                        value={row.rir}
-                        onChangeText={(value) => update(index, 'rir', value)}
-                      />
-                    </View>
-                  )}
-                </View>
-              </View>
             ))}
-            {rows.length < 10 && (
-              <Pressable
-                accessibilityRole="button"
-                style={ui.secondary}
-                onPress={() =>
-                  setRows((current) => [...current, { weight: '', amount: '', rir: '' }])
-                }
-              >
-                <Text style={ui.secondaryText}>Add working set</Text>
-              </Pressable>
-            )}
-            {error ? (
-              <Text accessibilityRole="alert" style={ui.message}>
-                {error}
+            {rows.length < 10 && <Pressable accessibilityRole="button" style={ui.secondary} disabled={saving} onPress={() => changeRows([...rows, emptyRow()])}>
+              <Text style={ui.secondaryText}>Add working set</Text>
+            </Pressable>}
+            <RestTimer guidance={exercise.rest} />
+            <Text style={s.name}>Session notes · optional</Text>
+            <TextInput accessibilityLabel="Exercise session notes" style={[ui.input, { backgroundColor: 'white', minHeight: 80, textAlignVertical: 'top' }]}
+              multiline maxLength={500} placeholder="Equipment, tempo or how the session felt" value={notes}
+              onChangeText={value => { setDirty(true); setNotes(value); }} editable={!saving} />
+            <Text style={s.hint}>{notes.length}/500 · Saved with this exercise and date</Text>
+            {best && <View style={s.best}>
+              <Text style={[ui.eyebrow, { color: '#d9f36a' }]}>PERSONAL BEST · WORKING SETS</Text>
+              <Text style={[s.name, { color: 'white' }]}>
+                {best.heaviest.weightKg > 0
+                  ? `Heaviest · ${displayLoad(best.heaviest.weightKg, unit)} ${unit} × ${best.heaviest.amount} ${amountLabel}`
+                  : `Best set · ${best.longest} ${amountLabel}`}
               </Text>
-            ) : null}
-            <Pressable accessibilityRole="button" style={ui.button} onPress={save}>
-              <Text style={ui.buttonText}>Save working sets</Text>
-            </Pressable>
-            <Text style={ui.label}>Recent training</Text>
-            {history.length ? (
-              history.slice(0, 8).map((log) => (
-                <View key={log.date} style={ui.card}>
-                  <Text style={ui.label}>{log.date}</Text>
-                  {log.sets.map((set, i) => (
-                    <Text key={i} style={ui.caption}>
-                      {i + 1}. {describeTrainingSet(set, log.mode)}
-                    </Text>
-                  ))}
-                </View>
-              ))
-            ) : (
-              <Text style={ui.caption}>Your saved sessions will appear here.</Text>
-            )}
-            {existing && (
-              <Pressable
-                accessibilityRole="button"
-                style={ui.secondary}
-                onPress={() => {
-                  onDelete(exerciseId, date);
-                  onClose();
-                }}
-              >
-                <Text style={ui.secondaryText}>Delete today’s set log</Text>
-              </Pressable>
-            )}
+            </View>}
+            {!!history.length && <Text style={s.name}>Recent training</Text>}
+            {history.slice(0, 8).map(log => <PastSession key={log.date} log={log} unit={unit} />)}
+            {existing && <Pressable accessibilityRole="button" style={ui.secondary} disabled={saving} onPress={() => setConfirm('delete')}>
+              <Text style={s.danger}>{date === getLocalDateKey() ? 'Delete today’s set log' : `Delete set log for ${date}`}</Text>
+            </Pressable>}
           </ScrollView>
+          {error ? <Text accessibilityRole="alert" style={ui.message}>{error}</Text> : null}
+          {confirm ? (
+            <View style={s.panel}>
+              <Text style={s.name}>{confirm === 'delete' ? `Delete this exercise log for ${date}?` : confirm === 'discard' ? 'Discard unsaved changes?' : 'Replace these sets with the previous session?'}</Text>
+              <View style={s.line}>
+                <Pressable style={[s.action, { flex: 1 }]} accessibilityRole="button" onPress={() => setConfirm(null)}><Text style={ui.link}>Cancel</Text></Pressable>
+                <Pressable style={[s.action, { flex: 1 }]} accessibilityRole="button" onPress={() => {
+                  if (confirm === 'discard') onClose();
+                  else if (confirm === 'replace') copyPrevious();
+                  else void save(true);
+                }}><Text style={s.danger}>{confirm === 'delete' ? 'Confirm delete' : confirm === 'discard' ? 'Discard changes' : 'Replace sets'}</Text></Pressable>
+              </View>
+            </View>
+          ) : (
+            <Pressable accessibilityRole="button" style={ui.button} disabled={saving} onPress={() => void save()}>
+              <Text style={ui.buttonText}>{saving ? 'Saving sets…' : 'Save working sets'}</Text>
+            </Pressable>
+          )}
         </KeyboardAvoidingView>
       </SafeAreaView>
     </Modal>
   );
 }
+
+const s = StyleSheet.create({
+  wrap: { flex: 1, padding: 14, gap: 8, width: '100%', maxWidth: 650, alignSelf: 'center' },
+  content: { gap: 10, paddingBottom: 16 },
+  panel: { borderWidth: 1, borderColor: '#e1e7dc', backgroundColor: 'white', padding: 12, borderRadius: 18, gap: 7 },
+  previous: { padding: 14, gap: 4, backgroundColor: '#eaf0df', borderRadius: 16 },
+  best: { padding: 16, backgroundColor: '#19291e', gap: 8, borderRadius: 18 },
+  line: { flexDirection: 'row', alignItems: 'center', gap: 7, flexWrap: 'wrap' },
+  field: { flex: 1, minWidth: 72, gap: 4 },
+  input: { ...ui.input, padding: 8, textAlign: 'center', fontWeight: '700', fontSize: 17, fontVariant: ['tabular-nums'] },
+  name: { color: '#18271b', fontWeight: '800', fontSize: 15 },
+  danger: { color: '#9a352c', fontSize: 14, fontWeight: '700' },
+  hint: { color: '#53624e', lineHeight: 17, fontSize: 12 },
+  action: { minWidth: 44, minHeight: 44, justifyContent: 'center', alignItems: 'center' },
+  type: { paddingHorizontal: 12, minHeight: 44, justifyContent: 'center', borderRadius: 15, backgroundColor: '#edf4df' },
+  chip: { paddingHorizontal: 10, minHeight: 44, justifyContent: 'center', backgroundColor: '#e2ead8', borderRadius: 14 },
+});

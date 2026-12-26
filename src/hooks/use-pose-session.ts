@@ -23,9 +23,12 @@ export function usePoseSession(exercise: SupportedMovement) {
   const live = useRef(false);
   const mounted = useRef(true);
   const lastFrame = useRef(0);
+  const metrics = useRef({ receivedFrames: 0, clearFrames: 0, durationMs: 0, started: 0 });
   const [active, setActive] = useState(false);
   const [feedback, setFeedback] = useState<FormFeedback>(initialPoseFeedback());
   const stop = useCallback((title = 'Camera paused') => {
+    if (metrics.current.started) metrics.current.durationMs += Date.now() - metrics.current.started;
+    metrics.current.started = 0;
     live.current = false;
     engine.current.resetTracking();
     setActive(false);
@@ -36,6 +39,7 @@ export function usePoseSession(exercise: SupportedMovement) {
     });
   }, []);
   const reset = (nextExercise = exercise) => {
+    metrics.current = { receivedFrames: 0, clearFrames: 0, durationMs: 0, started: 0 };
     live.current = false;
     engine.current = new FormSession(nextExercise);
     setActive(false);
@@ -82,6 +86,7 @@ export function usePoseSession(exercise: SupportedMovement) {
     engine.current.restartTracking();
     lastFrame.current = Date.now();
     live.current = true;
+    if (!metrics.current.started) metrics.current.started = Date.now();
     setFeedback({
       ...initialPoseFeedback(engine.current.reps),
       title: 'Waiting for clear tracking',
@@ -92,6 +97,8 @@ export function usePoseSession(exercise: SupportedMovement) {
     if (!mounted.current || !live.current) return;
     lastFrame.current = Date.now();
     const next = engine.current.update(frame);
+    metrics.current.receivedFrames += 1;
+    if (next.status !== 'untracked') metrics.current.clearFrames += 1;
     setFeedback((previous) =>
       JSON.stringify(previous) === JSON.stringify(next) ? previous : next,
     );
@@ -105,5 +112,8 @@ export function usePoseSession(exercise: SupportedMovement) {
     onActiveChange,
     invalidate,
     count: () => engine.current.reps,
+    heartbeat: () => { lastFrame.current = Date.now(); },
+    metrics: () => ({ receivedFrames: metrics.current.receivedFrames, clearFrames: metrics.current.clearFrames,
+      durationSeconds: Math.min(28800, Math.floor((metrics.current.durationMs + (metrics.current.started ? Date.now() - metrics.current.started : 0)) / 1000)) }),
   };
 }

@@ -68,6 +68,8 @@ test('lean muscle onboarding persists and working sets can be saved, updated and
   await page.getByRole('textbox', { name: 'Set 1 reps in reserve', exact: true }).fill('3');
   await page.getByRole('textbox', { name: 'Set 2 weight kg', exact: true }).fill('10');
   await page.getByRole('textbox', { name: 'Set 2 reps', exact: true }).fill('8');
+  await page.getByRole('button', { name: 'Set 1 type: working', exact: true }).click();
+  await page.getByRole('textbox', { name: 'Exercise session notes' }).fill('Bench setting 3; controlled tempo');
   await page.getByRole('button', { name: 'Save working sets', exact: true }).click();
   await expect(page.getByText(/Saved today/)).toBeVisible();
   await page.reload();
@@ -81,6 +83,10 @@ test('lean muscle onboarding persists and working sets can be saved, updated and
   await expect(page.getByRole('textbox', { name: 'Set 1 weight kg', exact: true })).toHaveValue(
     '10',
   );
+  await expect(page.getByRole('textbox', { name: 'Exercise session notes' })).toHaveValue('Bench setting 3; controlled tempo');
+  await expect(page.getByRole('button', { name: 'Set 1 type: warm-up', exact: true })).toBeVisible();
+  await expect(page.getByText('1 working set · 1 warm-up · 8 reps')).toBeVisible();
+  await expect(page.getByText('Added weight × reps · 80 kg')).toBeVisible();
   await page.getByRole('textbox', { name: 'Set 1 reps', exact: true }).fill('10');
   await page.getByRole('button', { name: 'Save working sets', exact: true }).click();
   await page
@@ -95,6 +101,7 @@ test('lean muscle onboarding persists and working sets can be saved, updated and
     scale: 'css',
   });
   await page.getByRole('button', { name: 'Delete today’s set log', exact: true }).click();
+  await page.getByRole('button', { name: 'Confirm delete', exact: true }).click();
   await expect(page.getByText(/Saved today/)).toHaveCount(0);
   expect(errors).toEqual([]);
 });

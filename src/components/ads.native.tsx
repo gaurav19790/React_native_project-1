@@ -346,7 +346,7 @@ export function FreeUserAdBanner({ visible, compact = false }: { visible: boolea
     return () => clearTimeout(retry);
   }, [failed, visible, ready]);
   if (!visible) return null;
-  if (!ready || !sdk || failed) return <RewardedAdControl />;
+  if (!ready || !sdk || failed) return <RewardedAdControl compact={compact} />;
   const Banner = sdk.BannerAd;
   return (
     <View
@@ -367,25 +367,25 @@ export function FreeUserAdBanner({ visible, compact = false }: { visible: boolea
         requestOptions={{ requestNonPersonalizedAdsOnly: true }}
         onAdFailedToLoad={() => setFailed(true)}
       />
-      <RewardedAdControl />
+      <RewardedAdControl compact={compact} />
     </View>
   );
 }
-function RewardedAdControl() {
+function RewardedAdControl({ compact }: { compact: boolean }) {
   const { rewardEligible, rewardUntil, rewardBusy, rewardMessage, requestReward } = useContext(Runtime);
   if (!rewardEligible) return null;
   return (
-    <View style={[ui.card, { marginTop: 12 }]}>
+    <View style={compact ? { paddingHorizontal: 12, paddingVertical: 4, alignItems: 'center' } : [ui.card, { marginTop: 12 }]}>
       {rewardUntil ? (
         <Text accessibilityRole="text" style={ui.body}>
           Ads paused until {new Date(rewardUntil).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}.
         </Text>
       ) : (
         <>
-          <Pressable accessibilityRole="button" disabled={rewardBusy} style={ui.secondary} onPress={requestReward}>
+          <Pressable accessibilityRole="button" accessibilityHint="Optional. Finish the ad to pause banner and interstitial ads for this account on this device." disabled={rewardBusy} style={[ui.secondary, compact && { marginTop: 0, paddingVertical: 8 }]} onPress={requestReward}>
             <Text style={ui.secondaryText}>{rewardBusy ? 'Loading rewarded ad…' : 'Watch an ad · 30 minutes ad-free'}</Text>
           </Pressable>
-          <Text style={ui.caption}>Optional. Complete the ad to pause banner and interstitial ads on this account and device for 30 minutes.</Text>
+          {!compact && <Text style={ui.caption}>Optional. Complete the ad to pause banner and interstitial ads on this account and device for 30 minutes.</Text>}
         </>
       )}
       {rewardMessage ? <Text accessibilityRole="alert" style={ui.message}>{rewardMessage}</Text> : null}

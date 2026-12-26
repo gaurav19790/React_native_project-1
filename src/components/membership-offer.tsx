@@ -26,6 +26,7 @@ import type { StorePlan } from '../lib/store-billing-types';
 import { useSession } from './session-provider';
 import { ui } from './ui';
 import { useMembership } from './membership-provider';
+import { usePolicyLinks } from '../hooks/use-policy-links';
 
 export default function MembershipOffer({
   visible,
@@ -96,8 +97,7 @@ export default function MembershipOffer({
   const currentPrice = prices.find((p) => p.plan === selected);
   const currentStorePlan = storePlans.find((p) => p.plan === selected);
   const native = Platform.OS !== 'web';
-  const privacyUrl = process.env.EXPO_PUBLIC_PRIVACY_POLICY_URL;
-  const termsUrl = process.env.EXPO_PUBLIC_TERMS_URL;
+  const { privacy: privacyUrl, terms: termsUrl } = usePolicyLinks(visible);
   const legalConfigured = Boolean(
     privacyUrl?.startsWith('https://') && termsUrl?.startsWith('https://'),
   );
@@ -274,7 +274,7 @@ export default function MembershipOffer({
           ) : null}
           {native && session && !legalConfigured && !isStoreTestMode && (
             <Text style={ui.caption}>
-              Purchases will be available after the app’s Privacy Policy and Terms are published.
+              Purchases require access to GymCoach’s Privacy Policy and Terms. Check your connection and reopen this screen if the links do not appear.
             </Text>
           )}
           {
@@ -356,8 +356,8 @@ export default function MembershipOffer({
             <Text style={ui.secondaryText}>Continue with Starter — free</Text>
           </Pressable>
           <Text style={ui.caption}>
-            Starter includes workout and meal tracking, the exercise library and saved workouts. AI
-            features are off in this release.{' '}
+            Starter includes workout and meal tracking, the exercise library and saved workouts. Cloud AI
+            is off in this release.{' '}
             {native
               ? 'Store confirmation shows any eligible introductory offer and renewal terms.'
               : 'No free trial is included in this offer.'}{' '}

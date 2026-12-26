@@ -1,6 +1,7 @@
 export type SupportedMovement = 'Squat' | 'Push-up' | 'Biceps curl';
 export type Point = { x: number; y: number; z?: number; visibility: number };
 export type FormSample = {
+  recognition?: { shoulder: Point; hip: Point; knee: Point; ankle: Point; elbow: Point; wrist: Point };
   timestamp: number;
   angle?: number;
   joints: Point[];

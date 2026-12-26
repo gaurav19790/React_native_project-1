@@ -10,6 +10,7 @@ import { router, usePathname } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import {
   Alert,
+  AppState as NativeAppState,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -34,11 +35,13 @@ import ExerciseDetail from '../components/exercise-detail';
 import MembershipOffer from '../components/membership-offer';
 import NewAccountImport from '../components/new-account-import';
 import { CatalogExercise, EXERCISE_MAP, prescriptionLabel, workoutAmount } from '../lib/exercises';
-import { useFitnessStore } from '../hooks/use-fitness-store';
+import { useFitnessData } from '../lib/fitness-context';
 import { buildPlan, type Exercise } from '../lib/planner';
 import WorkingSetLog from '../components/working-set-log';
+import WorkoutDiary from '../components/workout-diary';
+import { saveDiaryChange } from '../lib/diary-save';
 import RepCounter from '../components/rep-counter';
-import { appendCounterSet } from '../lib/rep-counter';
+import { useCounterSave } from '../hooks/use-counter-save';
 import type { SupportedMovement } from '../lib/form-analysis';
 import { saveTrainingLog } from '../lib/training-log';
 import { AdScreenGate, FreeUserAdBanner } from '../components/ads';
@@ -207,6 +210,7 @@ export default function IndexRoute() {
 }
 
 function FitnessApp({ userId }: { userId?: string }) {
+  const saveCounter = useCounterSave();
   const pathname = usePathname();
   const { workoutCompleted } = useWorkoutAds();
   const { setDemo, session } = useSession();
@@ -218,10 +222,11 @@ function FitnessApp({ userId }: { userId?: string }) {
     conflict,
     resolveConflict,
     sync,
-  } = useFitnessStore(userId);
+  } = useFitnessData();
   const [profileDraft, setProfileForm] = useState<UserProfile | null>(null);
   const profileForm = profileDraft ?? state.profile;
   const [now, setNow] = useState(() => new Date());
+  const today = todayKey(now);
   const [tab, setTab] = useState<TabKey>('Today');
   const [selectedDay, setSelectedDay] = useState<number | null>(null);
   const [builderOpen, setBuilderOpen] = useState(false);
@@ -230,6 +235,7 @@ function FitnessApp({ userId }: { userId?: string }) {
   const [exerciseDetail, setExerciseDetail] = useState<CatalogExercise | null>(null);
   const [counterExercise, setCounterExercise] = useState<SupportedMovement | null>(null);
   const [loggingExercise, setLoggingExercise] = useState<Exercise | null>(null);
+  const [diaryOpen, setDiaryOpen] = useState(false);
   const [trainingTipsOpen, setTrainingTipsOpen] = useState(false);
   const [profileSection, setProfileSection] = useState<ProfileSection>('details');
   const [foodEntryOpen, setFoodEntryOpen] = useState(false);
@@ -240,9 +246,25 @@ function FitnessApp({ userId }: { userId?: string }) {
   const [weightEntry, setWeightEntry] = useState('');
 
   useEffect(() => {
-    const timer = setInterval(() => setNow(new Date()), 30_000);
-    return () => clearInterval(timer);
-  }, []);
+    const refresh = () => {
+      const next = new Date();
+      if (todayKey(next) !== today) {
+        setSelectedDay(null);
+        setFocus('All');
+      }
+      setNow(next);
+    };
+    const timer = setInterval(refresh, 30_000);
+    const midnight = setTimeout(refresh, Math.max(0, new Date(`${shiftDateKey(today, 1)}T00:00:00`).getTime() - Date.now()));
+    const foreground = NativeAppState.addEventListener('change', (status) => {
+      if (status === 'active') refresh();
+    });
+    return () => {
+      clearInterval(timer);
+      clearTimeout(midnight);
+      foreground.remove();
+    };
+  }, [today]);
 
   const save = (next: AppState) => {
     persistState(next);
@@ -317,7 +339,6 @@ function FitnessApp({ userId }: { userId?: string }) {
   const proteinConsumed = todayMeals.reduce((sum, meal) => sum + (meal.protein ?? 0), 0);
   const carbsConsumed = todayMeals.reduce((sum, meal) => sum + (meal.carbs ?? 0), 0);
   const fatConsumed = todayMeals.reduce((sum, meal) => sum + (meal.fat ?? 0), 0);
-  const today = todayKey(now);
   const scheduledDayIndex = (() => {
     const weekday = now.toLocaleDateString('en-US', { weekday: 'long' }).toLowerCase();
     const todayIndex = plan.workout.split.findIndex((item) => item.day.toLowerCase() === weekday);
@@ -335,7 +356,10 @@ function FitnessApp({ userId }: { userId?: string }) {
     });
     return nextIndex;
   })();
-  const activeDayIndex = selectedDay === null || selectedDay < 0 ? scheduledDayIndex : selectedDay;
+  const scheduledDay = plan.workout.split[scheduledDayIndex];
+  const activeDayIndex = selectedDay === null || selectedDay < 0 || selectedDay >= plan.workout.split.length
+    ? scheduledDayIndex
+    : selectedDay;
   const activeWorkout = state.savedWorkouts.find((w) => w.id === state.activeWorkoutId);
   const usingCustom = activeWorkout && (selectedDay === null || selectedDay === -2);
   const workoutKey = usingCustom ? `custom:${activeWorkout.id}` : String(activeDayIndex);
@@ -351,7 +375,7 @@ function FitnessApp({ userId }: { userId?: string }) {
           rest: `${e.restSeconds} sec`,
         })),
       }
-    : plan.workout.split[activeDayIndex % plan.workout.split.length];
+    : plan.workout.split[activeDayIndex];
   const doneCount = currentDay.exercises.filter((exercise, index) =>
     state.completedExercises.includes(`${today}:${workoutKey}:${index}:${exercise.name}`),
   ).length;
@@ -451,6 +475,15 @@ function FitnessApp({ userId }: { userId?: string }) {
     Alert.alert('Profile saved', 'Your workout and nutrition targets are updated.');
   };
 
+  const weekStart = shiftDateKey(today, -((now.getDay() + 6) % 7));
+  const thisWeek = (date: string) => date >= weekStart && date <= today;
+  const workoutDaysThisWeek = state.completedWorkoutDays.filter(thisWeek).length;
+  const weighInsThisWeek = state.weighIns.filter((item) => thisWeek(item.date)).length;
+  const openScheduledWorkout = () => {
+    setSelectedDay(null);
+    setFocus('All');
+    setTab('Workout');
+  };
   const renderToday = () => (
     <>
       <Header
@@ -517,27 +550,29 @@ function FitnessApp({ userId }: { userId?: string }) {
       </Card>
       <View style={styles.sectionHeading}>
         <Text style={styles.sectionTitle}>
-          {plan.workout.split.some(
-            (day) => day.day === now.toLocaleDateString('en-US', { weekday: 'long' }),
-          )
-            ? 'Today’s workout'
-            : 'Next workout · rest day today'}
+          {activeWorkout
+            ? 'Your active workout'
+            : scheduledDay.day === now.toLocaleDateString('en-US', { weekday: 'long' })
+              ? 'Today’s workout'
+              : 'Next workout · rest day today'}
         </Text>
-        <Pressable onPress={() => setTab('Workout')}>
+        <Pressable accessibilityRole="button" onPress={openScheduledWorkout}>
           <Text style={styles.textLink}>See plan</Text>
         </Pressable>
       </View>
       <Pressable
-        onPress={() => setTab('Workout')}
+        onPress={openScheduledWorkout}
         style={({ pressed }) => [styles.workoutCard, pressed && styles.pressed]}
       >
         <View style={styles.workoutIcon}>
           <Text style={styles.workoutIconText}>↗</Text>
         </View>
         <View style={styles.flexOne}>
-          <Text style={styles.cardTitle}>{currentDay.focus}</Text>
+          <Text style={styles.cardTitle}>{activeWorkout?.title ?? scheduledDay.focus}</Text>
           <Text style={styles.cardHint}>
-            {currentDay.exercises.length} exercises · {profile.sessionDurationMinutes} min
+            {activeWorkout
+              ? `${activeWorkout.entries.length} ${activeWorkout.entries.length === 1 ? 'exercise' : 'exercises'}`
+              : `${scheduledDay.day} · ${scheduledDay.exercises.length} exercises · ${scheduledDay.estimatedMinutes} min`}
           </Text>
         </View>
         <Text style={styles.arrow}>›</Text>
@@ -565,17 +600,17 @@ function FitnessApp({ userId }: { userId?: string }) {
         <Text style={styles.sectionTitle}>This week</Text>
       </View>
       <Card>
-        <View style={styles.rowBetween}>
-          <Text style={styles.cardTitle}>
-            {state.completedExercises.length} exercises completed
-          </Text>
-          <Text style={styles.cardHint}>{state.weighIns.length} weigh-ins logged</Text>
-        </View>
+        <Text style={styles.cardTitle}>
+          {workoutDaysThisWeek} / {plan.workout.split.length} workout days completed
+        </Text>
         <ProgressBar
-          value={state.completedExercises.length}
-          max={Math.max(1, profile.workoutDaysPerWeek * 4)}
+          value={workoutDaysThisWeek}
+          max={plan.workout.split.length}
           color={COLORS.green}
         />
+        <Text style={styles.cardHint}>
+          {weighInsThisWeek} {weighInsThisWeek === 1 ? 'weigh-in' : 'weigh-ins'} since Monday
+        </Text>
       </Card>
       <Pressable
         onPress={() => setTab('Challenge')}
@@ -601,16 +636,28 @@ function FitnessApp({ userId }: { userId?: string }) {
     </>
   );
 
+  const diaryButton = (
+    <Pressable accessibilityRole="button" accessibilityLabel="Open workout diary" onPress={() => setDiaryOpen(true)}
+      style={({ pressed }) => [styles.rowBetween, { minHeight: 46, paddingHorizontal: 14, borderRadius: 14, backgroundColor: pressed ? '#293d28' : '#19291e' }]}>
+      <Feather name="book-open" color={COLORS.lime} size={18} />
+      <Text style={{ flex: 1, marginLeft: 10, color: COLORS.white, fontSize: 14, fontWeight: '700' }}>Workout diary</Text>
+      <Text style={{ color: COLORS.lime, fontWeight: '700', fontSize: 12 }}>
+        {state.trainingLogs.some(log => log.date === today) ? 'Review today' : '+ Log exercise'}
+      </Text>
+      <Feather name="chevron-right" color={COLORS.lime} size={16} />
+    </Pressable>
+  );
   const renderWorkout = () => {
     const day = currentDay;
     const filtered = day.exercises
       .map((exercise, index) => ({ exercise, index }))
       .filter(({ exercise }) => {
         if (focus === 'All') return true;
-        const label = `${day.focus} ${exercise.name}`.toLowerCase();
+        const primary = EXERCISE_MAP.get(exercise.exerciseId ?? '')?.primaryMuscles ?? [];
+        const label = [exercise.name, ...primary].join(' ').toLowerCase();
         if (focus === 'Push') return /chest|tricep|shoulder|press|push|fly/i.test(label);
         if (focus === 'Pull') return /back|bicep|curl|row|pulldown|deadlift/i.test(label);
-        return /leg|squat|lunge|calf|plank|abs|treadmill/i.test(label);
+        return /leg|squat|lunge|calf|calves|quad|hamstring|glute|adductor|abductor|treadmill/i.test(label);
       });
     return (
       <>
@@ -647,6 +694,7 @@ function FitnessApp({ userId }: { userId?: string }) {
           </Text>
           <Text style={[styles.titleLarge, { fontSize: 22, lineHeight: 27 }]}>{day.focus}</Text>
         </Card>
+        {diaryButton}
         <View
           accessibilityLabel="Workout tools"
           style={{ flexDirection: 'row', gap: 8, marginVertical: 10 }}
@@ -661,10 +709,10 @@ function FitnessApp({ userId }: { userId?: string }) {
             ...(RELEASE_FEATURES.formGuidance
               ? [
                   {
-                    label: 'Form check',
+                    label: 'Form studio',
                     name: 'Check my form',
                     icon: 'camera' as const,
-                    action: () => router.push('/form-checker'),
+                    action: () => router.push('./form-studio'),
                   },
                   {
                     label: 'Push-ups',
@@ -893,6 +941,7 @@ function FitnessApp({ userId }: { userId?: string }) {
     return (
       <>
         <Header eyebrow="YOUR JOURNEY" title="Progress" />
+        {diaryButton}
         <ProgressInsights state={state} today={today} onUpgrade={() => setOfferOpen(true)} />
         <Card style={styles.progressHero}>
           <Text style={styles.eyebrow}>CURRENT WEIGHT</Text>
@@ -1485,6 +1534,7 @@ function FitnessApp({ userId }: { userId?: string }) {
           !offerOpen &&
           !exerciseDetail &&
           !loggingExercise &&
+          !diaryOpen &&
           !counterExercise &&
           !foodEntryOpen &&
           !onboardingPreviewOpen &&
@@ -1530,24 +1580,26 @@ function FitnessApp({ userId }: { userId?: string }) {
       {counterExercise && <RepCounter
         initialExercise={counterExercise}
         onClose={() => setCounterExercise(null)}
-        onSave={(draft) => persistState(current => ({ ...current,
-          trainingLogs: appendCounterSet(current.trainingLogs, draft),
-        }))}
+        onSave={saveCounter}
       />}
       <ExerciseDetail exercise={exerciseDetail} onClose={() => setExerciseDetail(null)} />
+      {diaryOpen && !loggingExercise && (
+        <WorkoutDiary today={today} logs={state.trainingLogs}
+          onClose={() => setDiaryOpen(false)} onLog={setLoggingExercise} />
+      )}
       {loggingExercise && (
         <WorkingSetLog
           exercise={loggingExercise}
           logs={state.trainingLogs}
           onClose={() => setLoggingExercise(null)}
           onSave={(log) =>
-            persistState((current) => ({
+            saveDiaryChange(persistState, (current) => ({
               ...current,
               trainingLogs: saveTrainingLog(current.trainingLogs, log),
             }))
           }
           onDelete={(exerciseId, date) =>
-            persistState((current) => ({
+            saveDiaryChange(persistState, (current) => ({
               ...current,
               trainingLogs: current.trainingLogs.filter(
                 (log) => !(log.exerciseId === exerciseId && log.date === date),
@@ -1600,6 +1652,7 @@ function FitnessApp({ userId }: { userId?: string }) {
             !offerOpen &&
             !exerciseDetail &&
             !loggingExercise &&
+            !diaryOpen &&
             !counterExercise &&
             !foodEntryOpen &&
             !conflict

@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { randomUUID } from 'expo-crypto';
 import { Modal, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { Image } from 'expo-image';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -10,6 +11,7 @@ import { EXERCISE_MAP, exerciseImage } from '../lib/exercises';
 import LivePosePanel from './live-pose-panel';
 import { ui } from './ui';
 import ExercisePicker from './exercise-picker';
+import { MovementRecognizer } from '../lib/movement-recognition';
 
 export default function RepCounter({
   initialExercise,
@@ -17,7 +19,7 @@ export default function RepCounter({
   onClose,
 }: {
   initialExercise: SupportedMovement;
-  onSave: (draft: CounterSet) => void;
+  onSave: (draft: CounterSet) => void | Promise<void>;
   onClose: () => void;
 }) {
   const [exercise, setExercise] = useState(initialExercise);
@@ -28,41 +30,54 @@ export default function RepCounter({
   const [reps, setReps] = useState('');
   const [weight, setWeight] = useState('');
   const [saved, setSaved] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [independentlyCounted, setIndependentlyCounted] = useState(false);
+  const [detecting, setDetecting] = useState(false);
+  const [suggested, setSuggested] = useState<SupportedMovement | null>(null);
+  const recognizer = useRef(new MovementRecognizer());
   const [message, setMessage] = useState('');
   const [discard, setDiscard] = useState<'close' | 'reset' | null>(null);
   const locked = useRef(false);
+  const sessionId = useRef(randomUUID());
   const pose = usePoseSession(exercise);
   const movement = COUNTER_MOVEMENTS[exercise];
   const hasDraft = !saved && (pose.feedback.reps > 0 || reps.trim() !== '');
-  const chooseLocked = hasDraft || review;
+  const chooseLocked = hasDraft || review || saving;
   const reset = () => {
+    if (saving) return;
+    sessionId.current = randomUUID();
     pose.reset();
     setReview(false);
     setReps('');
     setWeight('');
     setSaved(false);
+    setIndependentlyCounted(false);
+    setDetecting(false); setSuggested(null); recognizer.current.reset();
     setMessage('');
     setDiscard(null);
     setDate(getLocalDateKey());
     locked.current = false;
   };
   const close = () => {
+    if (saving) return;
     pose.stop();
     if (hasDraft) setDiscard('close');
     else onClose();
   };
   const finish = () => {
+    if (detecting || saving) return;
     const count = pose.count();
     pose.stop('Set finished');
     setReview(true);
     setReps(count > 0 ? String(count) : '');
     setMessage('');
   };
-  const save = () => {
+  const save = async () => {
     if (locked.current || saved) return;
     locked.current = true;
+    setSaving(true);
     try {
-      onSave({ exercise, reps, weight, date });
+      await onSave({ exercise, reps, weight, date, sessionId: sessionId.current, trackedReps: pose.count(), independentlyCounted, ...pose.metrics() });
       setSaved(true);
       setMessage(
         'Set added to today’s workout log. Account sync status is shown on the main screen.',
@@ -70,6 +85,8 @@ export default function RepCounter({
     } catch (error) {
       locked.current = false;
       setMessage(error instanceof Error ? error.message : 'Could not add this set. Please retry.');
+    } finally {
+      setSaving(false);
     }
   };
   return (
@@ -120,7 +137,7 @@ export default function RepCounter({
                 value={exercise}
                 options={Object.keys(COUNTER_MOVEMENTS) as SupportedMovement[]}
                 disabled={chooseLocked}
-                onOpen={() => pose.stop()}
+                onOpen={() => { pose.stop(); setDetecting(false); setSuggested(null); recognizer.current.reset(); }}
                 onChange={(value) => {
                   pose.reset(value);
                   setExercise(value);
@@ -129,6 +146,14 @@ export default function RepCounter({
                   setDate(getLocalDateKey());
                 }}
               />
+              {!review && <Pressable accessibilityRole="button" accessibilityLabel={detecting ? 'Cancel exercise suggestion' : 'Suggest my exercise'} disabled={chooseLocked} style={ui.secondary} onPress={() => { pose.reset(); recognizer.current.reset(); setSuggested(null); setDetecting(v => !v); }}><Text style={ui.secondaryText}>{detecting ? 'Cancel exercise suggestion' : 'Suggest my exercise'}</Text></Pressable>}
+              {detecting && <View style={ui.card}>
+                <Text style={ui.title}>Experimental movement suggestion</Text>
+                <Text style={ui.body}>Start the camera and rehearse a comfortable movement. Suggestions cover only squat, standard push-up and single-arm biceps curl. Counting stays paused until you confirm, then start a fresh set.</Text>
+                <Text style={ui.message}>{suggested ? `Possible exercise: ${suggested}` : 'Waiting for a clear movement; choose manually if unsure.'}</Text>
+                {!!suggested && <Pressable accessibilityRole="button" accessibilityLabel={`Use suggested ${suggested}`} disabled={!pose.active} style={ui.button} onPress={() => { const next = suggested; pose.stop(); pose.reset(next); setExercise(next); setDetecting(false); setSuggested(null); recognizer.current.reset(); sessionId.current = randomUUID(); }}><Text style={ui.buttonText}>Use {suggested} · then start a fresh set</Text></Pressable>}
+                <Text style={ui.caption}>A pose heuristic may confuse similar movements and does not identify equipment or certify technique. Other exercises require manual selection.</Text>
+              </View>}
               {chooseLocked && (
                 <Text style={ui.caption}>
                   Finish or reset this set before changing exercise or side.
@@ -144,6 +169,7 @@ export default function RepCounter({
                     disabled={chooseLocked}
                     onPress={() => {
                       pose.reset();
+                      recognizer.current.reset(); setSuggested(null);
                       setSide(value);
                     }}
                     style={[ui.chip, side === value && ui.chipActive]}
@@ -162,9 +188,9 @@ export default function RepCounter({
                   side={side}
                   active={pose.active}
                   counter={pose.feedback.reps}
-                  onActiveChange={pose.onActiveChange}
-                  onSample={pose.sample}
-                  onTrackingLost={pose.invalidate}
+                  onActiveChange={(value) => { if (!value) { recognizer.current.reset(); setSuggested(null); } pose.onActiveChange(value); }}
+                  onSample={(frame) => { if (detecting) { pose.heartbeat(); setSuggested(recognizer.current.update(frame)); } else pose.sample(frame); }}
+                  onTrackingLost={(text) => { recognizer.current.reset(); setSuggested(null); pose.invalidate(text); }}
                   onUnavailable={pose.stop}
                 />
               )}
@@ -212,7 +238,7 @@ export default function RepCounter({
                       </Text>
                     ))}
                   </View>
-                  <Pressable accessibilityRole="button" style={ui.button} onPress={finish}>
+                  <Pressable accessibilityRole="button" style={[ui.button, detecting && { opacity: 0.5 }]} disabled={detecting || saving} onPress={finish}>
                     <Text style={ui.buttonText}>Finish set & review</Text>
                   </Pressable>
                   <Text style={ui.caption}>
@@ -240,7 +266,7 @@ export default function RepCounter({
                     keyboardType="number-pad"
                     value={reps}
                     onChangeText={setReps}
-                    editable={!saved}
+                    editable={!saved && !saving}
                     style={ui.input}
                   />
                   <Text style={ui.label}>Actual external load · kg (optional)</Text>
@@ -249,7 +275,7 @@ export default function RepCounter({
                     keyboardType="decimal-pad"
                     value={weight}
                     onChangeText={setWeight}
-                    editable={!saved}
+                    editable={!saved && !saving}
                     style={ui.input}
                     placeholder="0 for bodyweight / unloaded"
                     placeholderTextColor="#717a70"
@@ -258,13 +284,16 @@ export default function RepCounter({
                     Today · {date}. Appends one set to this exercise’s existing daily log. The log
                     supports up to 10 sets per exercise/day.
                   </Text>
+                  <Pressable accessibilityRole="checkbox" accessibilityLabel="I counted these reps independently" accessibilityState={{ checked: independentlyCounted }} disabled={saved || saving} onPress={() => setIndependentlyCounted(v => !v)}>
+                    <Text style={ui.body}>{independentlyCounted ? '☑' : '☐'} I counted these reps independently. Compare my count with the camera estimate in Form Studio.</Text>
+                  </Pressable>
                   <Pressable
                     accessibilityRole="button"
                     style={[ui.button, saved && { opacity: 0.5 }]}
-                    disabled={saved}
+                    disabled={saved || saving}
                     onPress={save}
                   >
-                    <Text style={ui.buttonText}>{saved ? 'Set added' : 'Save reviewed set'}</Text>
+                    <Text style={ui.buttonText}>{saved ? 'Set added' : saving ? 'Saving…' : 'Save reviewed set'}</Text>
                   </Pressable>
                 </View>
               )}

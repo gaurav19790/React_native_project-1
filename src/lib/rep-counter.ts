@@ -26,6 +26,12 @@ export const COUNTER_MOVEMENTS: Record<
   },
 };
 export type CounterSet = {
+  sessionId?: string;
+  trackedReps?: number;
+  independentlyCounted?: boolean;
+  receivedFrames?: number;
+  clearFrames?: number;
+  durationSeconds?: number;
   exercise: SupportedMovement;
   reps: string;
   weight: string;
@@ -47,6 +53,7 @@ export function appendCounterSet(logs: TrainingLog[], draft: CounterSet, now = n
   if (existing && existing.sets.length >= 10)
     throw new Error('Today already has 10 sets. Review them in the set logger.');
   return saveTrainingLog(logs, {
+    ...existing,
     exerciseId: movement.id,
     exerciseName: movement.name,
     date: draft.date,

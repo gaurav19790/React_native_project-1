@@ -3,7 +3,7 @@
     "name": "GymCoach",
     "slug": "GymCoachPro",
     "scheme": "fitform",
-    "version": "1.0.7",
+    "version": "1.0.8",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "plugins": [
@@ -60,6 +60,7 @@
     },
     "android": {
       "package": "com.gaurav19790.gymcoach",
+      "versionCode": 11,
       "blockedPermissions": [
         "android.permission.READ_EXTERNAL_STORAGE",
         "android.permission.WRITE_EXTERNAL_STORAGE",

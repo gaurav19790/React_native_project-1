@@ -1,8 +1,12 @@
 import { AI_ENABLED, AI_DISABLED_MESSAGE } from '../lib/capabilities';
 import ReportAI from './report-ai';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { randomUUID } from 'expo-crypto';
 import { usePoseSession } from '../hooks/use-pose-session';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useFitnessData } from '../lib/fitness-context';
+import { DiaryUnavailableError, saveDiaryChange } from '../lib/diary-save';
+import { addFormHistory } from '../lib/form-history';
 import { StatusBar } from 'expo-status-bar';
 import { ActivityIndicator, Linking, Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -88,11 +92,16 @@ const guides = {
 
 export default function FormCoachScreen() {
   const { session } = useSession();
-  const [exercise, setExercise] = useState<GuideMovement>('Squat');
+  const params = useLocalSearchParams<{ exercise?: string }>();
+  const { save } = useFitnessData();
+  const historyId = useRef(randomUUID());
+  const historySaving = useRef(false);
+  const [practiceSaved, setPracticeSaved] = useState(false);
+  const [exercise, setExercise] = useState<GuideMovement>(params.exercise === 'Push-up' ? 'Push-up' : 'Squat');
   const [guideOpen, setGuideOpen] = useState(false);
   const [experience, setExperience] = useState<'beginner' | 'intermediate'>('beginner');
   const [side, setSide] = useState<'left' | 'right'>('left');
-  const { active, feedback, stop, reset, sample, onActiveChange, invalidate } =
+  const { active, feedback, stop, reset, sample, onActiveChange, invalidate, metrics, count } =
     usePoseSession(exercise);
   const [photo, setPhoto] = useState<ReviewPhoto | null>(null);
   const [consent, setConsent] = useState(false);
@@ -102,11 +111,32 @@ export default function FormCoachScreen() {
   const guide = guides[exercise];
   const reference = EXERCISE_MAP.get(guide.id)!;
   const changeExercise = (next: GuideMovement) => {
+    historyId.current = randomUUID();
+    setPracticeSaved(false);
     stop();
     reset(next);
     setExercise(next);
     setPhotoFeedback(null);
     setMessage('');
+  };
+  const savePractice = async () => {
+    if (historySaving.current || practiceSaved || metrics().receivedFrames === 0) return;
+    historySaving.current = true;
+    stop('Practice finished');
+    const id = historyId.current;
+    try {
+      await saveDiaryChange(save, current => ({ ...current, formHistory: addFormHistory(current.formHistory, {
+        id, exerciseId: guide.id, createdAt: new Date().toISOString(), source: 'on-device',
+        trackedReps: count(), reviewedReps: count(), independentlyCounted: false, ...metrics(), formScore: null,
+      }) }));
+      if (historyId.current !== id) return;
+      setPracticeSaved(true);
+      setMessage('Practice summary saved in Form Studio. No media or form score was saved.');
+    } catch (error) {
+      if (historyId.current === id)
+        setMessage(error instanceof DiaryUnavailableError ? error.message :
+          'Device save failed. Keep this screen open and retry.');
+    } finally { historySaving.current = false; }
   };
   const reviewPhoto = async () => {
     if (!AI_ENABLED) {
@@ -166,6 +196,7 @@ export default function FormCoachScreen() {
         </Pressable>
         <Text style={ui.eyebrow}>GYMCOACH / LEARN YOUR MOVEMENT</Text>
         <Text style={[ui.title, { fontSize: 28 }]}>Understand your form.</Text>
+        <Pressable accessibilityRole="button" onPress={() => { stop(); router.push('./form-studio'); }} style={ui.secondary}><Text style={ui.secondaryText}>25 exercise entries · practice history</Text></Pressable>
         <Text style={ui.caption}>
           Side view · full body visible. Camera cues cannot certify technique.
         </Text>
@@ -187,6 +218,7 @@ export default function FormCoachScreen() {
               onPress={() => {
                 stop();
                 reset();
+                historyId.current = randomUUID(); setPracticeSaved(false);
                 setSide(s);
               }}
             >
@@ -202,7 +234,16 @@ export default function FormCoachScreen() {
           exercise={exercise}
           side={side}
           active={active}
-          onActiveChange={onActiveChange}
+          onActiveChange={(value) => {
+            if (value && historySaving.current) return;
+            if (value && practiceSaved) {
+              reset();
+              historyId.current = randomUUID();
+              setPracticeSaved(false);
+              setMessage('');
+            }
+            onActiveChange(value);
+          }}
           onSample={sample}
           onTrackingLost={invalidate}
           onUnavailable={(text) => stop(text)}
@@ -233,6 +274,7 @@ export default function FormCoachScreen() {
             onPress={() => {
               stop();
               reset();
+              historyId.current = randomUUID(); setPracticeSaved(false);
             }}
           >
             <Text style={ui.link}>Reset practice session</Text>
@@ -247,6 +289,7 @@ export default function FormCoachScreen() {
             </Text>
           </Pressable>
         </View>
+        <Pressable accessibilityRole="button" accessibilityLabel="Save practice summary" disabled={practiceSaved || metrics().receivedFrames === 0} onPress={() => void savePractice()} style={[ui.secondary, (practiceSaved || metrics().receivedFrames === 0) && { opacity: 0.5 }]}><Text style={ui.secondaryText}>{practiceSaved ? 'Practice saved' : 'Save practice summary'}</Text></Pressable>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Technique guide & photos"

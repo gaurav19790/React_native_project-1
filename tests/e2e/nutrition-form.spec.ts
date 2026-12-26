@@ -97,6 +97,8 @@ test('form guide explains corrections and never fabricates a live score on web',
 }, testInfo) => {
   await page.getByRole('tab', { name: 'Workout' }).click();
   await page.getByRole('button', { name: 'Check my form', exact: true }).click();
+  await page.getByRole('button', { name: 'Learn Squat', exact: true }).click();
+  await page.getByRole('button', { name: 'Open live technique cues', exact: true }).click();
   await expect(page.getByText('Understand your form.', { exact: true })).toBeVisible();
   await expect(page.getByText('No live assessment yet', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Choose exercise', exact: true }).click();

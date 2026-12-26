@@ -1,6 +1,8 @@
 import type { AppState } from '../data/default-profile';
 import { restoreFormHistory } from './form-history';
-import { restoreTrainingLogs } from './training-log';
+import { restoreTrainingLogs, trainingKey } from './training-log';
+import { restoreWorkoutSessions } from './workout-session';
+import { savedMealSchema } from './nutrition';
 
 type Update = (current: AppState) => AppState;
 type Save = (update: Update) => Promise<void> | undefined;
@@ -45,7 +47,15 @@ export async function saveDiaryChange(save: Save, update: Update): Promise<void>
         ...current,
         trainingLogs: undoRecords(
           before.trainingLogs, written.trainingLogs, current.trainingLogs,
-          (row) => `${row.date}:${row.exerciseId}`, restoreTrainingLogs,
+          trainingKey, restoreTrainingLogs,
+        ),
+        workoutSessions: undoRecords(
+          before.workoutSessions, written.workoutSessions, current.workoutSessions,
+          (row) => row.id, restoreWorkoutSessions,
+        ),
+        savedMeals: undoRecords(
+          before.savedMeals, written.savedMeals, current.savedMeals,
+          row => row.id, rows => rows.filter(row => savedMealSchema.safeParse(row).success),
         ),
         formHistory: undoRecords(
           before.formHistory ?? [], written.formHistory ?? [], current.formHistory ?? [],

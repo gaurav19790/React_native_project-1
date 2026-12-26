@@ -7,7 +7,7 @@ import { getLocalDateKey } from '../data/default-profile';
 import { usePoseSession } from '../hooks/use-pose-session';
 import type { SupportedMovement } from '../lib/form-analysis';
 import { COUNTER_MOVEMENTS, type CounterSet } from '../lib/rep-counter';
-import { EXERCISE_MAP, exerciseImage } from '../lib/exercises';
+import { EXERCISES, EXERCISE_MAP, exerciseImage, searchExercises } from '../lib/exercises';
 import LivePosePanel from './live-pose-panel';
 import { ui } from './ui';
 import ExercisePicker from './exercise-picker';
@@ -18,11 +18,14 @@ export default function RepCounter({
   onSave,
   onClose,
 }: {
-  initialExercise: SupportedMovement;
+  initialExercise?: SupportedMovement;
   onSave: (draft: CounterSet) => void | Promise<void>;
   onClose: () => void;
 }) {
-  const [exercise, setExercise] = useState(initialExercise);
+  const [exercise, setExercise] = useState<SupportedMovement>(initialExercise ?? 'Squat');
+  const [automatic, setAutomatic] = useState(!initialExercise);
+  const [catalogId, setCatalogId] = useState('');
+  const [query, setQuery] = useState('');
   const [side, setSide] = useState<'left' | 'right'>('left');
   const [date, setDate] = useState(getLocalDateKey);
   const [helpOpen, setHelpOpen] = useState(false);
@@ -39,7 +42,7 @@ export default function RepCounter({
   const [discard, setDiscard] = useState<'close' | 'reset' | null>(null);
   const locked = useRef(false);
   const sessionId = useRef(randomUUID());
-  const pose = usePoseSession(exercise);
+  const pose = usePoseSession(exercise, automatic);
   const movement = COUNTER_MOVEMENTS[exercise];
   const hasDraft = !saved && (pose.feedback.reps > 0 || reps.trim() !== '');
   const chooseLocked = hasDraft || review || saving;
@@ -47,6 +50,8 @@ export default function RepCounter({
     if (saving) return;
     sessionId.current = randomUUID();
     pose.reset();
+    setCatalogId('');
+    setQuery('');
     setReview(false);
     setReps('');
     setWeight('');
@@ -67,6 +72,8 @@ export default function RepCounter({
   const finish = () => {
     if (detecting || saving) return;
     const count = pose.count();
+    const suggestion = pose.suggestion();
+    if (automatic && suggestion) setCatalogId(COUNTER_MOVEMENTS[suggestion].id);
     pose.stop('Set finished');
     setReview(true);
     setReps(count > 0 ? String(count) : '');
@@ -77,7 +84,9 @@ export default function RepCounter({
     locked.current = true;
     setSaving(true);
     try {
-      await onSave({ exercise, reps, weight, date, sessionId: sessionId.current, trackedReps: pose.count(), independentlyCounted, ...pose.metrics() });
+      if (automatic && !catalogId) throw new Error('Choose the exercise you performed before saving.');
+      await onSave({ exercise, catalogId: automatic ? catalogId : undefined, reps, weight, date,
+        sessionId: sessionId.current, trackedReps: pose.count(), independentlyCounted, ...pose.metrics() });
       setSaved(true);
       setMessage(
         'Set added to today’s workout log. Account sync status is shown on the main screen.',
@@ -110,7 +119,7 @@ export default function RepCounter({
             </Pressable>
           </View>
           <Text style={[ui.title, { fontSize: 28 }]}>
-            {exercise === 'Push-up' ? 'Push-up counter' : 'Exercise rep counter'}
+            {automatic ? 'Automatic rep counter' : 'Exercise rep counter'}
           </Text>
           {discard && (
             <View style={ui.card}>
@@ -133,7 +142,10 @@ export default function RepCounter({
           )}
           {!discard && (
             <>
-              <ExercisePicker
+              {automatic && !review && <Text style={ui.body}>
+                Start the camera and repeat one movement. Review the count and choose your exercise afterward.
+              </Text>}
+              {!automatic && <ExercisePicker
                 value={exercise}
                 options={Object.keys(COUNTER_MOVEMENTS) as SupportedMovement[]}
                 disabled={chooseLocked}
@@ -145,8 +157,8 @@ export default function RepCounter({
                   setMessage('');
                   setDate(getLocalDateKey());
                 }}
-              />
-              {!review && <Pressable accessibilityRole="button" accessibilityLabel={detecting ? 'Cancel exercise suggestion' : 'Suggest my exercise'} disabled={chooseLocked} style={ui.secondary} onPress={() => { pose.reset(); recognizer.current.reset(); setSuggested(null); setDetecting(v => !v); }}><Text style={ui.secondaryText}>{detecting ? 'Cancel exercise suggestion' : 'Suggest my exercise'}</Text></Pressable>}
+              />}
+              {!automatic && !review && <Pressable accessibilityRole="button" accessibilityLabel={detecting ? 'Cancel exercise suggestion' : 'Suggest my exercise'} disabled={chooseLocked} style={ui.secondary} onPress={() => { pose.reset(); recognizer.current.reset(); setSuggested(null); setDetecting(v => !v); }}><Text style={ui.secondaryText}>{detecting ? 'Cancel exercise suggestion' : 'Suggest my exercise'}</Text></Pressable>}
               {detecting && <View style={ui.card}>
                 <Text style={ui.title}>Experimental movement suggestion</Text>
                 <Text style={ui.body}>Start the camera and rehearse a comfortable movement. Suggestions cover only squat, standard push-up and single-arm biceps curl. Counting stays paused until you confirm, then start a fresh set.</Text>
@@ -184,6 +196,7 @@ export default function RepCounter({
                 <LivePosePanel
                   key={`${exercise}:${side}`}
                   compact
+                  automatic={automatic}
                   exercise={exercise}
                   side={side}
                   active={pose.active}
@@ -221,7 +234,7 @@ export default function RepCounter({
                     {review ? 'SET REVIEW' : pose.feedback.phase.toUpperCase()}
                   </Text>
                   <Text style={[ui.caption, { color: '#dae4d2' }]}>
-                    {exercise === 'Biceps curl'
+                    {!automatic && exercise === 'Biceps curl'
                       ? 'Selected arm · estimated reps'
                       : 'Estimated reps'}
                   </Text>
@@ -260,6 +273,25 @@ export default function RepCounter({
                     Correct missed or extra reps before saving. This app does not certify technique
                     or assess injury risk. Nothing is logged until you choose Save reviewed set.
                   </Text>
+                  {automatic && <>
+                    <Text style={ui.label}>Exercise performed</Text>
+                    {catalogId ? (
+                      <Pressable accessibilityRole="button" disabled={saving || saved} style={ui.secondary}
+                        onPress={() => { setCatalogId(''); setQuery(''); }}>
+                        <Text style={ui.secondaryText}>{EXERCISE_MAP.get(catalogId)?.name} · Change</Text>
+                      </Pressable>
+                    ) : <>
+                      <TextInput accessibilityLabel="Find exercise for this set" style={ui.input}
+                        placeholder="Search by exercise or muscle" placeholderTextColor="#53624e"
+                        value={query} onChangeText={setQuery} />
+                      {query.trim() && searchExercises(EXERCISES, query).slice(0, 6).map(item => (
+                        <Pressable key={item.id} accessibilityRole="button" style={ui.secondary}
+                          onPress={() => setCatalogId(item.id)}>
+                          <Text style={ui.secondaryText}>{item.name}</Text>
+                        </Pressable>
+                      ))}
+                    </>}
+                  </>}
                   <Text style={ui.label}>Reps performed · 1–100</Text>
                   <TextInput
                     accessibilityLabel="Reviewed reps"
@@ -281,8 +313,7 @@ export default function RepCounter({
                     placeholderTextColor="#717a70"
                   />
                   <Text style={ui.caption}>
-                    Today · {date}. Appends one set to this exercise’s existing daily log. The log
-                    supports up to 10 sets per exercise/day.
+                    {date} · Up to 10 sets per exercise in this session.
                   </Text>
                   <Pressable accessibilityRole="checkbox" accessibilityLabel="I counted these reps independently" accessibilityState={{ checked: independentlyCounted }} disabled={saved || saving} onPress={() => setIndependentlyCounted(v => !v)}>
                     <Text style={ui.body}>{independentlyCounted ? '☑' : '☐'} I counted these reps independently. Compare my count with the camera estimate in Form Studio.</Text>
@@ -313,6 +344,16 @@ export default function RepCounter({
               >
                 <Text style={ui.secondaryText}>{saved ? 'Start next set' : 'Reset counter'}</Text>
               </Pressable>
+              {!review && !chooseLocked && <Pressable accessibilityRole="button" style={ui.secondary}
+                onPress={() => {
+                  pose.reset(exercise, !automatic);
+                  setAutomatic(!automatic);
+                  setDetecting(false);
+                  setSuggested(null);
+                  setHelpOpen(false);
+                }}>
+                <Text style={ui.secondaryText}>{automatic ? 'Choose a guided movement' : 'Count automatically'}</Text>
+              </Pressable>}
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="Camera setup & reference"
@@ -328,13 +369,12 @@ export default function RepCounter({
                 <>
                   <View style={ui.card}>
                     <Text style={ui.title}>Camera setup</Text>
-                    <Text style={ui.body}>{movement.setup}</Text>
+                    <Text style={ui.body}>{automatic ? 'Set the phone on a stable support. Show your moving joints from the side and hold still briefly before starting.' : movement.setup}</Text>
                     <Text style={ui.caption}>
-                      Use a stable phone and even lighting. Camera cycles are estimates, not a
-                      technique certificate. Other exercises use manual logging.
+                      Use even lighting. Check the estimated reps before saving.
                     </Text>
                   </View>
-                  <View style={ui.card}>
+                  {!automatic && <View style={ui.card}>
                     <Text style={ui.title}>Reference positions</Text>
                     <View style={ui.row}>
                       {EXERCISE_MAP.get(movement.id)!
@@ -355,7 +395,7 @@ export default function RepCounter({
                           />
                         ))}
                     </View>
-                  </View>
+                  </View>}
                 </>
               )}
             </>

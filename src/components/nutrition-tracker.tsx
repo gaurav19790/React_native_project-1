@@ -1,5 +1,7 @@
 import { AI_ENABLED, AI_DISABLED_MESSAGE } from '../lib/capabilities';
 import ReportAI from './report-ai';
+import SavedMeals from './saved-meals';
+import type { SavedMeal } from '../lib/nutrition';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Feather from '@expo/vector-icons/Feather';
 import type { ComponentProps } from 'react';
@@ -87,6 +89,8 @@ function shift(key: string, n: number) {
 export default function NutritionTracker({
   profile,
   meals,
+  savedMeals,
+  onSavedMeals,
   today,
   onSave,
   onRemove,
@@ -95,6 +99,8 @@ export default function NutritionTracker({
 }: {
   profile: UserProfile;
   meals: LoggedMeal[];
+  savedMeals: SavedMeal[];
+  onSavedMeals: (update: (items: SavedMeal[]) => SavedMeal[]) => Promise<void>;
   today: string;
   onSave: (meal: LoggedMeal) => void | Promise<void>;
   onRemove: (id: string) => void;
@@ -150,7 +156,7 @@ export default function NutritionTracker({
   const totals = mealTotals(meals, date);
   const dayMeals = meals.filter((m) => m.date === date);
   const recent = useMemo(
-    () => [...new Map([...meals].reverse().map((m) => [m.name, m])).values()].slice(0, 5),
+    () => [...new Map(meals.map((m) => [m.name, m])).values()].reverse().slice(0, 5),
     [meals],
   );
   const changeDate = (next: string) => {
@@ -407,6 +413,8 @@ export default function NutritionTracker({
           </Pressable>
         ))}
       </View>
+      <SavedMeals key={date} meals={dayMeals} saved={savedMeals} onChange={onSavedMeals}
+        onUse={item => review(item.draft, item.source, 'Check the portion size before logging.')} />
       <View style={ui.card}>
         <Text style={ui.title}>Your meals · {date}</Text>
         {mealGroups.map((label) => {
@@ -824,6 +832,7 @@ export default function NutritionTracker({
                         value={form[f.key]}
                         onChangeText={(text) => patch(f.key, text)}
                         placeholder={f.placeholder}
+                        placeholderTextColor="#53624e"
                         maxLength={f.key === 'name' ? 160 : 200}
                       />
                     </View>

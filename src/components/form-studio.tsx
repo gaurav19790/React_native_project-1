@@ -13,7 +13,7 @@ import {
   FORM_HISTORY_LIMIT,
   type FormHistoryRecord,
 } from '../lib/form-history';
-import { exerciseImage } from '../lib/exercises';
+import { EXERCISE_MAP, exerciseImage } from '../lib/exercises';
 import { useFitnessData } from '../lib/fitness-context';
 import { DiaryUnavailableError, saveDiaryChange } from '../lib/diary-save';
 import { useCounterSave } from '../hooks/use-counter-save';
@@ -332,7 +332,7 @@ export default function FormStudio() {
             {history.map((r) => (
               <View key={r.id} style={ui.card}>
                 <Text style={ui.title}>
-                  {FORM_GUIDE_MAP.get(r.exerciseId)?.title ?? r.exerciseId}
+                  {FORM_GUIDE_MAP.get(r.exerciseId)?.title ?? EXERCISE_MAP.get(r.exerciseId)?.name ?? r.exerciseId}
                 </Text>
                 <Text style={ui.caption}>
                   {new Date(r.createdAt).toLocaleString()} ·{' '}

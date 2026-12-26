@@ -16,6 +16,30 @@ export const mealDraftSchema = z
   })
   .refine((m) => m.calories * m.servings <= 20000, 'Check the total calories and portion count.');
 export type MealDraft = z.infer<typeof mealDraftSchema>;
+export const savedMealSchema = z.object({
+  id: z.string().uuid(),
+  draft: mealDraftSchema,
+  ingredients: z.array(z.string().max(400)).max(25),
+  source: z.enum(['manual', 'database', 'ai']),
+});
+export type SavedMeal = z.infer<typeof savedMealSchema>;
+
+export function buildRecipe(name: string, portions: number, meals: LoggedMeal[], id: string): SavedMeal {
+  if (!Number.isInteger(portions) || portions < 1 || portions > 100 || !meals.length || meals.length > 25)
+    throw new Error('Choose 1–25 ingredients and enter 1–100 portions.');
+  const total = (field: 'calories' | 'protein' | 'carbs' | 'fat') =>
+    meals.reduce((sum, meal) => sum + (meal[field] ?? 0), 0) / portions;
+  return savedMealSchema.parse({
+    id,
+    draft: {
+      name, servings: 1, portion: `1 of ${portions} portions`,
+      mealGroup: meals[0].mealGroup ?? 'Snack',
+      calories: total('calories'), protein: total('protein'), carbs: total('carbs'), fat: total('fat'),
+    },
+    ingredients: meals.map(m => `${m.name} · ${m.servings ?? 1} × ${m.portion || 'portion'}`),
+    source: meals.some(m => m.source === 'ai') ? 'ai' : 'manual',
+  });
+}
 export function mealTotals(meals: LoggedMeal[], date: string) {
   return meals
     .filter((m) => m.date === date)

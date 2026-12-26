@@ -3,6 +3,8 @@ import { DEFAULT_PROFILE, INITIAL_STATE, getLocalDateKey, type AppState, type Us
 import { ageFromBirthDate, profileSchema } from './profile';
 import { restoreWorkouts } from './exercises';
 import { restoreTrainingLogs } from './training-log';
+import { restoreWorkoutSessions } from './workout-session';
+import { savedMealSchema } from './nutrition';
 import { restoreFormHistory } from './form-history';
 
 const date = z.string().refine((value) =>
@@ -64,10 +66,12 @@ export function restoreState(raw: unknown): AppState {
     activeWorkoutId: workouts.some((workout) => workout.id === source.activeWorkoutId)
       ? source.activeWorkoutId as string : null,
     trainingLogs: restoreTrainingLogs(source.trainingLogs),
+    workoutSessions: restoreWorkoutSessions(source.workoutSessions),
     formHistory: restoreFormHistory(source.formHistory),
     completedExercises: [...new Set(rows(source.completedExercises, id))],
     completedWorkoutDays: [...new Set(rows(source.completedWorkoutDays, date))].sort(),
     meals: distinct(rows(source.meals, meal)),
+    savedMeals: distinct(rows(source.savedMeals, savedMealSchema)).slice(0, 100),
     weighIns: weights.length ? weights : [{
       id: 'baseline', weightKg: profile.weightKg, date: getLocalDateKey(), createdAt: new Date().toISOString(),
     }],

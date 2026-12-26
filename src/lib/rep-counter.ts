@@ -1,6 +1,7 @@
 import { getLocalDateKey } from '../data/default-profile';
 import type { SupportedMovement } from './form-analysis';
 import { saveTrainingLog, type TrainingLog } from './training-log';
+import { EXERCISE_MAP } from './exercises';
 
 export const COUNTER_MOVEMENTS: Record<
   SupportedMovement,
@@ -27,18 +28,23 @@ export const COUNTER_MOVEMENTS: Record<
 };
 export type CounterSet = {
   sessionId?: string;
+  workoutSessionId?: string;
   trackedReps?: number;
   independentlyCounted?: boolean;
   receivedFrames?: number;
   clearFrames?: number;
   durationSeconds?: number;
   exercise: SupportedMovement;
+  catalogId?: string;
   reps: string;
   weight: string;
   date: string;
 };
+export function counterMovement(draft: CounterSet) {
+  return draft.catalogId ? EXERCISE_MAP.get(draft.catalogId) : COUNTER_MOVEMENTS[draft.exercise];
+}
 export function appendCounterSet(logs: TrainingLog[], draft: CounterSet, now = new Date()) {
-  const movement = COUNTER_MOVEMENTS[draft.exercise];
+  const movement = counterMovement(draft);
   if (!movement) throw new Error('Choose a supported counter exercise.');
   if (!/^\d{1,3}$/.test(draft.reps.trim()) || +draft.reps < 1 || +draft.reps > 100)
     throw new Error('Review the count: enter 1–100 reps per set.');
@@ -47,7 +53,8 @@ export function appendCounterSet(logs: TrainingLog[], draft: CounterSet, now = n
     throw new Error('Enter actual external load from 0–1000 kg, or leave blank for unloaded.');
   if (draft.date !== getLocalDateKey(now))
     throw new Error('The date changed. Start a new set for today.');
-  const existing = logs.find((log) => log.exerciseId === movement.id && log.date === draft.date);
+  const existing = logs.find((log) => log.exerciseId === movement.id && log.date === draft.date &&
+    log.workoutSessionId === draft.workoutSessionId);
   if (existing && existing.mode !== 'reps')
     throw new Error('Today already has a timed log. Review it in the set logger first.');
   if (existing && existing.sets.length >= 10)
@@ -57,8 +64,9 @@ export function appendCounterSet(logs: TrainingLog[], draft: CounterSet, now = n
     exerciseId: movement.id,
     exerciseName: movement.name,
     date: draft.date,
+    workoutSessionId: draft.workoutSessionId,
     mode: 'reps',
     updatedAt: now.toISOString(),
-    sets: [...(existing?.sets ?? []), { amount: +draft.reps, weightKg: weight, rir: null }],
+    sets: [...(existing?.sets ?? []), { amount: +draft.reps, weightKg: weight, rir: null, completedAt: now.toISOString() }],
   });
 }

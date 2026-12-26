@@ -79,7 +79,7 @@ export const ui = StyleSheet.create({
     fontSize: 12,
   },
   body: { color: '#596254', fontSize: 13, lineHeight: 21 },
-  caption: { color: '#798373', fontSize: 11, lineHeight: 17 },
+  caption: { color: '#596452', fontSize: 12, lineHeight: 18 },
   message: { color: '#8a4e24', fontSize: 12, lineHeight: 18 },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 9 },
   chip: {

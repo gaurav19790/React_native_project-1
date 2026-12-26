@@ -1,5 +1,7 @@
 import type { SavedWorkout } from '../lib/exercises';
 import type { TrainingLog } from '../lib/training-log';
+import type { WorkoutSession } from '../lib/workout-session';
+import type { SavedMeal } from '../lib/nutrition';
 import type { FormHistoryRecord } from '../lib/form-history';
 
 export type FitnessGoal = 'cutting' | 'bulking' | 'lean_muscle' | 'normal';
@@ -78,6 +80,7 @@ export type WeighIn = { id: string; weightKg: number; date: string; createdAt?: 
 export type AppState = {
   formHistory?: FormHistoryRecord[];
   trainingLogs: TrainingLog[];
+  workoutSessions: WorkoutSession[];
   savedWorkouts: SavedWorkout[];
   activeWorkoutId: string | null;
   coachSummary?: { text: string; profileKey: string; createdAt: string };
@@ -85,6 +88,7 @@ export type AppState = {
   completedExercises: string[];
   completedWorkoutDays: string[];
   meals: LoggedMeal[];
+  savedMeals: SavedMeal[];
   weighIns: WeighIn[];
   onboardingComplete: boolean;
   challengeStartDate: string | null;
@@ -94,12 +98,14 @@ export type AppState = {
 export const INITIAL_STATE: AppState = {
   formHistory: [],
   trainingLogs: [],
+  workoutSessions: [],
   savedWorkouts: [],
   activeWorkoutId: null,
   profile: DEFAULT_PROFILE,
   completedExercises: [],
   completedWorkoutDays: [],
   meals: [],
+  savedMeals: [],
   weighIns: [
     {
       id: 'baseline',

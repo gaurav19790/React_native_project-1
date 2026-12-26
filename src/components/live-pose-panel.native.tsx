@@ -18,6 +18,7 @@ export default function LivePosePanel({
   active,
   counter,
   compact = false,
+  automatic = false,
   onActiveChange,
   onSample,
   onUnavailable,
@@ -79,7 +80,7 @@ export default function LivePosePanel({
               color: '#d9f36a',
               lineWidth: 3,
               pointRadius: 3,
-              angles: [
+              angles: automatic ? [] : [
                 { joint: `${side}${exercise === 'Squat' ? 'Knee' : 'Elbow'}`, minVisibility: 0.7 },
               ],
             }}
@@ -103,6 +104,12 @@ export default function LivePosePanel({
                   }; } catch { return undefined; } })();
                 onSample({
                   recognition,
+                  motionAngles: {
+                    shoulder: frame.angles?.[`${side}Shoulder`],
+                    knee: frame.angles?.[`${side}Knee`],
+                    hip: frame.angles?.[`${side}Hip`],
+                    elbow: frame.angles?.[`${side}Elbow`],
+                  },
                   timestamp: frame.timestamp,
                   angle: frame.angles?.[`${side}${exercise === 'Squat' ? 'Knee' : 'Elbow'}`],
                   joints: names.map((name) => landmark(frame, joint(name))),

@@ -1,6 +1,7 @@
 export type SupportedMovement = 'Squat' | 'Push-up' | 'Biceps curl';
 export type Point = { x: number; y: number; z?: number; visibility: number };
 export type FormSample = {
+  motionAngles?: Partial<Record<'shoulder' | 'hip' | 'elbow' | 'knee', number>>;
   recognition?: { shoulder: Point; hip: Point; knee: Point; ankle: Point; elbow: Point; wrist: Point };
   timestamp: number;
   angle?: number;

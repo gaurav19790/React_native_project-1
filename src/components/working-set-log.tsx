@@ -13,8 +13,11 @@ import {
 } from '../lib/training-log';
 import { ui } from './ui';
 import RestTimer from './rest-timer';
+import { progressionHint, type WorkoutSession } from '../lib/workout-session';
+import { trainingKey } from '../lib/training-log';
 
 type Row = {
+  completedAt?: string;
   weight: string;
   // Keep the exact stored value across display-unit changes until the user edits it.
   originalKg?: number;
@@ -25,13 +28,15 @@ type Row = {
 type Props = {
   exercise: Exercise;
   logs: TrainingLog[];
-  onSave: (log: TrainingLog) => Promise<void>;
-  onDelete: (exerciseId: string, date: string) => Promise<void>;
+  sessions: WorkoutSession[];
+  onSave: (log: TrainingLog, original?: string) => Promise<void>;
+  onDelete: (log: TrainingLog) => Promise<void>;
   onClose: () => void;
 };
 
 const emptyRow = (): Row => ({ weight: '', amount: '', rir: '', kind: 'working' });
-const fromLog = (entry: TrainingLog, unit: WeightUnit): Row[] => entry.sets.map(set => ({
+const fromLog = (entry: TrainingLog, unit: WeightUnit, keepTimes = false): Row[] => entry.sets.map(set => ({
+  completedAt: keepTimes ? set.completedAt : undefined,
   weight: String(displayLoad(set.weightKg, unit)),
   originalKg: set.weightKg,
   amount: String(set.amount),
@@ -55,18 +60,21 @@ function PastSession({ log, unit }: { log: TrainingLog; unit: WeightUnit }) {
   );
 }
 
-export default function WorkingSetLog({ exercise, logs, onSave, onDelete, onClose }: Props) {
+export default function WorkingSetLog({ exercise, logs, sessions, onSave, onDelete, onClose }: Props) {
   const [date] = useState(() => getLocalDateKey());
+  const [workoutSessionId] = useState(() => sessions.find(s => s.date === date && !s.finishedAt)?.id);
   const exerciseId = exercise.exerciseId ?? `name:${exercise.name}`;
   const history = logs.filter(log => log.exerciseId === exerciseId && log.date <= date)
     .sort((a, b) => b.date.localeCompare(a.date));
-  const existing = history.find(log => log.date === date);
-  const previous = history.find(log => log.date < date);
+  const [existing] = useState(() => history.find(log => log.date === date && log.workoutSessionId === workoutSessionId));
+  const previous = history.find(log => log.date < date || log.workoutSessionId !== workoutSessionId);
   const plannedMode = /sec|hold|min/i.test(exercise.reps) ? 'seconds' : 'reps';
   const [mode, setMode] = useState<TrainingLog['mode']>(existing?.mode ?? plannedMode);
+  const lastEffort = sessions.find(s => s.id === previous?.workoutSessionId)?.effort;
+  const hint = previous?.mode === mode ? progressionHint(previous, lastEffort) : null;
   const [unit, setUnit] = useState<WeightUnit>(existing?.unit ?? previous?.unit ?? 'kg');
   const [rows, setRows] = useState<Row[]>(() => existing
-    ? fromLog(existing, unit)
+    ? fromLog(existing, unit, true)
     : Array.from({ length: Math.min(10, Math.max(1, exercise.sets)) }, emptyRow));
   const [notes, setNotes] = useState(existing?.notes ?? '');
   const [error, setError] = useState('');
@@ -110,13 +118,15 @@ export default function WorkingSetLog({ exercise, logs, onSave, onDelete, onClos
   const save = async (deleting = false) => {
     if (saveLock.current) return;
     // A planned set is a suggestion. Only populated rows belong in the diary.
+    const timestamp = new Date().toISOString();
     const sets = rows.filter(hasInput).map(row => ({
+      completedAt: row.completedAt ?? timestamp,
       weightKg: load(row), amount: whole(row.amount), kind: row.kind,
       rir: mode === 'reps' && row.rir.trim() ? whole(row.rir) : null,
     }));
     const result = trainingLogSchema.safeParse({
-      exerciseId, exerciseName: exercise.name, date, mode, unit, notes, sets,
-      updatedAt: new Date().toISOString(),
+      exerciseId, exerciseName: exercise.name, date, mode, unit, notes, sets, workoutSessionId,
+      updatedAt: timestamp,
     });
     if (!deleting && !result.success) {
       setError(`Complete every set you started. Enter ${mode === 'seconds' ? '1–3600 seconds' : '1–100 reps and optional reserve 0–5'}. Weight is optional (0–${unit === 'kg' ? '1000 kg' : '2204.622 lb'}).`);
@@ -126,11 +136,12 @@ export default function WorkingSetLog({ exercise, logs, onSave, onDelete, onClos
     setSaving(true);
     setConfirm(null);
     try {
-      if (deleting) await onDelete(exerciseId, date);
-      else if (result.success) await onSave(result.data);
+      if (deleting && existing) await onDelete(existing);
+      else if (result.success) await onSave(result.data, existing?.updatedAt);
       onClose();
-    } catch {
-      setError('Could not save on this device. Your entries are still here. Try again.');
+    } catch (error) {
+      setError(error instanceof Error && /log changed|diary is full|workout is no longer/.test(error.message)
+        ? error.message : 'Could not save on this device. Your entries are still here. Try again.');
     } finally {
       saveLock.current = false;
       setSaving(false);
@@ -177,6 +188,7 @@ export default function WorkingSetLog({ exercise, logs, onSave, onDelete, onClos
             </Text>}
             {previous && <View style={s.previous}>
               <Text style={s.name}>Previous session · {previous.date}</Text>
+              {!!hint && <Text style={ui.body}>{hint}</Text>}
               {!!previous.notes && <Text style={ui.body}>{previous.notes}</Text>}
               {previous.mode === mode && <Pressable accessibilityRole="button" disabled={saving} onPress={() => rows.some(hasInput) ? setConfirm('replace') : copyPrevious()}>
                 <Text style={ui.link}>Copy previous session</Text>
@@ -198,28 +210,33 @@ export default function WorkingSetLog({ exercise, logs, onSave, onDelete, onClos
                   </Pressable>}
                 </View>
                 {previous?.mode === mode && previous.sets[index] && (
-                  <Text style={s.hint}>Last time · {describeTrainingSet(previous.sets[index], mode, unit)}</Text>
+                  <Pressable accessibilityRole="button" disabled={saving || hasInput(row)}
+                    accessibilityLabel={`Use previous set ${index + 1}`}
+                    onPress={() => update(index, { ...fromLog(previous, unit)[index], rir: '' })}>
+                    <Text style={s.hint}>Last time · {describeTrainingSet(previous.sets[index], mode, unit)}</Text>
+                    {!hasInput(row) && <Text style={ui.link}>Use previous set</Text>}
+                  </Pressable>
                 )}
                 <View style={s.line}>
                   <View style={s.field}>
                     <Text style={s.hint}>Weight · {unit}</Text>
                     <TextInput accessibilityLabel={`Set ${index + 1} weight ${unit}`} style={s.input} keyboardType="decimal-pad"
-                      placeholder="0" value={row.weight} editable={!saving}
+                      placeholder="0" placeholderTextColor="#53624e" value={row.weight} editable={!saving}
                       onChangeText={weight => update(index, { weight, originalKg: undefined })} />
                   </View>
                   <View style={s.field}>
                     <Text style={s.hint}>{mode === 'reps' ? 'Reps' : 'Hold · sec'}</Text>
                     <TextInput accessibilityLabel={`Set ${index + 1} ${amountLabel}`} style={s.input} keyboardType="number-pad"
-                      value={row.amount} editable={!saving} placeholder="—" onChangeText={amount => update(index, { amount })} />
+                      value={row.amount} editable={!saving} placeholder="—" placeholderTextColor="#53624e" onChangeText={amount => update(index, { amount })} />
                   </View>
                   {mode === 'reps' && <View style={s.field}>
                     <Text style={s.hint}>Reserve · 0–5</Text>
                     <TextInput accessibilityLabel={`Set ${index + 1} reps in reserve`} style={s.input} keyboardType="number-pad"
-                      value={row.rir} editable={!saving} placeholder="—" onChangeText={rir => update(index, { rir })} />
+                      value={row.rir} editable={!saving} placeholder="—" placeholderTextColor="#53624e" onChangeText={rir => update(index, { rir })} />
                   </View>}
                 </View>
                 {index > 0 && !hasInput(row) && !!rows[index - 1].amount && (
-                  <Pressable accessibilityRole="button" disabled={saving} onPress={() => update(index, { ...rows[index - 1], kind: row.kind, rir: '' })}>
+                  <Pressable accessibilityRole="button" disabled={saving} onPress={() => update(index, { ...rows[index - 1], completedAt: undefined, kind: row.kind, rir: '' })}>
                     <Text style={ui.link}>Repeat set {index}</Text>
                   </Pressable>
                 )}
@@ -243,7 +260,7 @@ export default function WorkingSetLog({ exercise, logs, onSave, onDelete, onClos
               </Text>
             </View>}
             {!!history.length && <Text style={s.name}>Recent training</Text>}
-            {history.slice(0, 8).map(log => <PastSession key={log.date} log={log} unit={unit} />)}
+            {history.slice(0, 8).map(log => <PastSession key={trainingKey(log)} log={log} unit={unit} />)}
             {existing && <Pressable accessibilityRole="button" style={ui.secondary} disabled={saving} onPress={() => setConfirm('delete')}>
               <Text style={s.danger}>{date === getLocalDateKey() ? 'Delete today’s set log' : `Delete set log for ${date}`}</Text>
             </Pressable>}

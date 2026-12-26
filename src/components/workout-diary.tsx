@@ -1,4 +1,7 @@
 import { useMemo, useState } from 'react';
+import { randomUUID } from 'expo-crypto';
+import { activeSession, finishWorkout, startWorkout, type WorkoutSession } from '../lib/workout-session';
+import type { AppState } from '../data/default-profile';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Feather from '@expo/vector-icons/Feather';
@@ -10,6 +13,8 @@ import { ui } from './ui';
 type Props = {
   today: string;
   logs: TrainingLog[];
+  sessions: WorkoutSession[];
+  onChange: (update: (state: AppState) => AppState) => Promise<void>;
   onLog: (exercise: Exercise) => void;
   onClose: () => void;
 };
@@ -39,21 +44,56 @@ function DayTotals({ logs }: { logs: TrainingLog[] }) {
   );
 }
 
-export default function WorkoutDiary({ today, logs, onLog, onClose }: Props) {
+export default function WorkoutDiary({ today, logs, sessions, onChange, onLog, onClose }: Props) {
   const [selected, setSelected] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [adding, setAdding] = useState(false);
   const [limit, setLimit] = useState(15);
-  const days = useMemo(() => [today, ...[...new Set(logs.map(l => l.date))].filter(date => date < today).sort().reverse()], [logs, today]);
+  const [view, setView] = useState<string | undefined>();
+  const [finishing, setFinishing] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const days = useMemo(() => {
+    const dates = new Set([...logs.map(log => log.date), ...sessions.map(s => s.date)]);
+    return [today, ...[...dates].filter(date => date < today).sort().reverse()];
+  }, [logs, sessions, today]);
   const date = selected && days.includes(selected) ? selected : today;
-  const entries = logs.filter(l => l.date === date);
+  const dayLogs = logs.filter(l => l.date === date);
+  const daySessions = sessions.filter(s => s.date === date);
+  const active = activeSession(sessions, date);
+  const session = daySessions.find(s => s.id === view) ?? (view === 'quick' ? undefined : active ?? daySessions[0]);
+  const entries = dayLogs.filter(l => l.workoutSessionId === session?.id ||
+    (!session && !daySessions.some(item => item.id === l.workoutSessionId)));
+  const editable = date === today && !session?.finishedAt && (!active || active.id === session?.id);
+  const quickLogs = dayLogs.some(l => !daySessions.some(item => item.id === l.workoutSessionId));
+  const changeSession = async (effort?: WorkoutSession['effort']) => {
+    if (saving) return;
+    setSaving(true);
+    setError('');
+    try {
+      const now = new Date();
+      const id = active?.id ?? randomUUID();
+      await onChange(state => active ? finishWorkout(state, id, effort, now) : startWorkout(state, id, now));
+      setFinishing(false);
+      setView(undefined);
+    } catch {
+      setError('Could not save the session. Check your storage and try again.');
+    } finally {
+      setSaving(false);
+    }
+  };
   const matches = useMemo(() => searchExercises(EXERCISES, search), [search]);
   const begin = (exerciseId: string, name: string, mode?: TrainingLog['mode']) => {
     const last = logs.find(l => l.exerciseId === exerciseId);
     const timed = (mode ?? last?.mode) ? (mode ?? last?.mode) === 'seconds' : /plank|hold|wall sit/i.test(name);
     onLog({ exerciseId, name, sets: 1, reps: timed ? 'seconds' : 'reps', rest: '90 sec' });
   };
-  const back = () => adding ? setAdding(false) : onClose();
+  const back = () => {
+    if (saving) return;
+    if (finishing) setFinishing(false);
+    else if (adding) setAdding(false);
+    else onClose();
+  };
   return (
     <Modal visible presentationStyle="fullScreen" animationType="slide" onRequestClose={back}>
       <SafeAreaView style={ui.safe}>
@@ -91,14 +131,35 @@ export default function WorkoutDiary({ today, logs, onLog, onClose }: Props) {
                 {days.map(d => (
                   <Pressable key={d} accessibilityRole="button" accessibilityLabel={`Diary for ${d}`}
                     accessibilityState={{ selected: date === d }} style={[ui.chip, date === d && ui.chipActive]}
-                    onPress={() => setSelected(d)}>
+                    onPress={() => { setSelected(d); setView(undefined); setFinishing(false); }}>
                     <Text style={[ui.chipText, date === d && ui.chipTextActive]}>
                       {d === today ? 'Today' : new Date(d + 'T12:00:00').toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}
                     </Text>
                   </Pressable>
                 ))}
               </ScrollView>
-              <ScrollView key={date} contentContainerStyle={s.list}>
+              {!!daySessions.length && (
+                <ScrollView horizontal style={{ flexGrow: 0 }} contentContainerStyle={s.dates}>
+                  {daySessions.map((item, index) => (
+                    <Pressable key={item.id} accessibilityRole="button" accessibilityState={{ selected: item.id === session?.id }}
+                      onPress={() => { setView(item.id); setFinishing(false); }}
+                      style={[ui.chip, item.id === session?.id && ui.chipActive]}>
+                      <Text style={[ui.chipText, item.id === session?.id && ui.chipTextActive]}>
+                        Session {daySessions.length - index} · {item.finishedAt ? 'Done' : 'Open'}
+                      </Text>
+                    </Pressable>
+                  ))}
+                  {quickLogs && <Pressable accessibilityRole="button" style={ui.chip} onPress={() => { setView('quick'); setFinishing(false); }}>
+                    <Text style={ui.chipText}>Quick logs</Text>
+                  </Pressable>}
+                </ScrollView>
+              )}
+              <ScrollView key={session?.id ?? date} contentContainerStyle={s.list}>
+                {session && <Text style={s.secondary}>
+                  {new Date(session.startedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                  {session.finishedAt ? ` · ${Math.round((Date.parse(session.finishedAt) - Date.parse(session.startedAt)) / 60000)} min` : ' · In progress'}
+                  {session.effort ? ` · ${session.effort}` : ''}
+                </Text>}
                 {entries.length ? (
                   <>
                     <DayTotals logs={entries} />
@@ -110,9 +171,9 @@ export default function WorkoutDiary({ today, logs, onLog, onClose }: Props) {
                           <Text key={index} style={ui.body}>{index + 1}. {describeTrainingSet(set, entry.mode, entry.unit)}</Text>
                         ))}
                         {!!entry.notes && <Text style={s.note}>{entry.notes}</Text>}
-                        <Pressable accessibilityRole="button" accessibilityLabel={`${date === today ? 'Edit' : 'Log today'}: ${entry.exerciseName}`}
+                        <Pressable accessibilityRole="button" accessibilityLabel={`${editable ? 'Edit' : 'Log today'}: ${entry.exerciseName}`}
                           style={s.action} onPress={() => begin(entry.exerciseId, entry.exerciseName, entry.mode)}>
-                          <Text style={ui.link}>{date === today ? 'Edit sets' : 'Log this exercise today'} →</Text>
+                          <Text style={ui.link}>{editable ? 'Edit sets' : 'Log this exercise today'} →</Text>
                         </Pressable>
                       </View>
                     ))}
@@ -124,9 +185,30 @@ export default function WorkoutDiary({ today, logs, onLog, onClose }: Props) {
                   </View>
                 )}
               </ScrollView>
-              <Pressable accessibilityRole="button" style={ui.button} onPress={() => setAdding(true)}>
+              {!!error && <Text accessibilityRole="alert" style={ui.message}>{error}</Text>}
+              {finishing && active ? (
+                <View style={s.item}>
+                  <Text style={s.name}>How did this workout feel?</Text>
+                  <View style={ui.row}>
+                    {(['Easy', 'Moderate', 'Hard'] as const).map(effort => (
+                      <Pressable key={effort} accessibilityRole="button" disabled={saving} style={ui.chip} onPress={() => void changeSession(effort)}>
+                        <Text style={ui.chipText}>{effort}</Text>
+                      </Pressable>
+                    ))}
+                  </View>
+                  <Pressable accessibilityRole="button" disabled={saving} onPress={() => void changeSession()}>
+                    <Text style={ui.link}>Finish without feedback</Text>
+                  </Pressable>
+                </View>
+              ) : <>
+              {(!active || active.id === session?.id) && (date === today || active) && <Pressable accessibilityRole="button" disabled={saving} style={ui.secondary}
+                onPress={() => active && dayLogs.some(l => l.workoutSessionId === active.id) ? setFinishing(true) : void changeSession()}>
+                <Text style={ui.secondaryText}>{active ? 'Finish session' : 'Start new session'}</Text>
+              </Pressable>}
+              <Pressable accessibilityRole="button" disabled={saving} style={ui.button} onPress={() => setAdding(true)}>
                 <Text style={ui.buttonText}>+ Log an exercise today</Text>
               </Pressable>
+              </>}
             </>
           )}
         </View>

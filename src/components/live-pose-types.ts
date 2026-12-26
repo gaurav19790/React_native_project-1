@@ -5,6 +5,7 @@ export type LivePoseProps = {
   active: boolean;
   counter?: number;
   compact?: boolean;
+  automatic?: boolean;
   onActiveChange: (active: boolean) => void;
   onSample: (sample: FormSample) => void;
   onTrackingLost?: (message: string) => void;

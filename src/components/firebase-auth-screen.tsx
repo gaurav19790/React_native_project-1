@@ -326,7 +326,7 @@ export default function FirebaseAuthScreen() {
                       value={email}
                       onChangeText={setEmail}
                       placeholder="you@example.com"
-                      placeholderTextColor="#737f73"
+                      placeholderTextColor="#53624e"
                       returnKeyType={mode === 'reset' ? 'done' : 'next'}
                       onSubmitEditing={() =>
                         mode === 'reset' ? submit() : passwordInput.current?.focus()
@@ -368,7 +368,7 @@ export default function FirebaseAuthScreen() {
                           placeholder={
                             mode === 'signup' ? 'Create a password' : 'Enter your GymCoach password'
                           }
-                          placeholderTextColor="#737f73"
+                          placeholderTextColor="#53624e"
                           returnKeyType="done"
                           onSubmitEditing={submit}
                         />

@@ -128,10 +128,22 @@ flowchart TD
 
 Each cycle should include the working UI, persisted domain data, meaningful regression checks, Android verification where relevant, and a concise release report. Paid provider features remain gated by the owner's provider and budget decisions. Social sharing, coach access, steps/GPS, wearables and cloud AI add new data and permission requirements and need dedicated cycles.
 
+## Implementation progress after the first feature cycle
+
+| Area | Implemented in GymCoach Test | Remaining work |
+| --- | --- | --- |
+| Workout diary | Start and finish separate sessions on the same date, record effort, reuse a previous set, review totals and compare the last eight entries in Progress. Older daily entries appear as quick logs. | Routine-specific comparisons, supersets, detailed body measurements and workout editing for earlier dates. |
+| Planning | The set editor uses the last session’s effort and recorded reps in reserve to show optional guidance. Completed sets retain their original values. | Adapt the weekly plan to performance and recovery across multiple sessions. |
+| Food | Favorites and recipes built from logged ingredients. A recipe stores nutrition per portion and ingredient descriptions. New logs scale by the selected portion count. | Barcode lookup, broader nutrient coverage, meal planning and photo estimates. |
+| Camera | One automatic counter uses local joint angles. It locks onto the first joint that completes a cycle. Users can correct the count and select a catalog exercise when reviewing. Guided mode remains available. | Test with real movements, broaden exercise identification and validate technique feedback. Camera estimates can miss short movements or count unrelated motion. |
+| Interface | Five tabs, safe-area spacing and stronger contrast for input text and placeholders. | Full dark theme and device contrast testing. |
+
+Current session records use a stable ID, local date, start time, optional finish time and optional effort. A log is unique by date, workout session ID and exercise. Legacy logs have no session ID. Both camera and manual sets use the active session for the current local date. The account snapshot includes the new records and saved meals.
+
 ## Current release findings
 
 The workout diary, notes, warm-ups, kg/lb, previous performance, local practice history and three-movement media review are in source commit a406836. Its 100 unit tests, both GitHub quality checks and unsigned Android compilation passed. Physical exercise accuracy remains unverified. Latest navigation edits are newer source changes and require their own checked build.
 
-Direct Play Console inspection showed production code 10 targets API 36. Open-testing code 4 targets API 31 and remains active. Address the older track and recheck Policy status. Production code 11 is compiling/signing as a separate artifact and must be verified before distribution.
+Direct Play Console inspection showed production code 10 targets API 36. Open-testing code 4 targets API 31 and remains active. Address the older track and recheck Policy status. Code 11 compiled successfully from the earlier commit. Local signing failed because the original backup path was missing and the alternate keystore rejected the stored credentials. The new features require a fresh release build.
 
 The live RevenueCat Android offering returned no packages. Monthly and annual purchases therefore cannot be declared ready. New GymCoach-specific legal pages are prepared locally and await publication approval. The current generic blog pages do not document the app adequately. Complete these concrete service gaps alongside product work.

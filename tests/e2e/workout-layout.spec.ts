@@ -63,6 +63,7 @@ test('camera exercise dropdown filters and closes without showing a row of exerc
   page,
 }, info) => {
   await page.getByRole('button', { name: 'Exercise rep counter', exact: true }).click();
+  await page.getByRole('button', { name: 'Choose a guided movement' }).click();
   await expect(page.getByRole('button', { name: 'Squat', exact: true })).toHaveCount(0);
   await expect(page.getByText('Camera setup', { exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: 'Choose exercise', exact: true }).click();

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
+import { AutomaticCounter } from '../lib/automatic-counter';
 import {
   FormSession,
   type FormFeedback,
@@ -18,8 +19,8 @@ export const initialPoseFeedback = (reps = 0): FormFeedback => ({
 });
 
 // Shared by guidance and counters so interruption cannot complete a partial cycle.
-export function usePoseSession(exercise: SupportedMovement) {
-  const engine = useRef(new FormSession(exercise));
+export function usePoseSession(exercise: SupportedMovement, automatic = false) {
+  const engine = useRef(automatic ? new AutomaticCounter() : new FormSession(exercise));
   const live = useRef(false);
   const mounted = useRef(true);
   const lastFrame = useRef(0);
@@ -38,10 +39,10 @@ export function usePoseSession(exercise: SupportedMovement) {
       observation: 'No current movement assessment is shown while the camera is paused.',
     });
   }, []);
-  const reset = (nextExercise = exercise) => {
+  const reset = (nextExercise = exercise, auto = automatic) => {
     metrics.current = { receivedFrames: 0, clearFrames: 0, durationMs: 0, started: 0 };
     live.current = false;
-    engine.current = new FormSession(nextExercise);
+    engine.current = auto ? new AutomaticCounter() : new FormSession(nextExercise);
     setActive(false);
     setFeedback(initialPoseFeedback());
   };
@@ -112,6 +113,7 @@ export function usePoseSession(exercise: SupportedMovement) {
     onActiveChange,
     invalidate,
     count: () => engine.current.reps,
+    suggestion: () => engine.current instanceof AutomaticCounter ? engine.current.suggestion : null,
     heartbeat: () => { lastFrame.current = Date.now(); },
     metrics: () => ({ receivedFrames: metrics.current.receivedFrames, clearFrames: metrics.current.clearFrames,
       durationSeconds: Math.min(28800, Math.floor((metrics.current.durationMs + (metrics.current.started ? Date.now() - metrics.current.started : 0)) / 1000)) }),

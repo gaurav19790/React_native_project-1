@@ -2,6 +2,7 @@ import WelcomeScreen from '../components/welcome-screen';
 import BirthDatePicker from '../components/birth-date-picker';
 import ProfileQuickActions from '../components/profile-quick-actions';
 import ProgressInsights from '../components/progress-insights';
+import ExerciseTrends from '../components/exercise-trends';
 import { LOCAL_PREVIEW_ALLOWED } from '../lib/local-preview';
 import { RELEASE_FEATURES } from '../lib/release-features';
 import { StatusBar } from 'expo-status-bar';
@@ -42,8 +43,8 @@ import WorkoutDiary from '../components/workout-diary';
 import { saveDiaryChange } from '../lib/diary-save';
 import RepCounter from '../components/rep-counter';
 import { useCounterSave } from '../hooks/use-counter-save';
-import type { SupportedMovement } from '../lib/form-analysis';
-import { saveTrainingLog } from '../lib/training-log';
+import { saveTrainingLog, trainingKey } from '../lib/training-log';
+import { activeSession, checkLogVersion } from '../lib/workout-session';
 import { AdScreenGate, FreeUserAdBanner } from '../components/ads';
 import { useWorkoutAds } from '../components/ads-context';
 import { ageFromBirthDate, profileSchema } from '../lib/profile';
@@ -228,13 +229,14 @@ function FitnessApp({ userId }: { userId?: string }) {
   const profileForm = profileDraft ?? state.profile;
   const [now, setNow] = useState(() => new Date());
   const today = todayKey(now);
+  const currentSession = activeSession(state.workoutSessions, today);
   const [tab, setTab] = useState<TabKey>('Today');
   const [selectedDay, setSelectedDay] = useState<number | null>(null);
   const [builderOpen, setBuilderOpen] = useState(false);
   const [offerOpen, setOfferOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
   const [exerciseDetail, setExerciseDetail] = useState<CatalogExercise | null>(null);
-  const [counterExercise, setCounterExercise] = useState<SupportedMovement | null>(null);
+  const [counterExercise, setCounterExercise] = useState(false);
   const [loggingExercise, setLoggingExercise] = useState<Exercise | null>(null);
   const [diaryOpen, setDiaryOpen] = useState(false);
   const [trainingTipsOpen, setTrainingTipsOpen] = useState(false);
@@ -380,7 +382,12 @@ function FitnessApp({ userId }: { userId?: string }) {
   const doneCount = currentDay.exercises.filter((exercise, index) =>
     state.completedExercises.includes(`${today}:${workoutKey}:${index}:${exercise.name}`),
   ).length;
-  const workoutDoneToday = state.completedWorkoutDays.includes(today);
+  const completedDays = new Set(state.completedWorkoutDays);
+  for (const workout of state.workoutSessions) {
+    if (workout.finishedAt) completedDays.add(workout.date);
+  }
+  const workoutDoneToday = completedDays.has(today);
+  const hasFinishedSession = state.workoutSessions.some(workout => workout.date === today && workout.finishedAt);
   const challengeDay = state.challengeStartDate
     ? Math.max(1, dateDistance(state.challengeStartDate, today) + 1)
     : 0;
@@ -478,7 +485,7 @@ function FitnessApp({ userId }: { userId?: string }) {
 
   const weekStart = shiftDateKey(today, -((now.getDay() + 6) % 7));
   const thisWeek = (date: string) => date >= weekStart && date <= today;
-  const workoutDaysThisWeek = state.completedWorkoutDays.filter(thisWeek).length;
+  const workoutDaysThisWeek = [...completedDays].filter(thisWeek).length;
   const weighInsThisWeek = state.weighIns.filter((item) => thisWeek(item.date)).length;
   const openScheduledWorkout = () => {
     setSelectedDay(null);
@@ -643,7 +650,7 @@ function FitnessApp({ userId }: { userId?: string }) {
       <Feather name="book-open" color={COLORS.lime} size={18} />
       <Text style={{ flex: 1, marginLeft: 10, color: COLORS.white, fontSize: 14, fontWeight: '700' }}>Workout diary</Text>
       <Text style={{ color: COLORS.lime, fontWeight: '700', fontSize: 12 }}>
-        {state.trainingLogs.some(log => log.date === today) ? 'Review today' : '+ Log exercise'}
+        {currentSession ? 'Resume session' : state.trainingLogs.some(log => log.date === today) ? 'Review today' : '+ Log exercise'}
       </Text>
       <Feather name="chevron-right" color={COLORS.lime} size={16} />
     </Pressable>
@@ -716,16 +723,10 @@ function FitnessApp({ userId }: { userId?: string }) {
                     action: () => router.push('./form-studio'),
                   },
                   {
-                    label: 'Push-ups',
-                    name: 'Push-up counter',
-                    icon: 'activity' as const,
-                    action: () => setCounterExercise('Push-up'),
-                  },
-                  {
                     label: 'Rep counter',
                     name: 'Exercise rep counter',
                     icon: 'repeat' as const,
-                    action: () => setCounterExercise('Squat'),
+                    action: () => setCounterExercise(true),
                   },
                 ]
               : []),
@@ -832,7 +833,7 @@ function FitnessApp({ userId }: { userId?: string }) {
                         Log {/sec|hold|min/i.test(exercise.reps) ? 'duration' : 'sets'}
                         {state.trainingLogs.some(
                           (log) =>
-                            log.date === today &&
+                            log.date === today && log.workoutSessionId === currentSession?.id &&
                             log.exerciseId === (exercise.exerciseId ?? `name:${exercise.name}`),
                         )
                           ? ' · Saved today'
@@ -852,8 +853,8 @@ function FitnessApp({ userId }: { userId?: string }) {
         </View>
         <View style={{ height: 16 }} />
         <Button
-          label={workoutDoneToday ? 'Mark workout as not done' : 'Mark workout complete'}
-          onPress={toggleWorkoutDay}
+          label={currentSession || hasFinishedSession ? 'Review session' : workoutDoneToday ? 'Mark workout as not done' : 'Mark workout complete'}
+          onPress={currentSession || hasFinishedSession ? () => setDiaryOpen(true) : toggleWorkoutDay}
           secondary={workoutDoneToday}
         />
         <Pressable
@@ -910,6 +911,10 @@ function FitnessApp({ userId }: { userId?: string }) {
       mealIdeas={plan.diet.meals}
       profile={profile}
       meals={state.meals}
+      savedMeals={state.savedMeals}
+      onSavedMeals={update => saveDiaryChange(persistState, current => ({
+        ...current, savedMeals: update(current.savedMeals),
+      }))}
       today={today}
       onSave={async (meal) => {
         const previous = state.meals.find((entry) => entry.id === meal.id);
@@ -943,6 +948,7 @@ function FitnessApp({ userId }: { userId?: string }) {
       <>
         <Header eyebrow="YOUR JOURNEY" title="Progress" />
         {diaryButton}
+        <ExerciseTrends logs={state.trainingLogs.filter(log => log.date <= today)} />
         <ProgressInsights state={state} today={today} onUpgrade={() => setOfferOpen(true)} />
         <Card style={styles.progressHero}>
           <Text style={styles.eyebrow}>CURRENT WEIGHT</Text>
@@ -980,7 +986,7 @@ function FitnessApp({ userId }: { userId?: string }) {
               accessibilityLabel="Weight in kilograms"
               keyboardType="decimal-pad"
               placeholder={`${latestWeight} kg`}
-              placeholderTextColor="#a0a39b"
+              placeholderTextColor="#53624e"
               value={weightEntry}
               onChangeText={setWeightEntry}
               style={[styles.input, styles.weightInput]}
@@ -1295,7 +1301,7 @@ function FitnessApp({ userId }: { userId?: string }) {
                   </Text>
                   {key === 'dateOfBirth' ? <BirthDatePicker value={profileForm.dateOfBirth} onChange={(dateOfBirth) => patchProfileForm({ dateOfBirth, age: ageFromBirthDate(dateOfBirth) })} /> : <TextInput
                     accessibilityLabel={key}
-                    style={styles.profileInputWrap}
+                    style={[styles.profileInputWrap, { color: COLORS.ink, fontSize: 15 }]}
                     value={profileForm[key]}
                     onChangeText={(text) =>
                       patchProfileForm(
@@ -1578,33 +1584,32 @@ function FitnessApp({ userId }: { userId?: string }) {
         }}
       />
       {counterExercise && <RepCounter
-        initialExercise={counterExercise}
-        onClose={() => setCounterExercise(null)}
+        onClose={() => setCounterExercise(false)}
         onSave={saveCounter}
       />}
       <ExerciseDetail exercise={exerciseDetail} onClose={() => setExerciseDetail(null)} />
       {diaryOpen && !loggingExercise && (
         <WorkoutDiary today={today} logs={state.trainingLogs}
+          sessions={state.workoutSessions} onChange={update => saveDiaryChange(persistState, update)}
           onClose={() => setDiaryOpen(false)} onLog={setLoggingExercise} />
       )}
       {loggingExercise && (
         <WorkingSetLog
           exercise={loggingExercise}
+          sessions={state.workoutSessions}
           logs={state.trainingLogs}
           onClose={() => setLoggingExercise(null)}
-          onSave={(log) =>
-            saveDiaryChange(persistState, (current) => ({
-              ...current,
-              trainingLogs: saveTrainingLog(current.trainingLogs, log),
-            }))
+          onSave={(log, original) =>
+            saveDiaryChange(persistState, (current) => {
+              checkLogVersion(current, log, original);
+              return { ...current, trainingLogs: saveTrainingLog(current.trainingLogs, log) };
+            })
           }
-          onDelete={(exerciseId, date) =>
-            saveDiaryChange(persistState, (current) => ({
-              ...current,
-              trainingLogs: current.trainingLogs.filter(
-                (log) => !(log.exerciseId === exerciseId && log.date === date),
-              ),
-            }))
+          onDelete={(entry) =>
+            saveDiaryChange(persistState, (current) => {
+              checkLogVersion(current, entry, entry.updatedAt);
+              return { ...current, trainingLogs: current.trainingLogs.filter(log => trainingKey(log) !== trainingKey(entry)) };
+            })
           }
         />
       )}
@@ -2060,7 +2065,7 @@ const styles = StyleSheet.create({
   lockedMilestone: { color: '#b7bcb2', fontSize: 22, marginHorizontal: 7 },
   inputGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' },
   inputField: { width: '48%', marginBottom: 12 },
-  inputLabel: { color: COLORS.muted, fontSize: 11, fontWeight: '700', marginBottom: 6 },
+  inputLabel: { color: '#4e594d', fontSize: 12, fontWeight: '700', marginBottom: 6 },
   counter: { flexDirection: 'row', alignItems: 'center', gap: 15 },
   counterButton: {
     width: 30,

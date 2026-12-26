@@ -5,6 +5,7 @@ export const trainingLogSchema = z
   .object({
     exerciseId: z.string().min(1).max(240),
     exerciseName: z.string().min(1).max(160),
+    workoutSessionId: z.string().uuid().optional(),
     date: z
       .string()
       .refine(
@@ -21,6 +22,7 @@ export const trainingLogSchema = z
           amount: z.number().int().min(1).max(3600),
           rir: z.number().int().min(0).max(5).nullable(),
           kind: z.enum(['working', 'warmup']).optional(),
+          completedAt: z.string().datetime().optional(),
         }),
       )
       .min(1)
@@ -33,6 +35,10 @@ export const trainingLogSchema = z
   });
 export type TrainingLog = z.infer<typeof trainingLogSchema>;
 
+export function trainingKey(log: Pick<TrainingLog, 'date' | 'exerciseId' | 'workoutSessionId'>) {
+  return JSON.stringify([log.date, log.workoutSessionId ?? null, log.exerciseId]);
+}
+
 export function restoreTrainingLogs(raw: unknown): TrainingLog[] {
   if (!Array.isArray(raw)) return [];
   const unique = new Map<string, TrainingLog>();
@@ -40,7 +46,7 @@ export function restoreTrainingLogs(raw: unknown): TrainingLog[] {
     const result = trainingLogSchema.safeParse(value);
     if (!result.success) continue;
     const log = result.data;
-    const key = `${log.date}:${log.exerciseId}`;
+    const key = trainingKey(log);
     if (!unique.has(key) || unique.get(key)!.updatedAt < log.updatedAt) unique.set(key, log);
   }
   return [...unique.values()].sort(
@@ -50,9 +56,10 @@ export function restoreTrainingLogs(raw: unknown): TrainingLog[] {
 export function saveTrainingLog(logs: TrainingLog[], input: unknown) {
   const log = trainingLogSchema.parse(input);
   const remaining = logs.filter(
-    (item) => !(item.date === log.date && item.exerciseId === log.exerciseId),
+    (item) => trainingKey(item) !== trainingKey(log),
   );
-  return restoreTrainingLogs([...remaining.slice(0, 1999), log]);
+  if (remaining.length >= 2000) throw new Error('Your diary is full. Export it before removing older entries.');
+  return restoreTrainingLogs([...remaining, log]);
 }
 export type WeightUnit = 'kg' | 'lb';
 export const KG_PER_LB = 0.45359237;

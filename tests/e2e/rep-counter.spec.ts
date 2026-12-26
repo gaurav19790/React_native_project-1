@@ -25,10 +25,13 @@ test.beforeEach(async ({ page }) => {
 test('counter reviews, validates, appends once and persists multiple sets', async ({
   page,
 }, info) => {
-  await page.getByRole('button', { name: 'Push-up counter', exact: true }).click();
+  await page.getByRole('button', { name: 'Exercise rep counter', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Choose exercise', exact: true })).toHaveCount(0);
   await expect(page.getByLabel('0 tracked reps')).toBeVisible();
   await expect(page.getByText('Live camera guidance on mobile', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Finish set & review', exact: true }).click();
+  await page.getByRole('textbox', { name: 'Find exercise for this set' }).fill('Pushups');
+  await page.getByRole('button', { name: 'Pushups', exact: true }).click();
   await page.getByRole('button', { name: 'Save reviewed set', exact: true }).click();
   await expect(page.getByRole('alert')).toContainText('1–100');
   await page.getByRole('textbox', { name: 'Reviewed reps', exact: true }).fill('12');
@@ -36,6 +39,8 @@ test('counter reviews, validates, appends once and persists multiple sets', asyn
   await expect(page.getByRole('button', { name: 'Set added', exact: true })).toBeDisabled();
   await page.getByRole('button', { name: 'Start next set', exact: true }).click();
   await page.getByRole('button', { name: 'Finish set & review', exact: true }).click();
+  await page.getByRole('textbox', { name: 'Find exercise for this set' }).fill('Pushups');
+  await page.getByRole('button', { name: 'Pushups', exact: true }).click();
   await page.getByRole('textbox', { name: 'Reviewed reps', exact: true }).fill('8');
   await page.getByRole('button', { name: 'Save reviewed set', exact: true }).click();
   await page.screenshot({ path: `artifacts/rep-counter-${info.project.name}.png`, fullPage: true });
@@ -52,6 +57,7 @@ test('exercise selection, discard protection and disabled photo AI are honest', 
   page,
 }) => {
   await page.getByRole('button', { name: 'Exercise rep counter', exact: true }).click();
+  await page.getByRole('button', { name: 'Choose a guided movement' }).click();
   await page.getByRole('button', { name: 'Choose exercise', exact: true }).click();
   await page.getByRole('textbox', { name: 'Search camera exercises', exact: true }).fill('curl');
   await expect(page.getByRole('button', { name: 'Squat', exact: true })).toHaveCount(0);

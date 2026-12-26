@@ -22,7 +22,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import OnboardingFlow from '../components/personal-onboarding';
 import AuthScreen from '../components/auth-screen';
 import { useSession } from '../components/session-provider';
@@ -210,6 +210,7 @@ export default function IndexRoute() {
 }
 
 function FitnessApp({ userId }: { userId?: string }) {
+  const insets = useSafeAreaInsets();
   const saveCounter = useCounterSave();
   const pathname = usePathname();
   const { workoutCompleted } = useWorkoutAds();
@@ -1481,13 +1482,12 @@ function FitnessApp({ userId }: { userId?: string }) {
     Challenge: renderChallenge,
     Profile: renderProfile,
   };
-  const nav: { key: TabKey; icon: string }[] = [
-    { key: 'Today', icon: '⌂' },
-    { key: 'Workout', icon: '↗' },
-    { key: 'Food', icon: '◉' },
-    { key: 'Progress', icon: '⌁' },
-    { key: 'Challenge', icon: '★' },
-    { key: 'Profile', icon: '○' },
+  const nav: { key: TabKey; icon: React.ComponentProps<typeof Feather>['name'] }[] = [
+    { key: 'Today', icon: 'home' },
+    { key: 'Workout', icon: 'activity' },
+    { key: 'Food', icon: 'coffee' },
+    { key: 'Progress', icon: 'bar-chart-2' },
+    { key: 'Profile', icon: 'user' },
   ];
 
   if (!ready)
@@ -1658,18 +1658,17 @@ function FitnessApp({ userId }: { userId?: string }) {
             !conflict
           }
         />
-        <View style={styles.bottomNav}>
+        <View style={[styles.bottomNav, { paddingBottom: Math.max(insets.bottom, 12) }]}>
           {nav.map((item) => (
             <Pressable
               accessibilityRole="tab"
+              accessibilityLabel={item.key}
               accessibilityState={{ selected: tab === item.key }}
               key={item.key}
               onPress={() => setTab(item.key)}
               style={styles.navItem}
             >
-              <Text style={[styles.navIcon, tab === item.key && styles.navActive]}>
-                {item.icon}
-              </Text>
+              <Feather name={item.icon} size={27} color={tab === item.key ? COLORS.green : '#58624f'} />
               <Text style={[styles.navLabel, tab === item.key && styles.navLabelActive]}>
                 {item.key}
               </Text>
@@ -2097,15 +2096,12 @@ const styles = StyleSheet.create({
   bottomNav: {
     flexDirection: 'row',
     paddingTop: 9,
-    paddingBottom: Platform.OS === 'ios' ? 22 : 10,
     paddingHorizontal: 5,
     backgroundColor: COLORS.white,
     borderTopWidth: 1,
     borderTopColor: COLORS.line,
   },
-  navItem: { flex: 1, alignItems: 'center', gap: 3, paddingVertical: 2 },
-  navIcon: { color: '#969a91', fontSize: 20, height: 22 },
-  navActive: { color: COLORS.green },
-  navLabel: { fontSize: 9, color: '#969a91', fontWeight: '600' },
+  navItem: { flex: 1, minHeight: 54, alignItems: 'center', justifyContent: 'center', gap: 5, paddingVertical: 3 },
+  navLabel: { fontSize: 11, color: '#58624f', fontWeight: '600' },
   navLabelActive: { color: COLORS.green, fontWeight: '800' },
 });

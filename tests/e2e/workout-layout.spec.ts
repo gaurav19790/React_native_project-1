@@ -35,6 +35,14 @@ test('the workout plan starts in the first screen and long guidance opens on dem
   page,
 }, info) => {
   await expectPlanInFirstScreen(page);
+  await expect(page.getByRole('tab')).toHaveCount(5);
+  await expect(page.getByRole('tab', { name: 'Challenge', exact: true })).toHaveCount(0);
+  for (const name of ['Today', 'Workout', 'Food', 'Progress', 'Profile']) {
+    const bounds = await page.getByRole('tab', { name, exact: true }).boundingBox();
+    expect(bounds!.height).toBeGreaterThanOrEqual(48);
+    expect(bounds!.width).toBeGreaterThanOrEqual(48);
+    expect(bounds!.y + bounds!.height).toBeLessThanOrEqual(page.viewportSize()!.height - 12);
+  }
   await expect(page.getByText('0/6', { exact: true })).toBeVisible();
   await expect(page.getByRole('checkbox')).toHaveCount(6);
   await expect(

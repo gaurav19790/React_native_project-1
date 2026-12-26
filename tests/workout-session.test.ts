@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { INITIAL_STATE, getLocalDateKey } from '../src/data/default-profile';
-import { startWorkout, finishWorkout, progressionHint, checkLogVersion } from '../src/lib/workout-session';
+import { startWorkout, finishWorkout, progressionHint, checkLogVersion, nextRepTarget } from '../src/lib/workout-session';
 import { restoreState } from '../src/lib/state-recovery';
 import { appendCounterSet } from '../src/lib/rep-counter';
 import { trainingTotals } from '../src/lib/training-log';
@@ -20,6 +20,13 @@ test('a quick log and two sessions on one date survive reload independently', ()
   assert.equal(restored.workoutSessions.length, 2);
   assert.equal(restored.trainingLogs.length, 3);
   assert.equal(trainingTotals(restored.trainingLogs).reps, 24);
+  const sessions = restored.trainingLogs.filter(log => log.workoutSessionId);
+  assert.equal(nextRepTarget(sessions, restored.workoutSessions, 'Pushups', date)?.reps, 7);
+  assert.equal(nextRepTarget(sessions, restored.workoutSessions, 'Squat', date), null);
+  assert.equal(nextRepTarget(sessions, restored.workoutSessions.map(s => ({ ...s, effort: 'Easy' })), 'Pushups', date), null);
+  const easy = sessions.map(log => ({ ...log, sets: log.sets.map(set => ({ ...set, rir: 3 })) }));
+  assert.equal(nextRepTarget(easy, restored.workoutSessions.map(s => ({ ...s, effort: 'Easy' })), 'Pushups', date)?.reps, 9);
+  assert.equal(nextRepTarget(easy.slice(0, 1), restored.workoutSessions, 'Pushups', date), null);
   assert.match(progressionHint(restored.trainingLogs[0], 'Hard')!, /lighter load/);
   assert.equal(progressionHint(restored.trainingLogs[0], 'Easy'), null);
   assert.throws(() => checkLogVersion(restored, restored.trainingLogs[0]), /changed/);

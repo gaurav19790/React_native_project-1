@@ -13,7 +13,7 @@ import {
 } from '../lib/training-log';
 import { ui } from './ui';
 import RestTimer from './rest-timer';
-import { progressionHint, type WorkoutSession } from '../lib/workout-session';
+import { nextRepTarget, progressionHint, type WorkoutSession } from '../lib/workout-session';
 import { trainingKey } from '../lib/training-log';
 
 type Row = {
@@ -72,6 +72,7 @@ export default function WorkingSetLog({ exercise, logs, sessions, onSave, onDele
   const [mode, setMode] = useState<TrainingLog['mode']>(existing?.mode ?? plannedMode);
   const lastEffort = sessions.find(s => s.id === previous?.workoutSessionId)?.effort;
   const hint = previous?.mode === mode ? progressionHint(previous, lastEffort) : null;
+  const target = mode === 'reps' && !existing ? nextRepTarget(history, sessions, exerciseId, date) : null;
   const [unit, setUnit] = useState<WeightUnit>(existing?.unit ?? previous?.unit ?? 'kg');
   const [rows, setRows] = useState<Row[]>(() => existing
     ? fromLog(existing, unit, true)
@@ -188,7 +189,13 @@ export default function WorkingSetLog({ exercise, logs, sessions, onSave, onDele
             </Text>}
             {previous && <View style={s.previous}>
               <Text style={s.name}>Previous session · {previous.date}</Text>
-              {!!hint && <Text style={ui.body}>{hint}</Text>}
+              {target && !rows.some(hasInput) ? (
+                <Pressable accessibilityRole="button" disabled={saving} style={ui.secondary}
+                  onPress={() => update(0, { amount: String(target.reps), weight: String(displayLoad(target.kg, unit)), originalKg: target.kg })}>
+                  <Text style={ui.secondaryText}>Try {target.reps} reps at {displayLoad(target.kg, unit)} {unit}</Text>
+                  <Text style={ui.caption}>{target.reason}. Tap to fill set 1 and adjust it as needed.</Text>
+                </Pressable>
+              ) : !!hint && <Text style={ui.body}>{hint}</Text>}
               {!!previous.notes && <Text style={ui.body}>{previous.notes}</Text>}
               {previous.mode === mode && <Pressable accessibilityRole="button" disabled={saving} onPress={() => rows.some(hasInput) ? setConfirm('replace') : copyPrevious()}>
                 <Text style={ui.link}>Copy previous session</Text>

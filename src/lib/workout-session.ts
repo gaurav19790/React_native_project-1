@@ -62,3 +62,20 @@ export function progressionHint(previous: TrainingLog, effort?: WorkoutSession['
   if (!sets.every(s => s.weightKg === sets[0].weightKg && s.amount === sets[0].amount)) return null;
   return sets[0].amount < 100 ? 'Last time felt easy. If comfortable, try one extra rep at the same load.' : null;
 }
+
+// Two comparable sessions are needed before offering a new target.
+export function nextRepTarget(logs: TrainingLog[], sessions: WorkoutSession[], exerciseId: string, date: string) {
+  const past = logs.filter(log => log.exerciseId === exerciseId && log.mode === 'reps' &&
+    log.date <= date && log.sets.some(set => set.kind !== 'warmup')).slice(0, 2);
+  if (past.length < 2) return null;
+  const efforts = past.map(log => sessions.find(s => s.id === log.workoutSessionId && s.finishedAt)?.effort);
+  const sets = past.map(log => log.sets.filter(set => set.kind !== 'warmup'));
+  const first = sets[0][0];
+  if (sets[0].length !== sets[1].length ||
+    !sets.flat().every(set => set.weightKg === first.weightKg && set.amount === first.amount)) return null;
+  if (efforts.every(e => e === 'Hard') && first.amount > 1)
+    return { reps: first.amount - 1, kg: first.weightKg, reason: 'Both sessions felt hard' };
+  if (efforts.every(e => e === 'Easy') && sets.flat().every(s => s.rir !== null && s.rir >= 2) && first.amount < 100)
+    return { reps: first.amount + 1, kg: first.weightKg, reason: 'Both sessions felt easy with reps left' };
+  return null;
+}

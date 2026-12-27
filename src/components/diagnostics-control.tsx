@@ -2,8 +2,9 @@ import { useEffect, useState } from 'react';
 import { Alert, Pressable, Text, View } from 'react-native';
 import { diagnosticsAvailable, diagnosticsEnabled, runDiagnosticCrash, setDiagnosticsEnabled } from '../lib/diagnostics';
 import { isStagingApp } from '../lib/foundation-mode';
-import { ui } from './ui';
+import { useTheme } from './ui';
 export default function DiagnosticsControl() {
+  const { ui } = useTheme();
   const [enabled, setEnabled] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');

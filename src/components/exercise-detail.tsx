@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { ActivityIndicator, Modal, Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { CatalogExercise, exerciseImage } from '../lib/exercises';
-import { ui } from './ui';
+import { useTheme } from './ui';
 
 function ReferencePhoto({
   exercise,
@@ -14,6 +14,7 @@ function ReferencePhoto({
   path: string;
   index: number;
 }) {
+  const { ui, colors } = useTheme();
   const [failed, setFailed] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -24,8 +25,8 @@ function ReferencePhoto({
         minWidth: 240,
         borderRadius: 18,
         overflow: 'hidden',
-        backgroundColor: '#fff',
-        borderColor: '#e1e5dc',
+        backgroundColor: colors.surface,
+        borderColor: colors.line,
         borderWidth: 1,
       }}
     >
@@ -70,7 +71,7 @@ function ReferencePhoto({
             gap: 10,
           }}
         >
-          <ActivityIndicator color="#526743" />
+          <ActivityIndicator color={colors.muted} />
           <Text style={ui.caption}>Loading reference photo…</Text>
         </View>
       )}
@@ -91,6 +92,7 @@ export default function ExerciseDetail({
   onAdd?: () => void;
   selected?: boolean;
 }) {
+  const { ui } = useTheme();
   return (
     <Modal
       visible={Boolean(exercise)}
@@ -117,30 +119,7 @@ export default function ExerciseDetail({
               {exercise.category.toUpperCase()} / {exercise.level.toUpperCase()}
             </Text>
             <Text style={ui.largeTitle}>{exercise.name}</Text>
-            <Text style={ui.body}>
-              {exercise.primaryMuscles.join(', ')} ·{' '}
-              {exercise.equipment ?? 'Equipment not specified'}
-            </Text>
-            <View style={ui.row}>
-              {exercise.images.slice(0, 3).map((path, index) => (
-                <ReferencePhoto key={path} exercise={exercise} path={path} index={index} />
-              ))}
-            </View>
-            <View style={ui.card}>
-              <Text style={ui.title}>How to perform</Text>
-              {exercise.instructions.map((instruction, index) => (
-                <View key={index} style={{ flexDirection: 'row', gap: 14, marginTop: 10 }}>
-                  <Text style={[ui.eyebrow, { marginTop: 4 }]}>
-                    {String(index + 1).padStart(2, '0')}
-                  </Text>
-                  <Text style={[ui.body, { flex: 1 }]}>{instruction}</Text>
-                </View>
-              ))}
-            </View>
-            <Text style={ui.body}>
-              Secondary muscles: {exercise.secondaryMuscles.join(', ') || 'None listed'}. Use a
-              controlled range of motion and a manageable load. Stop if you feel pain.
-            </Text>
+            <ExerciseGuide exercise={exercise} />
             {onAdd && (
               <Pressable
                 accessibilityRole="button"
@@ -162,5 +141,38 @@ export default function ExerciseDetail({
         )}
       </SafeAreaView>
     </Modal>
+  );
+}
+
+
+export function ExerciseGuide({ exercise }: { exercise: CatalogExercise }) {
+  const { ui } = useTheme();
+  return (
+    <>
+      <Text style={ui.body}>
+        {exercise.primaryMuscles.join(', ')} ·{' '}
+        {exercise.equipment ?? 'Equipment not specified'}
+      </Text>
+      <View style={ui.row}>
+        {exercise.images.slice(0, 3).map((path, index) => (
+          <ReferencePhoto key={path} exercise={exercise} path={path} index={index} />
+        ))}
+      </View>
+      <View style={ui.card}>
+        <Text style={ui.title}>How to perform</Text>
+        {exercise.instructions.map((instruction, index) => (
+          <View key={index} style={{ flexDirection: 'row', gap: 14, marginTop: 10 }}>
+            <Text style={[ui.eyebrow, { marginTop: 4 }]}>
+              {String(index + 1).padStart(2, '0')}
+            </Text>
+            <Text style={[ui.body, { flex: 1 }]}>{instruction}</Text>
+          </View>
+        ))}
+      </View>
+      <Text style={ui.body}>
+        Secondary muscles: {exercise.secondaryMuscles.join(', ') || 'None listed'}. Use a
+        controlled range of motion and a manageable load. Stop if you feel pain.
+      </Text>
+    </>
   );
 }

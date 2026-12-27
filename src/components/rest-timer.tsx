@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { remainingRestSeconds, suggestedRestSeconds } from '../lib/rest-timer';
-import { ui } from './ui';
+import { useTheme } from './ui';
 
 export default function RestTimer({ guidance }: { guidance?: string }) {
+  const { ui } = useTheme();
   const seconds = suggestedRestSeconds(guidance);
   const [deadline, setDeadline] = useState<number | null>(null);
   const [now, setNow] = useState(Date.now);

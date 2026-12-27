@@ -8,7 +8,7 @@ import {
   type JointName,
 } from 'react-native-pose-detection';
 import { LivePoseProps } from './live-pose-types';
-import { ui } from './ui';
+import { useTheme } from './ui';
 import { poseErrorResponse } from '../lib/pose-errors';
 import { isStagingApp } from '../lib/foundation-mode';
 
@@ -24,6 +24,7 @@ export default function LivePosePanel({
   onUnavailable,
   onTrackingLost,
 }: LivePoseProps) {
+  const { ui, colors } = useTheme();
   const { height } = useWindowDimensions();
   const previewHeight = compact ? Math.max(240, Math.min(340, height * 0.4)) : 390;
   const mounted = useRef(true);
@@ -77,7 +78,7 @@ export default function LivePosePanel({
               angles: true,
             }}
             overlay={{
-              color: '#d9f36a',
+              color: colors.lime,
               lineWidth: 3,
               pointRadius: 3,
               angles: automatic ? [] : [
@@ -162,7 +163,7 @@ export default function LivePosePanel({
             >
               <Text
                 style={{
-                  color: '#d9f36a',
+                  color: colors.lime,
                   fontSize: 48,
                   fontWeight: '900',
                   fontVariant: ['tabular-nums'],
@@ -171,13 +172,13 @@ export default function LivePosePanel({
               >
                 {counter}
               </Text>
-                <Text style={{ color: '#fff', fontSize: 12 }}>ESTIMATED REPS</Text>
+                <Text style={{ color: colors.onHero, fontSize: 12 }}>ESTIMATED REPS</Text>
             </View>
           )}
         </View>
       ) : (
-        <View style={{ backgroundColor: '#19251c', borderRadius: 18, padding: 25, gap: 12 }}>
-          <Text style={[ui.body, { color: '#d7e3cc' }]}>
+        <View style={{ backgroundColor: colors.hero, borderRadius: 18, padding: 25, gap: 12 }}>
+          <Text style={[ui.body, { color: colors.heroMuted }]}>
             {permission.error
               ? 'A native development build is required for live pose tracking. Reference positions remain available without live tracking.'
               : compact
@@ -198,7 +199,7 @@ export default function LivePosePanel({
           )}
           {permission.status === 'blocked' && (
             <Pressable accessibilityRole="button" onPress={() => void Linking.openSettings()}>
-              <Text style={[ui.link, { color: '#d9f36a' }]}>Open camera settings</Text>
+              <Text style={[ui.link, { color: colors.lime }]}>Open camera settings</Text>
             </Pressable>
           )}
         </View>

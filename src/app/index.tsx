@@ -1,6 +1,8 @@
+import { themed, useTheme } from '../components/ui';
 import WelcomeScreen from '../components/welcome-screen';
 import BirthDatePicker from '../components/birth-date-picker';
 import ProfileQuickActions from '../components/profile-quick-actions';
+import { AppearanceSettings } from '../components/appearance';
 import ProgressInsights from '../components/progress-insights';
 import ExerciseTrends from '../components/exercise-trends';
 import { LOCAL_PREVIEW_ALLOWED } from '../lib/local-preview';
@@ -63,17 +65,6 @@ import {
   getNutritionTargets,
 } from '../data/default-profile';
 
-const COLORS = {
-  ink: '#111310',
-  muted: '#74786f',
-  line: '#e6e8e2',
-  paper: '#f5f6f2',
-  white: '#fff',
-  lime: '#d9f36a',
-  green: '#345620',
-  softGreen: '#eff5df',
-  red: '#a33b34',
-};
 type TabKey = 'Today' | 'Workout' | 'Food' | 'Progress' | 'Challenge' | 'Profile';
 type FocusFilter = 'All' | 'Push' | 'Pull' | 'Legs';
 
@@ -114,6 +105,7 @@ function Button({
   secondary?: boolean;
   compact?: boolean;
 }) {
+  const styles = useStyles();
   return (
     <Pressable
       accessibilityRole="button"
@@ -139,6 +131,7 @@ function Button({
 }
 
 function Pill({ label, active, onPress }: { label: string; active: boolean; onPress: () => void }) {
+  const styles = useStyles();
   return (
     <Pressable
       accessibilityRole="button"
@@ -153,27 +146,31 @@ function Pill({ label, active, onPress }: { label: string; active: boolean; onPr
 }
 
 function Card({ children, style }: { children: React.ReactNode; style?: object }) {
+  const styles = useStyles();
   return <View style={[styles.card, style]}>{children}</View>;
 }
 
 function ProgressBar({
   value,
   max,
-  color = COLORS.ink,
+  color,
 }: {
   value: number;
   max: number;
   color?: string;
 }) {
+  const { colors: COLORS } = useTheme();
+  const styles = useStyles();
   const width = `${Math.max(0, Math.min(100, max > 0 ? (value / max) * 100 : 0))}%` as `${number}%`;
   return (
     <View style={styles.progressTrack}>
-      <View style={[styles.progressFill, { width, backgroundColor: color }]} />
+      <View style={[styles.progressFill, { width, backgroundColor: color ?? COLORS.green }]} />
     </View>
   );
 }
 
 function Metric({ label, value, unit }: { label: string; value: string | number; unit?: string }) {
+  const styles = useStyles();
   return (
     <View style={styles.metric}>
       <Text style={styles.metricValue}>
@@ -185,9 +182,10 @@ function Metric({ label, value, unit }: { label: string; value: string | number;
   );
 }
 
-function Header({ eyebrow, title, right }: { eyebrow: string; title: string; right?: string }) {
+function Header({ eyebrow, title, right, compact }: { eyebrow: string; title: string; right?: string; compact?: boolean }) {
+  const styles = useStyles();
   return (
-    <View style={styles.header}>
+    <View style={[styles.header, compact && styles.compactHeader]}>
       <View>
         <Text style={styles.eyebrow}>{eyebrow.toUpperCase()}</Text>
         <Text style={styles.pageTitle}>{title}</Text>
@@ -198,12 +196,13 @@ function Header({ eyebrow, title, right }: { eyebrow: string; title: string; rig
 }
 
 export default function IndexRoute() {
+  const styles = useStyles();
   const { session, loading, demo } = useSession();
   if (loading)
     return (
       <View style={styles.loading}>
         <Text style={styles.brand}>gymcoach.</Text>
-        <Text>Opening your account…</Text>
+        <Text style={styles.cardHint}>Opening your account…</Text>
       </View>
     );
   if (!session && !(LOCAL_PREVIEW_ALLOWED && demo)) return <AuthScreen />;
@@ -211,6 +210,8 @@ export default function IndexRoute() {
 }
 
 function FitnessApp({ userId }: { userId?: string }) {
+  const { colors: COLORS } = useTheme();
+  const styles = useStyles();
   const insets = useSafeAreaInsets();
   const saveCounter = useCounterSave();
   const pathname = usePathname();
@@ -247,6 +248,7 @@ function FitnessApp({ userId }: { userId?: string }) {
   const [onboardingPreviewOpen, setOnboardingPreviewOpen] = useState(false);
   const [onboardingPreviewStage, setOnboardingPreviewStage] = useState<'tour' | 'setup'>('tour');
   const [warmupOpen, setWarmupOpen] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [focus, setFocus] = useState<FocusFilter>('All');
   const [weightEntry, setWeightEntry] = useState('');
 
@@ -390,6 +392,11 @@ function FitnessApp({ userId }: { userId?: string }) {
     }),
   };
   const swapOriginal = swapIndex === null ? undefined : baseDay.exercises[swapIndex];
+  const logIndex = currentDay.exercises.findIndex(item =>
+    item.exerciseId === loggingExercise?.exerciseId && item.name === loggingExercise?.name);
+  const canSwap = logIndex >= 0 && loggingExercise && !diaryOpen &&
+    Boolean(loggingExercise.exerciseId) && !/sec|hold|min/i.test(loggingExercise.reps) &&
+    !state.completedExercises.includes(`${today}:${workoutKey}:${logIndex}:${loggingExercise.name}`);
   const alternatives = swapOriginal ? exerciseAlternatives(swapOriginal, currentDay.exercises, profile) : [];
   const doneCount = currentDay.exercises.filter((exercise, index) =>
     state.completedExercises.includes(`${today}:${workoutKey}:${index}:${exercise.name}`),
@@ -607,7 +614,7 @@ function FitnessApp({ userId }: { userId?: string }) {
         todayMeals.map((meal) => (
           <View style={styles.mealLogRow} key={meal.id}>
             <View style={styles.bullet} />
-            <Text style={styles.flexOne}>{meal.name}</Text>
+            <Text style={[styles.flexOne, styles.cardTitle]}>{meal.name}</Text>
             <Text style={styles.mutedText}>
               {localTime(meal.createdAt)} · {meal.calories} kcal
             </Text>
@@ -658,9 +665,9 @@ function FitnessApp({ userId }: { userId?: string }) {
 
   const diaryButton = (
     <Pressable accessibilityRole="button" accessibilityLabel="Open workout diary" onPress={() => setDiaryOpen(true)}
-      style={({ pressed }) => [styles.rowBetween, { minHeight: 46, paddingHorizontal: 14, borderRadius: 14, backgroundColor: pressed ? '#293d28' : '#19291e' }]}>
+      style={({ pressed }) => [styles.rowBetween, { minHeight: 46, paddingHorizontal: 14, borderRadius: 14, backgroundColor: COLORS.hero, opacity: pressed ? 0.8 : 1 }]}>
       <Feather name="book-open" color={COLORS.lime} size={18} />
-      <Text style={{ flex: 1, marginLeft: 10, color: COLORS.white, fontSize: 14, fontWeight: '700' }}>Workout diary</Text>
+      <Text style={{ flex: 1, marginLeft: 10, color: COLORS.onHero, fontSize: 14, fontWeight: '700' }}>Workout diary</Text>
       <Text style={{ color: COLORS.lime, fontWeight: '700', fontSize: 12 }}>
         {currentSession ? 'Resume session' : state.trainingLogs.some(log => log.date === today) ? 'Review today' : '+ Log exercise'}
       </Text>
@@ -684,6 +691,7 @@ function FitnessApp({ userId }: { userId?: string }) {
         <Header
           eyebrow="TRAINING"
           title="Your workout"
+          compact
           right={`${doneCount}/${day.exercises.length}`}
         />
         <ScrollView
@@ -707,19 +715,29 @@ function FitnessApp({ userId }: { userId?: string }) {
             />
           ))}
         </ScrollView>
-        <Card style={[styles.workoutIntro, { padding: 14, gap: 4 }]}>
+        <Card style={[styles.workoutIntro, { padding: 12 }]}>
           <Text style={styles.eyebrow}>
             {day.day.toUpperCase()} · {day.exercises.length} MOVES
             {'estimatedMinutes' in day ? ` · ${String(day.estimatedMinutes)} MIN` : ''}
           </Text>
           <Text style={[styles.titleLarge, { fontSize: 22, lineHeight: 27 }]}>{day.focus}</Text>
+          {!usingCustom && (
+            <Text style={styles.cardHint}>
+              {goalLabel(profile.fitnessGoal)} · {profile.experienceLevel} · {profile.workoutLocation}
+            </Text>
+          )}
         </Card>
-        {diaryButton}
         <View
           accessibilityLabel="Workout tools"
-          style={{ flexDirection: 'row', gap: 8, marginVertical: 10 }}
+          style={{ flexDirection: 'row', gap: 6, marginBottom: 10 }}
         >
           {[
+            {
+              label: 'Diary',
+              name: 'Open workout diary',
+              icon: 'book-open' as const,
+              action: () => setDiaryOpen(true),
+            },
             {
               label: 'Library',
               name: 'Exercise library & workout builder',
@@ -735,7 +753,7 @@ function FitnessApp({ userId }: { userId?: string }) {
                     action: () => router.push('./form-studio'),
                   },
                   {
-                    label: 'Rep counter',
+                    label: 'Counter',
                     name: 'Exercise rep counter',
                     icon: 'repeat' as const,
                     action: () => setCounterExercise(true),
@@ -750,19 +768,20 @@ function FitnessApp({ userId }: { userId?: string }) {
               onPress={tool.action}
               style={({ pressed }) => ({
                 flex: 1,
-                minHeight: 68,
+                minHeight: 54,
                 alignItems: 'center',
                 justifyContent: 'center',
-                gap: 6,
-                backgroundColor: pressed ? '#e2ebce' : '#edf2e4',
+                gap: 3,
+                backgroundColor: COLORS.surface,
+                opacity: pressed ? 0.75 : 1,
                 borderRadius: 14,
                 borderWidth: 1,
-                borderColor: '#dce5d0',
+                borderColor: COLORS.line,
               })}
             >
-              <Feather name={tool.icon} size={21} color="#345620" />
+              <Feather name={tool.icon} size={21} color={COLORS.green} />
               <Text
-                style={{ color: '#345620', fontSize: 11, fontWeight: '700', textAlign: 'center' }}
+                style={{ color: COLORS.green, fontSize: 11, fontWeight: '700', textAlign: 'center' }}
               >
                 {tool.label}
               </Text>
@@ -770,100 +789,92 @@ function FitnessApp({ userId }: { userId?: string }) {
           ))}
         </View>
 
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.horizontalPills}
-        >
-          {(['All', 'Push', 'Pull', 'Legs'] as FocusFilter[]).map((item) => (
-            <Pill key={item} label={item} active={focus === item} onPress={() => setFocus(item)} />
-          ))}
-        </ScrollView>
         <View style={styles.exerciseList}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Warm-up and session guidance" accessibilityState={{ expanded: warmupOpen }} onPress={() => setWarmupOpen(!warmupOpen)} style={[styles.rowBetween, { backgroundColor: '#eff5df', padding: 12, borderRadius: 14, marginBottom: 12 }]}><Text style={styles.cardTitle}>Warm-up & session guide</Text><Feather name={warmupOpen ? 'chevron-up' : 'chevron-down'} size={18} color={COLORS.green} /></Pressable>
-        {warmupOpen && <Card><Text style={styles.cardHint}>{'warmup' in day ? day.warmup : 'Begin with easy movement and light rehearsal sets before your working load.'}</Text><Text style={styles.cardHint}>{'trainingNote' in day ? day.trainingNote : 'Use a manageable load and rest until ready.'}</Text><Text style={styles.cardHint}>{'cooldown' in day ? day.cooldown : 'Finish with a few minutes of easy movement.'}</Text></Card>}
-        {filtered.map(({ exercise, index }) => {
+          <View style={[styles.row, { marginBottom: 10 }]}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Warm-up and session guidance"
+              accessibilityState={{ expanded: warmupOpen }}
+              onPress={() => setWarmupOpen(!warmupOpen)}
+              style={[styles.rowBetween, styles.exerciseControl, styles.flexOne]}
+            >
+              <Text style={styles.cardTitle}>Warm-up & guide</Text>
+              <Feather name={warmupOpen ? 'chevron-up' : 'chevron-down'} size={18} color={COLORS.green} />
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Filter exercises"
+              accessibilityState={{ expanded: filtersOpen }}
+              onPress={() => setFiltersOpen(!filtersOpen)}
+              style={[styles.row, styles.exerciseControl, focus === 'All' && { backgroundColor: COLORS.surface }]}
+            >
+              <Feather name="sliders" size={16} color={COLORS.green} />
+              <Text style={styles.textLink}>{focus === 'All' ? 'Filter' : focus}</Text>
+            </Pressable>
+          </View>
+          {filtersOpen && (
+            <View style={[styles.profileChoices, { marginBottom: 12 }]}>
+              {(['All', 'Push', 'Pull', 'Legs'] as FocusFilter[]).map(item => (
+                <Pill key={item} label={item} active={focus === item} onPress={() => {
+                  setFocus(item);
+                  setFiltersOpen(false);
+                }} />
+              ))}
+            </View>
+          )}
+          {warmupOpen && (
+            <Card>
+              <Text style={styles.cardHint}>{'warmup' in day ? day.warmup : 'Begin with easy movement and light rehearsal sets before your working load.'}</Text>
+              <Text style={styles.cardHint}>{'trainingNote' in day ? day.trainingNote : 'Use a manageable load and rest until ready.'}</Text>
+              <Text style={styles.cardHint}>{'cooldown' in day ? day.cooldown : 'Finish with a few minutes of easy movement.'}</Text>
+            </Card>
+          )}
+          {filtered.map(({ exercise, index }) => {
             const id = `${today}:${workoutKey}:${index}:${exercise.name}`;
             const checked = state.completedExercises.includes(id);
+            const recovery = day.focus === 'Active recovery';
+            const catalog = EXERCISE_MAP.get(exercise.exerciseId ?? '');
+            const saved = state.trainingLogs.some(log =>
+              log.date === today && log.workoutSessionId === currentSession?.id &&
+              log.exerciseId === (exercise.exerciseId ?? `name:${exercise.name}`)
+            );
             return (
-              <View key={id}>
+              <View key={id} style={styles.exerciseRow}>
                 <Pressable
-                  onPress={() => toggleExercise(id)}
-                  style={({ pressed }) => [styles.exerciseRow, pressed && styles.pressed]}
                   accessibilityRole="checkbox"
+                  accessibilityLabel={`Complete ${exercise.name}`}
                   accessibilityState={{ checked }}
+                  aria-checked={checked}
+                  onPress={() => toggleExercise(id)}
+                  style={styles.exerciseCheck}
                 >
                   <View style={[styles.checkCircle, checked && styles.checkCircleDone]}>
-                    <Text style={styles.checkMark}>{checked ? '✓' : `${index + 1}`}</Text>
-                  </View>
-                  <View style={styles.flexOne}>
-                    <Text style={[styles.exerciseName, checked && styles.struck]}>
-                      {exercise.name}
-                    </Text>
-                    <Text style={styles.cardHint}>
-                      {exercise.sets} sets · {prescriptionLabel(exercise.reps)}
-                      {'rest' in exercise && exercise.rest ? ` · ${exercise.rest} rest` : ''}
+                    <Text style={[styles.checkMark, checked && styles.checkedMark]}>
+                      {checked ? '✓' : index + 1}
                     </Text>
                   </View>
-                  <Text style={styles.arrow}>{checked ? '✓' : '›'}</Text>
                 </Pressable>
-                <View
-                  style={{ flexDirection: 'column', gap: 8, paddingHorizontal: 18, paddingBottom: 14 }}
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={recovery ? `Learn ${exercise.name}` : `Log sets for ${exercise.name}`}
+                  accessibilityHint={recovery ? 'Open exercise guide' : 'Open sets and exercise guide'}
+                  disabled={recovery && !catalog}
+                  onPress={() => {
+                    if (recovery) setExerciseDetail(catalog ?? null);
+                    else setLoggingExercise(exercise);
+                  }}
+                  style={({ pressed }) => [styles.exerciseAction, pressed && styles.pressed]}
                 >
-                  {exercise.exerciseId && (
-                    <View style={{ flexDirection: 'row', gap: 8 }}>
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel={`Learn ${exercise.name}`}
-                      onPress={() =>
-                        setExerciseDetail(EXERCISE_MAP.get(exercise.exerciseId!) ?? null)
-                      }
-                      style={{
-                        flex: 1,
-                        paddingVertical: 10,
-                        paddingHorizontal: 14,
-                        minHeight: 44,
-                        borderRadius: 12,
-                        backgroundColor: '#edf2e4',
-                      }}
-                    >
-                      <Text style={styles.textLink}>Guide & photos</Text>
-                    </Pressable>
-                    {day.focus !== 'Active recovery' && !checked && !/sec|hold|min/i.test(exercise.reps) && (
-                      <Pressable accessibilityRole="button" accessibilityLabel={`Swap ${exercise.name}`}
-                        style={{ minHeight: 44, paddingHorizontal: 18, justifyContent: 'center', backgroundColor: '#edf2e4', borderRadius: 12 }}
-                        onPress={() => setSwapIndex(index)}>
-                        <Text style={styles.textLink}>Swap</Text>
-                      </Pressable>
-                    )}
-                    </View>
-                  )}
-                  {day.focus !== 'Active recovery' && (
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel={`Log sets for ${exercise.name}`}
-                      onPress={() => setLoggingExercise(exercise)}
-                      style={{
-                        paddingVertical: 10,
-                        paddingHorizontal: 14,
-                        minHeight: 44,
-                        borderRadius: 12,
-                        backgroundColor: '#edf2e4',
-                      }}
-                    >
-                      <Text style={styles.textLink}>
-                        Log {/sec|hold|min/i.test(exercise.reps) ? 'duration' : 'sets'}
-                        {state.trainingLogs.some(
-                          (log) =>
-                            log.date === today && log.workoutSessionId === currentSession?.id &&
-                            log.exerciseId === (exercise.exerciseId ?? `name:${exercise.name}`),
-                        )
-                          ? ' · Saved today'
-                          : ''}
-                      </Text>
-                    </Pressable>
-                  )}
-                </View>
+                  <View style={styles.flexOne}>
+                    <Text style={[styles.exerciseName, checked && styles.struck]}>{exercise.name}</Text>
+                    <Text style={styles.cardHint}>
+                      {exercise.sets} {exercise.sets === 1 ? 'set' : 'sets'} · {prescriptionLabel(exercise.reps)}
+                      {exercise.rest ? ` · ${exercise.rest} rest` : ''}
+                    </Text>
+                    {saved && <Text style={styles.textLink}>Saved today</Text>}
+                  </View>
+                  <Feather name="chevron-right" size={20} color={COLORS.muted} />
+                </Pressable>
               </View>
             );
           })}
@@ -895,7 +906,7 @@ function FitnessApp({ userId }: { userId?: string }) {
           <Feather
             name={trainingTipsOpen ? 'chevron-up' : 'chevron-down'}
             size={20}
-            color="#345620"
+            color={COLORS.green}
           />
         </Pressable>
         {trainingTipsOpen && (
@@ -1008,7 +1019,7 @@ function FitnessApp({ userId }: { userId?: string }) {
               accessibilityLabel="Weight in kilograms"
               keyboardType="decimal-pad"
               placeholder={`${latestWeight} kg`}
-              placeholderTextColor="#53624e"
+              placeholderTextColor={COLORS.muted}
               value={weightEntry}
               onChangeText={setWeightEntry}
               style={[styles.input, styles.weightInput]}
@@ -1026,7 +1037,7 @@ function FitnessApp({ userId }: { userId?: string }) {
             .reverse()
             .map((entry) => (
               <View key={entry.id} style={styles.historyRow}>
-                <Text style={styles.flexOne}>
+                <Text style={[styles.flexOne, styles.cardTitle]}>
                   {entry.date === todayKey(now)
                     ? 'Today'
                     : new Date(`${entry.date}T12:00:00`).toLocaleDateString(undefined, {
@@ -1174,7 +1185,7 @@ function FitnessApp({ userId }: { userId?: string }) {
                   const isDone = state.challengeCheckIns.includes(date);
                   const isToday = date === today;
                   const isPast = date < today;
-                  const color = isDone ? COLORS.green : isPast ? COLORS.red : '#eceee8';
+                  const color = isDone ? COLORS.green : isPast ? COLORS.red : COLORS.line;
                   return (
                     <View
                       key={date}
@@ -1202,7 +1213,7 @@ function FitnessApp({ userId }: { userId?: string }) {
                 <Text style={styles.legendText}>Complete</Text>
                 <View style={[styles.legendSquare, { backgroundColor: COLORS.red }]} />
                 <Text style={styles.legendText}>Missed</Text>
-                <View style={[styles.legendSquare, { backgroundColor: '#eceee8' }]} />
+                <View style={[styles.legendSquare, { backgroundColor: COLORS.line }]} />
                 <Text style={styles.legendText}>Upcoming</Text>
               </View>
             </Card>
@@ -1287,6 +1298,7 @@ function FitnessApp({ userId }: { userId?: string }) {
         {profileSection === 'account' && (
           <AccountPanel state={state} save={save} syncStatus={status} onSync={() => sync(true)} />
         )}
+        {profileSection === 'details' && <AppearanceSettings />}
         {profileSection !== 'account' && (
           <Text style={styles.profileIntro}>
             Your plan, your preferences. Valid changes save automatically.
@@ -1544,7 +1556,7 @@ function FitnessApp({ userId }: { userId?: string }) {
       onboarding
     );
     return <>{body}{userId && <Modal visible={accountOpen} onRequestClose={() => setAccountOpen(false)} presentationStyle="fullScreen">
-      <SafeAreaView style={{ flex: 1, backgroundColor: '#f5f6f2' }}>
+      <SafeAreaView style={{ flex: 1, backgroundColor: COLORS.paper }}>
         <ScrollView contentContainerStyle={{ padding: 24, gap: 20, maxWidth: 650, width: '100%', alignSelf: 'center' }}>
           <Button label="Back to onboarding" onPress={() => setAccountOpen(false)} secondary />
           <AccountPanel state={state} save={save} syncStatus={status} onSync={() => sync(true)} />
@@ -1647,6 +1659,10 @@ function FitnessApp({ userId }: { userId?: string }) {
       {loggingExercise && (
         <WorkingSetLog
           exercise={loggingExercise}
+          onSwap={canSwap ? () => {
+            setLoggingExercise(null);
+            setSwapIndex(logIndex);
+          } : undefined}
           sessions={state.workoutSessions}
           logs={state.trainingLogs}
           onClose={() => setLoggingExercise(null)}
@@ -1671,8 +1687,8 @@ function FitnessApp({ userId }: { userId?: string }) {
         name={profile.name}
       />
       {conflict && (
-        <View style={{ padding: 16, backgroundColor: '#fff0cc', gap: 8 }}>
-          <Text>{status}</Text>
+        <View style={{ padding: 16, backgroundColor: COLORS.warningBg, gap: 8 }}>
+          <Text style={styles.cardHint}>{status}</Text>
           <Button
             label="Use cloud copy (replace this device’s copy)"
             onPress={() => {
@@ -1725,7 +1741,7 @@ function FitnessApp({ userId }: { userId?: string }) {
               onPress={() => setTab(item.key)}
               style={styles.navItem}
             >
-              <Feather name={item.icon} size={27} color={tab === item.key ? COLORS.green : '#58624f'} />
+              <Feather name={item.icon} size={27} color={tab === item.key ? COLORS.green : COLORS.muted} />
               <Text style={[styles.navLabel, tab === item.key && styles.navLabelActive]}>
                 {item.key}
               </Text>
@@ -1737,7 +1753,7 @@ function FitnessApp({ userId }: { userId?: string }) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed(COLORS => StyleSheet.create({
   screen: { flex: 1, backgroundColor: COLORS.paper },
   flexOne: { flex: 1 },
   scrollContent: { paddingHorizontal: 20, paddingTop: 24, paddingBottom: 30 },
@@ -1756,6 +1772,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     marginBottom: 22,
   },
+  compactHeader: { minHeight: 54, marginBottom: 8 },
   eyebrow: {
     fontSize: 10,
     color: COLORS.muted,
@@ -1772,26 +1789,26 @@ const styles = StyleSheet.create({
   },
   headerRight: { color: COLORS.ink, fontSize: 20, fontWeight: '700' },
   card: {
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.surface,
     borderWidth: 1,
     borderColor: COLORS.line,
     borderRadius: 20,
     padding: 17,
     marginBottom: 12,
   },
-  heroCard: { backgroundColor: COLORS.ink, borderColor: COLORS.ink, padding: 20, marginBottom: 26 },
+  heroCard: { backgroundColor: COLORS.hero, borderColor: COLORS.hero, padding: 20, marginBottom: 26 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  heroEyebrow: { fontSize: 10, fontWeight: '800', letterSpacing: 1.1, color: '#b8beb0' },
+  heroEyebrow: { fontSize: 10, fontWeight: '800', letterSpacing: 1.1, color: COLORS.heroMuted },
   heroNumber: {
     fontSize: 38,
     fontWeight: '800',
-    color: COLORS.white,
+    color: COLORS.onHero,
     letterSpacing: -1.4,
     marginTop: 5,
   },
-  heroUnit: { fontSize: 15, color: '#cbd0c6', letterSpacing: 0 },
-  heroSub: { fontSize: 12, color: '#cbd0c6', marginTop: 2 },
+  heroUnit: { fontSize: 15, color: COLORS.heroMuted, letterSpacing: 0 },
+  heroSub: { fontSize: 12, color: COLORS.heroMuted, marginTop: 2 },
   calorieRing: {
     width: 66,
     height: 66,
@@ -1803,16 +1820,16 @@ const styles = StyleSheet.create({
     marginLeft: 8,
   },
   ringNumber: { color: COLORS.lime, fontWeight: '800', fontSize: 16 },
-  ringLabel: { color: '#cbd0c6', fontSize: 9 },
+  ringLabel: { color: COLORS.heroMuted, fontSize: 9 },
   progressTrack: {
     height: 7,
     borderRadius: 7,
-    backgroundColor: '#e8eae4',
+    backgroundColor: COLORS.line,
     overflow: 'hidden',
     marginTop: 15,
   },
   progressFill: { height: '100%', borderRadius: 7 },
-  lightSmall: { color: '#d5d8d1', fontSize: 11, fontWeight: '600' },
+  lightSmall: { color: COLORS.heroMuted, fontSize: 11, fontWeight: '600' },
   sectionHeading: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -1842,7 +1859,7 @@ const styles = StyleSheet.create({
   workoutCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: COLORS.lime,
+    backgroundColor: COLORS.softGreen,
     padding: 16,
     borderRadius: 18,
     marginBottom: 8,
@@ -1851,7 +1868,7 @@ const styles = StyleSheet.create({
     width: 42,
     height: 42,
     borderRadius: 14,
-    backgroundColor: COLORS.ink,
+    backgroundColor: COLORS.hero,
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: 12,
@@ -1870,15 +1887,15 @@ const styles = StyleSheet.create({
   bullet: { width: 8, height: 8, borderRadius: 4, backgroundColor: COLORS.green },
   mutedText: { color: COLORS.muted, fontSize: 12 },
   button: {
-    backgroundColor: COLORS.ink,
+    backgroundColor: COLORS.action,
     paddingVertical: 12,
     paddingHorizontal: 16,
     borderRadius: 13,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  buttonText: { color: COLORS.white, fontSize: 12, fontWeight: '800' },
-  buttonSecondary: { backgroundColor: COLORS.white, borderColor: COLORS.line, borderWidth: 1 },
+  buttonText: { color: COLORS.onAction, fontSize: 12, fontWeight: '800' },
+  buttonSecondary: { backgroundColor: COLORS.surface, borderColor: COLORS.line, borderWidth: 1 },
   buttonSecondaryText: { color: COLORS.ink },
   buttonCompact: { paddingHorizontal: 13, paddingVertical: 9, borderRadius: 11 },
   buttonCompactText: { fontSize: 11 },
@@ -1886,19 +1903,19 @@ const styles = StyleSheet.create({
   pill: {
     borderWidth: 1,
     borderColor: COLORS.line,
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.surface,
     paddingHorizontal: 15,
     paddingVertical: 10,
     borderRadius: 999,
     marginRight: 8,
     marginBottom: 8,
   },
-  pillActive: { backgroundColor: COLORS.ink, borderColor: COLORS.ink },
+  pillActive: { backgroundColor: COLORS.action, borderColor: COLORS.action },
   pillText: { color: COLORS.ink, fontSize: 12, fontWeight: '700' },
-  pillTextActive: { color: COLORS.white },
+  pillTextActive: { color: COLORS.onAction },
   horizontalPills: { paddingVertical: 4, paddingBottom: 10 },
   wrapPills: { flexDirection: 'row', flexWrap: 'wrap', marginBottom: 4 },
-  workoutIntro: { backgroundColor: '#eff5df', borderColor: '#e0ebc7', marginTop: 4 },
+  workoutIntro: { backgroundColor: COLORS.softGreen, borderColor: COLORS.line, marginTop: 4 },
   titleLarge: {
     fontSize: 23,
     color: COLORS.ink,
@@ -1907,23 +1924,33 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   exerciseList: { marginTop: 2 },
+  exerciseControl: { paddingHorizontal: 12, minHeight: 44, borderRadius: 14, backgroundColor: COLORS.softGreen },
   exerciseRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.surface,
     borderWidth: 1,
     borderColor: COLORS.line,
     borderRadius: 16,
-    padding: 14,
-    marginBottom: 9,
+    marginBottom: 8,
   },
+  exerciseCheck: { width: 54, minHeight: 54, alignItems: 'center', justifyContent: 'center' },
+  exerciseAction: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 12,
+    paddingRight: 12,
+    gap: 6,
+    minHeight: 68,
+  },
+  checkedMark: { color: COLORS.surface },
   checkCircle: {
     width: 30,
     height: 30,
     borderRadius: 15,
     borderWidth: 1.5,
-    borderColor: '#cdd1c8',
+    borderColor: COLORS.line,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1949,14 +1976,14 @@ const styles = StyleSheet.create({
   metricLabel: { color: COLORS.muted, fontSize: 10, marginTop: 3 },
   infoNote: {
     flexDirection: 'row',
-    backgroundColor: '#edf0e8',
+    backgroundColor: COLORS.softGreen,
     borderRadius: 13,
     padding: 12,
     gap: 9,
     marginBottom: 12,
   },
   infoIcon: { color: COLORS.green, fontSize: 13, fontWeight: '900' },
-  infoText: { color: '#53584f', fontSize: 11, lineHeight: 16, flex: 1 },
+  infoText: { color: COLORS.muted, fontSize: 11, lineHeight: 16, flex: 1 },
   mealCard: { padding: 15 },
   mealCount: { color: COLORS.muted, fontSize: 10, fontWeight: '700' },
   foodOption: {
@@ -1969,7 +1996,7 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   foodName: { color: COLORS.ink, fontSize: 12, fontWeight: '600', lineHeight: 17 },
-  progressHero: { backgroundColor: COLORS.white },
+  progressHero: { backgroundColor: COLORS.surface },
   weightLarge: { color: COLORS.ink, fontSize: 36, fontWeight: '800', letterSpacing: -1 },
   weightUnit: { fontSize: 15, color: COLORS.muted, fontWeight: '600' },
   metricGrid: { flexDirection: 'row', gap: 10 },
@@ -1994,7 +2021,7 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: COLORS.line,
   },
-  weeklyCard: { backgroundColor: COLORS.softGreen, borderColor: '#e0ebc7', marginTop: 8 },
+  weeklyCard: { backgroundColor: COLORS.softGreen, borderColor: COLORS.line, marginTop: 8 },
   calendarCard: { padding: 16 },
   calendarCount: { color: COLORS.green, fontSize: 11, fontWeight: '800' },
   calendarGrid: { marginTop: 13, marginBottom: 12, alignSelf: 'center' },
@@ -2027,7 +2054,7 @@ const styles = StyleSheet.create({
   barTrack: {
     height: 90,
     width: 20,
-    backgroundColor: '#f0f1ed',
+    backgroundColor: COLORS.line,
     borderRadius: 7,
     overflow: 'hidden',
     justifyContent: 'flex-end',
@@ -2035,30 +2062,30 @@ const styles = StyleSheet.create({
   barFill: { width: '100%', borderRadius: 7 },
   barLabel: { marginTop: 6, color: COLORS.muted, fontSize: 10, fontWeight: '700' },
   challengeHomeCard: {
-    backgroundColor: COLORS.ink,
+    backgroundColor: COLORS.hero,
     borderRadius: 19,
     padding: 18,
     marginTop: 10,
     marginBottom: 12,
   },
   challengeEyebrow: { color: COLORS.lime, fontSize: 9, fontWeight: '900', letterSpacing: 1.1 },
-  challengeHomeTitle: { color: COLORS.white, fontSize: 18, fontWeight: '800', marginTop: 6 },
-  challengeHomeHint: { color: '#cbd0c6', fontSize: 11, marginTop: 5 },
+  challengeHomeTitle: { color: COLORS.onHero, fontSize: 18, fontWeight: '800', marginTop: 6 },
+  challengeHomeHint: { color: COLORS.heroMuted, fontSize: 11, marginTop: 5 },
   challengeArrow: { color: COLORS.lime, fontSize: 27, marginLeft: 10 },
-  challengeHero: { backgroundColor: COLORS.ink, borderColor: COLORS.ink, padding: 20 },
+  challengeHero: { backgroundColor: COLORS.hero, borderColor: COLORS.hero, padding: 20 },
   challengeHeroEyebrow: { color: COLORS.lime, fontSize: 9, fontWeight: '900', letterSpacing: 1.1 },
   challengeHeroTitle: {
-    color: COLORS.white,
+    color: COLORS.onHero,
     fontSize: 24,
     lineHeight: 30,
     fontWeight: '800',
     marginTop: 6,
     maxWidth: 245,
   },
-  challengeHeroBody: { color: '#cbd0c6', fontSize: 12, lineHeight: 18, marginTop: 10 },
+  challengeHeroBody: { color: COLORS.heroMuted, fontSize: 12, lineHeight: 18, marginTop: 10 },
   challengePreview: { flexDirection: 'row', alignItems: 'center', marginTop: 20 },
   challengePreviewDay: { color: COLORS.lime, fontSize: 20, fontWeight: '800', marginRight: 4 },
-  challengePreviewLabel: { color: '#d5d8d1', fontSize: 9, marginRight: 7 },
+  challengePreviewLabel: { color: COLORS.heroMuted, fontSize: 9, marginRight: 7 },
   challengePreviewDivider: { color: '#777c70', marginRight: 7 },
   challengeStep: {
     flexDirection: 'row',
@@ -2091,8 +2118,8 @@ const styles = StyleSheet.create({
     marginLeft: 8,
   },
   streakNumber: { color: COLORS.lime, fontSize: 21, fontWeight: '900' },
-  streakLabel: { color: '#cbd0c6', fontSize: 8 },
-  challengeLightText: { color: '#d5d8d1', fontSize: 10, marginTop: 10 },
+  streakLabel: { color: COLORS.heroMuted, fontSize: 8 },
+  challengeLightText: { color: COLORS.heroMuted, fontSize: 10, marginTop: 10 },
   checkinCard: { padding: 16 },
   checkinIcon: { color: COLORS.green, fontSize: 21, fontWeight: '800', marginLeft: 10 },
   checkinAction: { marginTop: 13 },
@@ -2111,13 +2138,13 @@ const styles = StyleSheet.create({
   },
   challengeDayToday: { borderWidth: 2, borderColor: COLORS.ink },
   challengeDayNumber: { color: COLORS.ink, fontSize: 11, fontWeight: '800' },
-  challengeDayNumberLight: { color: COLORS.white },
+  challengeDayNumberLight: { color: COLORS.surface },
   milestoneCard: { paddingVertical: 14 },
-  milestoneAchieved: { backgroundColor: COLORS.softGreen, borderColor: '#dce8c3' },
+  milestoneAchieved: { backgroundColor: COLORS.softGreen, borderColor: COLORS.line },
   lockedMilestone: { color: '#b7bcb2', fontSize: 22, marginHorizontal: 7 },
   inputGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' },
   inputField: { width: '48%', marginBottom: 12 },
-  inputLabel: { color: '#4e594d', fontSize: 12, fontWeight: '700', marginBottom: 6 },
+  inputLabel: { color: COLORS.muted, fontSize: 12, fontWeight: '700', marginBottom: 6 },
   counter: { flexDirection: 'row', alignItems: 'center', gap: 15 },
   counterButton: {
     width: 30,
@@ -2129,7 +2156,7 @@ const styles = StyleSheet.create({
   },
   counterText: { fontSize: 18, fontWeight: '700', color: COLORS.ink },
   counterValue: { fontSize: 16, fontWeight: '800', color: COLORS.ink },
-  targetCard: { backgroundColor: COLORS.softGreen, borderColor: '#e0ebc7', marginTop: 10 },
+  targetCard: { backgroundColor: COLORS.softGreen, borderColor: COLORS.line, marginTop: 10 },
   profileIntro: {
     marginTop: 16,
     color: COLORS.muted,
@@ -2154,11 +2181,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     paddingTop: 9,
     paddingHorizontal: 5,
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.surface,
     borderTopWidth: 1,
     borderTopColor: COLORS.line,
   },
   navItem: { flex: 1, minHeight: 54, alignItems: 'center', justifyContent: 'center', gap: 5, paddingVertical: 3 },
-  navLabel: { fontSize: 11, color: '#58624f', fontWeight: '600' },
+  navLabel: { fontSize: 11, color: COLORS.muted, fontWeight: '600' },
   navLabelActive: { color: COLORS.green, fontWeight: '800' },
-});
+}));

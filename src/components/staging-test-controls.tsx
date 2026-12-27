@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { setTestDatabaseOffline, stagingTestControlsAvailable, testDatabaseOffline } from '../lib/staging-test-controls';
-import { ui } from './ui';
+import { useTheme } from './ui';
 
 export default function StagingTestControls() {
+  const { ui } = useTheme();
   const [offline, setOffline] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');

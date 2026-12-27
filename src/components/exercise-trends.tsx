@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { displayLoad, summarizeTraining, trainingKey, type TrainingLog } from '../lib/training-log';
-import { ui } from './ui';
+import { useTheme } from './ui';
 
 export default function ExerciseTrends({ logs }: { logs: TrainingLog[] }) {
+  const { ui, colors } = useTheme();
   const [open, setOpen] = useState(false);
   const [selected, setSelected] = useState<string>();
   const exercises = new Map<string, TrainingLog>();
@@ -50,8 +51,8 @@ export default function ExerciseTrends({ logs }: { logs: TrainingLog[] }) {
               <Text style={ui.body}>{log.date} · {new Date(log.updatedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</Text>
               <Text style={ui.body}>{value} {suffix}</Text>
             </View>
-            <View style={{ height: 8, backgroundColor: '#e7eddf', borderRadius: 4 }}>
-              <View style={{ height: 8, borderRadius: 4, backgroundColor: '#436c30', width: `${100 * value / peak}%` }} />
+            <View style={{ height: 8, backgroundColor: colors.softGreen, borderRadius: 4 }}>
+              <View style={{ height: 8, borderRadius: 4, backgroundColor: colors.green, width: `${100 * value / peak}%` }} />
             </View>
           </View>
         ))}

@@ -15,7 +15,7 @@ import { useSession } from './session-provider';
 import LivePosePanel from './live-pose-panel';
 import ExercisePicker from './exercise-picker';
 import PhotoInput from './photo-input';
-import { ui } from './ui';
+import { useTheme } from './ui';
 import { EXERCISE_MAP, exerciseImage } from '../lib/exercises';
 import { ReviewPhoto } from '../lib/photo';
 import { callService } from '../lib/supabase';
@@ -91,6 +91,7 @@ const guides = {
 };
 
 export default function FormCoachScreen() {
+  const { ui, colors } = useTheme();
   const { session } = useSession();
   const params = useLocalSearchParams<{ exercise?: string }>();
   const { save } = useFitnessData();
@@ -251,7 +252,7 @@ export default function FormCoachScreen() {
         <View
           style={[
             ui.card,
-            { backgroundColor: feedback.status === 'adjust' ? '#fff2df' : '#edf3e2' },
+            { backgroundColor: feedback.status === 'adjust' ? colors.warningBg : colors.softGreen },
           ]}
         >
           <Text style={ui.eyebrow}>
@@ -284,7 +285,7 @@ export default function FormCoachScreen() {
             style={ui.secondary}
             onPress={() => stop('Stop the set if you have pain')}
           >
-            <Text style={[ui.secondaryText, { color: '#a33b34' }]}>
+            <Text style={[ui.secondaryText, { color: colors.red }]}>
               I feel pain · stop practice
             </Text>
           </Pressable>
@@ -341,7 +342,7 @@ export default function FormCoachScreen() {
                       minWidth: 200,
                       height: 200,
                       borderRadius: 15,
-                      backgroundColor: '#fff',
+                      backgroundColor: colors.surface,
                     }}
                     contentFit="contain"
                     cachePolicy="memory-disk"
@@ -358,7 +359,7 @@ export default function FormCoachScreen() {
                     gap: 6,
                     paddingVertical: 10,
                     borderTopWidth: 1,
-                    borderTopColor: '#e1e5dc',
+                    borderTopColor: colors.line,
                   }}
                 >
                   <Text style={[ui.body, { fontWeight: '800' }]}>{mistake}</Text>
@@ -414,7 +415,7 @@ export default function FormCoachScreen() {
               onPress={reviewPhoto}
             >
               {busy ? (
-                <ActivityIndicator color="#d9f36a" />
+                <ActivityIndicator color={colors.lime} />
               ) : (
                 <Text style={ui.buttonText}>Review my form photo</Text>
               )}
@@ -439,7 +440,7 @@ export default function FormCoachScreen() {
                         style={{
                           gap: 5,
                           padding: 14,
-                          backgroundColor: '#f0f3e9',
+                          backgroundColor: colors.softGreen,
                           borderRadius: 12,
                         }}
                       >

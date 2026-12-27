@@ -11,7 +11,8 @@ import {
   describeTrainingSet, displayLoad, exerciseBests, parseLoad, summarizeTraining,
   trainingLogSchema, type TrainingLog, type WeightUnit,
 } from '../lib/training-log';
-import { ui } from './ui';
+import { useTheme, themed } from './ui';
+import { ExerciseGuide } from './exercise-detail';
 import RestTimer from './rest-timer';
 import PlateCalculator from './plate-calculator';
 import { EXERCISE_MAP } from '../lib/exercises';
@@ -29,6 +30,7 @@ type Row = {
 };
 type Props = {
   exercise: Exercise;
+  onSwap?: () => void;
   logs: TrainingLog[];
   sessions: WorkoutSession[];
   onSave: (log: TrainingLog, original?: string) => Promise<void>;
@@ -50,6 +52,8 @@ const hasInput = (row: Row) => Boolean(row.weight.trim() || row.amount.trim() ||
 const countLabel = (count: number) => `${count} working ${count === 1 ? 'set' : 'sets'}`;
 
 function PastSession({ log, unit }: { log: TrainingLog; unit: WeightUnit }) {
+  const { ui } = useTheme();
+  const s = useStyles();
   const totals = summarizeTraining(log);
   return (
     <View style={s.panel}>
@@ -62,7 +66,11 @@ function PastSession({ log, unit }: { log: TrainingLog; unit: WeightUnit }) {
   );
 }
 
-export default function WorkingSetLog({ exercise, logs, sessions, onSave, onDelete, onClose }: Props) {
+export default function WorkingSetLog({ exercise, logs, sessions, onSave, onDelete, onClose, onSwap }: Props) {
+  const { ui, colors } = useTheme();
+  const s = useStyles();
+  const [guideOpen, setGuideOpen] = useState(false);
+  const catalog = EXERCISE_MAP.get(exercise.exerciseId ?? '');
   const [date] = useState(() => getLocalDateKey());
   const [workoutSessionId] = useState(() => sessions.find(s => s.date === date && !s.finishedAt)?.id);
   const exerciseId = exercise.exerciseId ?? `name:${exercise.name}`;
@@ -165,10 +173,26 @@ export default function WorkingSetLog({ exercise, logs, sessions, onSave, onDele
               <Text style={ui.title}>{exercise.name}</Text>
             </View>
             <Pressable accessibilityRole="button" accessibilityLabel="Close set log" disabled={saving} style={s.action} onPress={close}>
-              <Feather name="x" size={24} color="#19291e" />
+              <Feather name="x" size={24} color={colors.ink} />
             </Pressable>
           </View>
           <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={s.content}>
+            {catalog && (
+              <View style={s.line}>
+                <Pressable accessibilityRole="button" accessibilityState={{ expanded: guideOpen }}
+                  style={s.chip} onPress={() => setGuideOpen(!guideOpen)}>
+                  <Text style={ui.chipText}>{guideOpen ? 'Hide guide' : 'Guide & photos'}</Text>
+                </Pressable>
+                {onSwap && (
+                  <Pressable accessibilityRole="button" accessibilityLabel={`Swap ${exercise.name}`}
+                    disabled={dirty || saving} style={[s.chip, dirty && { opacity: 0.5 }]} onPress={onSwap}>
+                    <Text style={ui.chipText}>Swap exercise</Text>
+                  </Pressable>
+                )}
+              </View>
+            )}
+            {onSwap && dirty && <Text style={s.hint}>Save or discard your edits before swapping.</Text>}
+            {catalog && guideOpen && <ExerciseGuide exercise={catalog} />}
             <View style={s.line}>
               <Pressable accessibilityRole="button" accessibilityLabel="How to log sets" accessibilityState={{ expanded: tips }} onPress={() => setTips(!tips)} style={s.action}>
                 <Text style={ui.link}>How to log</Text>
@@ -212,14 +236,14 @@ export default function WorkingSetLog({ exercise, logs, sessions, onSave, onDele
                 <View style={s.line}>
                   <Text style={s.name}>Set {index + 1}</Text>
                   <Pressable accessibilityRole="button" accessibilityLabel={`Set ${index + 1} type: ${row.kind === 'warmup' ? 'warm-up' : 'working'}`}
-                    disabled={saving} style={[s.type, row.kind === 'warmup' && { backgroundColor: '#fceccd' }]}
+                    disabled={saving} style={[s.type, row.kind === 'warmup' && { backgroundColor: colors.warningBg }]}
                     onPress={() => update(index, { kind: row.kind === 'warmup' ? 'working' : 'warmup' })}>
                     <Text style={ui.chipText}>{row.kind === 'warmup' ? 'Warm-up' : 'Working'} ↕</Text>
                   </Pressable>
                   <View style={{ flex: 1 }} />
                   {rows.length > 1 && <Pressable accessibilityRole="button" accessibilityLabel={`Remove set ${index + 1}`} style={s.action}
                     disabled={saving} onPress={() => changeRows(rows.filter((_, i) => i !== index))}>
-                    <Feather name="minus-circle" size={20} color="#677361" />
+                    <Feather name="minus-circle" size={20} color={colors.muted} />
                   </Pressable>}
                 </View>
                 {previous?.mode === mode && previous.sets[index] && (
@@ -234,18 +258,18 @@ export default function WorkingSetLog({ exercise, logs, sessions, onSave, onDele
                   <View style={s.field}>
                     <Text style={s.hint}>Weight · {unit}</Text>
                     <TextInput accessibilityLabel={`Set ${index + 1} weight ${unit}`} style={s.input} keyboardType="decimal-pad"
-                      placeholder="0" placeholderTextColor="#53624e" value={row.weight} editable={!saving}
+                      placeholder="0" placeholderTextColor={colors.muted} value={row.weight} editable={!saving}
                       onChangeText={weight => update(index, { weight, originalKg: undefined })} />
                   </View>
                   <View style={s.field}>
                     <Text style={s.hint}>{mode === 'reps' ? 'Reps' : 'Hold · sec'}</Text>
                     <TextInput accessibilityLabel={`Set ${index + 1} ${amountLabel}`} style={s.input} keyboardType="number-pad"
-                      value={row.amount} editable={!saving} placeholder="—" placeholderTextColor="#53624e" onChangeText={amount => update(index, { amount })} />
+                      value={row.amount} editable={!saving} placeholder="—" placeholderTextColor={colors.muted} onChangeText={amount => update(index, { amount })} />
                   </View>
                   {mode === 'reps' && <View style={s.field}>
                     <Text style={s.hint}>Reserve · 0–5</Text>
                     <TextInput accessibilityLabel={`Set ${index + 1} reps in reserve`} style={s.input} keyboardType="number-pad"
-                      value={row.rir} editable={!saving} placeholder="—" placeholderTextColor="#53624e" onChangeText={rir => update(index, { rir })} />
+                      value={row.rir} editable={!saving} placeholder="—" placeholderTextColor={colors.muted} onChangeText={rir => update(index, { rir })} />
                   </View>}
                 </View>
                 {barbell && <Pressable accessibilityRole="button" disabled={saving}
@@ -268,13 +292,13 @@ export default function WorkingSetLog({ exercise, logs, sessions, onSave, onDele
             </Pressable>}
             <RestTimer guidance={exercise.rest} />
             <Text style={s.name}>Session notes · optional</Text>
-            <TextInput accessibilityLabel="Exercise session notes" style={[ui.input, { backgroundColor: 'white', minHeight: 80, textAlignVertical: 'top' }]}
-              multiline maxLength={500} placeholder="Equipment, tempo or how the session felt" value={notes}
+            <TextInput accessibilityLabel="Exercise session notes" style={[ui.input, { backgroundColor: colors.surface, minHeight: 80, textAlignVertical: 'top' }]}
+              multiline maxLength={500} placeholderTextColor={colors.muted} placeholder="Equipment, tempo or how the session felt" value={notes}
               onChangeText={value => { setDirty(true); setNotes(value); }} editable={!saving} />
             <Text style={s.hint}>{notes.length}/500 · Saved with this exercise and date</Text>
             {best && <View style={s.best}>
-              <Text style={[ui.eyebrow, { color: '#d9f36a' }]}>PERSONAL BEST · WORKING SETS</Text>
-              <Text style={[s.name, { color: 'white' }]}>
+              <Text style={[ui.eyebrow, { color: colors.lime }]}>PERSONAL BEST · WORKING SETS</Text>
+              <Text style={[s.name, { color: colors.onHero }]}>
                 {best.heaviest.weightKg > 0
                   ? `Heaviest · ${displayLoad(best.heaviest.weightKg, unit)} ${unit} × ${best.heaviest.amount} ${amountLabel}`
                   : `Best set · ${best.longest} ${amountLabel}`}
@@ -310,19 +334,19 @@ export default function WorkingSetLog({ exercise, logs, sessions, onSave, onDele
   );
 }
 
-const s = StyleSheet.create({
+const useStyles = themed((colors, ui) => StyleSheet.create({
   wrap: { flex: 1, padding: 14, gap: 8, width: '100%', maxWidth: 650, alignSelf: 'center' },
   content: { gap: 10, paddingBottom: 16 },
-  panel: { borderWidth: 1, borderColor: '#e1e7dc', backgroundColor: 'white', padding: 12, borderRadius: 18, gap: 7 },
-  previous: { padding: 14, gap: 4, backgroundColor: '#eaf0df', borderRadius: 16 },
-  best: { padding: 16, backgroundColor: '#19291e', gap: 8, borderRadius: 18 },
+  panel: { borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface, padding: 12, borderRadius: 18, gap: 7 },
+  previous: { padding: 14, gap: 4, backgroundColor: colors.softGreen, borderRadius: 16 },
+  best: { padding: 16, backgroundColor: colors.hero, gap: 8, borderRadius: 18 },
   line: { flexDirection: 'row', alignItems: 'center', gap: 7, flexWrap: 'wrap' },
   field: { flex: 1, minWidth: 72, gap: 4 },
   input: { ...ui.input, padding: 8, textAlign: 'center', fontWeight: '700', fontSize: 17, fontVariant: ['tabular-nums'] },
-  name: { color: '#18271b', fontWeight: '800', fontSize: 15 },
-  danger: { color: '#9a352c', fontSize: 14, fontWeight: '700' },
-  hint: { color: '#53624e', lineHeight: 17, fontSize: 12 },
+  name: { color: colors.ink, fontWeight: '800', fontSize: 15 },
+  danger: { color: colors.red, fontSize: 14, fontWeight: '700' },
+  hint: { color: colors.muted, lineHeight: 17, fontSize: 12 },
   action: { minWidth: 44, minHeight: 44, justifyContent: 'center', alignItems: 'center' },
-  type: { paddingHorizontal: 12, minHeight: 44, justifyContent: 'center', borderRadius: 15, backgroundColor: '#edf4df' },
-  chip: { paddingHorizontal: 10, minHeight: 44, justifyContent: 'center', backgroundColor: '#e2ead8', borderRadius: 14 },
-});
+  type: { paddingHorizontal: 12, minHeight: 44, justifyContent: 'center', borderRadius: 15, backgroundColor: colors.softGreen },
+  chip: { paddingHorizontal: 10, minHeight: 44, justifyContent: 'center', backgroundColor: colors.softGreen, borderRadius: 14 },
+}));

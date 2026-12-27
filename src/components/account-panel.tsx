@@ -6,7 +6,7 @@ import { AppState } from '../data/default-profile';
 import { restoreState } from '../hooks/use-fitness-store';
 import { callService, supabase } from '../lib/supabase';
 import { useSession } from './session-provider';
-import { ui } from './ui';
+import { useTheme } from './ui';
 import MembershipOffer from './membership-offer';
 import { manageStoreSubscription, syncStoreMembership } from '../lib/store-billing';
 import type { StoreMembership } from '../lib/store-billing-types';
@@ -37,6 +37,7 @@ function LegacyAccountPanel({
   syncStatus: string;
   onSync: () => Promise<void>;
 }) {
+  const { ui, colors } = useTheme();
   const { session, setDemo } = useSession();
   const [membership, setMembership] = useState<Membership | null>(null);
   const [membershipAccount, setMembershipAccount] = useState<string | null>(null);
@@ -300,7 +301,7 @@ function LegacyAccountPanel({
               })
             }
           >
-            <Text style={[ui.link, { color: deleteWord === 'DELETE' ? '#a33b34' : '#999' }]}>
+            <Text style={[ui.link, { color: deleteWord === 'DELETE' ? colors.red : colors.muted }]}>
               Permanently delete account
             </Text>
           </Pressable>

@@ -15,7 +15,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { cloudConfigured, supabase } from '../lib/supabase';
-import { ui } from './ui';
+import { useTheme } from './ui';
 import { useSession } from './session-provider';
 import { getAuthRedirect, signInWithGoogle } from '../lib/auth-service';
 import { SUPPORT_EMAIL, supportUrl } from '../lib/support';
@@ -26,6 +26,7 @@ export default function AuthScreen() {
   return FIREBASE_ACCOUNTS ? <FirebaseAuthScreen /> : <LegacyAuthScreen />;
 }
 function LegacyAuthScreen() {
+  const { ui, colors } = useTheme();
   const { setDemo, authError } = useSession();
   const [welcome, setWelcome] = useState<boolean | null>(null);
   useEffect(() => {
@@ -130,7 +131,7 @@ function LegacyAuthScreen() {
   if (welcome === null)
     return (
       <SafeAreaView style={ui.safe}>
-        <ActivityIndicator style={{ flex: 1 }} color="#526743" />
+        <ActivityIndicator style={{ flex: 1 }} color={colors.muted} />
       </SafeAreaView>
     );
   if (welcome)
@@ -201,6 +202,7 @@ function LegacyAuthScreen() {
                   autoComplete="email"
                   value={email}
                   onChangeText={setEmail}
+                  placeholderTextColor={colors.muted}
                   placeholder="you@example.com"
                 />
                 {(mode === 'verify' || mode === 'confirm') && (
@@ -231,6 +233,7 @@ function LegacyAuthScreen() {
                       autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
                       value={password}
                       onChangeText={setPassword}
+                      placeholderTextColor={colors.muted}
                       placeholder="At least 8 characters"
                     />
                   </>
@@ -247,7 +250,7 @@ function LegacyAuthScreen() {
                   onPress={submit}
                 >
                   {busy ? (
-                    <ActivityIndicator color="#d9f36a" />
+                    <ActivityIndicator color={colors.lime} />
                   ) : (
                     <Text style={ui.buttonText}>
                       {mode === 'signup'

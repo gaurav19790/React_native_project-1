@@ -25,7 +25,7 @@ import { LOCAL_PREVIEW_ALLOWED } from '../lib/local-preview';
 import MediaReview from './media-review';
 import { useSession } from './session-provider';
 import RepCounter from './rep-counter';
-import { ui } from './ui';
+import { useTheme } from './ui';
 
 function Action({
   label,
@@ -40,6 +40,7 @@ function Action({
   disabled?: boolean;
   accessibilityLabel?: string;
 }) {
+  const { ui } = useTheme();
   return (
     <Pressable
       accessibilityRole="button"
@@ -54,6 +55,7 @@ function Action({
 }
 const signed = (value: number) => `${value > 0 ? '+' : ''}${value}`;
 export default function FormStudio() {
+  const { ui, colors } = useTheme();
   const { session, loading, demo } = useSession();
   const { state, ready, save, status } = useFitnessData();
   const saveCounter = useCounterSave();
@@ -205,14 +207,14 @@ export default function FormStudio() {
         />
         <Text style={ui.eyebrow}>GYMCOACH / MOVE & REVIEW</Text>
         <Text style={[ui.title, { fontSize: 30 }]}>Form Studio</Text>
-        <View style={{ backgroundColor: '#19251c', borderRadius: 22, padding: 20, gap: 9 }}>
-          <Text style={{ color: '#d9f36a', fontWeight: '900', fontSize: 22 }}>
+        <View style={{ backgroundColor: colors.hero, borderRadius: 22, padding: 20, gap: 9 }}>
+          <Text style={{ color: colors.lime, fontWeight: '900', fontSize: 22 }}>
             Learn. Practise. Compare.
           </Text>
-          <Text style={{ color: '#fff', lineHeight: 21 }}>
+          <Text style={{ color: colors.onHero, lineHeight: 21 }}>
             25 exercise entries · 3 live counters · cloud AI off
           </Text>
-          <Text style={{ color: '#cad4bf', fontSize: 12 }}>
+          <Text style={{ color: colors.heroMuted, fontSize: 12 }}>
             Tracking coverage describes received camera frames. It is not a form score or injury
             assessment.
           </Text>
@@ -249,6 +251,7 @@ export default function FormStudio() {
               value={query}
               onChangeText={setQuery}
               style={ui.input}
+              placeholderTextColor={colors.muted}
               placeholder="Search 25 exercises"
             />
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
@@ -271,10 +274,10 @@ export default function FormStudio() {
                       width: '47%',
                       flexGrow: 1,
                       borderRadius: 18,
-                      backgroundColor: '#fff',
+                      backgroundColor: colors.surface,
                       padding: 12,
                       borderWidth: 1,
-                      borderColor: '#e1e5dc',
+                      borderColor: colors.line,
                       gap: 8,
                     }}
                   >
@@ -286,7 +289,7 @@ export default function FormStudio() {
                         style={{ height: 110, width: '100%' }}
                       />
                     )}
-                    <Text style={[ui.body, { fontWeight: '800', color: '#18231b' }]}>
+                    <Text style={[ui.body, { fontWeight: '800', color: colors.ink }]}>
                       {g.title}
                     </Text>
                     <Text style={ui.caption}>
@@ -316,7 +319,7 @@ export default function FormStudio() {
             </View>
             {!history.length && (
               <View style={ui.card}>
-                <Feather name="activity" size={30} color="#345620" />
+                <Feather name="activity" size={30} color={colors.green} />
                 <Text style={ui.title}>Your practice starts here</Text>
                 <Text style={ui.body}>
                   Choose an exercise, save a manual practice or finish and save a reviewed camera
@@ -498,6 +501,7 @@ export default function FormStudio() {
                 onChangeText={setReps}
                 keyboardType="number-pad"
                 style={ui.input}
+                placeholderTextColor={colors.muted}
                 placeholder="Reps (or leave blank for a timed hold)"
                 editable={!saving}
               />
@@ -507,6 +511,7 @@ export default function FormStudio() {
                 onChangeText={setSeconds}
                 keyboardType="number-pad"
                 style={ui.input}
+                placeholderTextColor={colors.muted}
                 placeholder="Duration in seconds (optional)"
                 editable={!saving}
               />

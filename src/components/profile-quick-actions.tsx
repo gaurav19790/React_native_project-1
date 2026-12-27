@@ -5,8 +5,9 @@ import { logoutAccount } from '../lib/account-auth';
 import { FIREBASE_ACCOUNTS } from '../lib/account-mode';
 import { supabase } from '../lib/supabase';
 import { useSession } from './session-provider';
-import { ui } from './ui';
+import { useTheme } from './ui';
 export default function ProfileQuickActions({ onPreview }: { onPreview: () => void }) {
+  const { ui, colors } = useTheme();
   const { session, setDemo } = useSession();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
@@ -38,7 +39,7 @@ export default function ProfileQuickActions({ onPreview }: { onPreview: () => vo
           style={[ui.secondary, { flex: 1, flexDirection: 'row', gap: 8 }]}
           onPress={onPreview}
         >
-          <Feather name="book-open" size={16} color="#345620" />
+          <Feather name="book-open" size={16} color={colors.green} />
           <Text style={ui.secondaryText}>View onboarding</Text>
         </Pressable>
         <Pressable
@@ -48,7 +49,7 @@ export default function ProfileQuickActions({ onPreview }: { onPreview: () => vo
           style={[ui.secondary, { flex: 1, flexDirection: 'row', gap: 8 }]}
           onPress={() => void signOut()}
         >
-          <Feather name="log-out" size={16} color="#345620" />
+          <Feather name="log-out" size={16} color={colors.green} />
           <Text style={ui.secondaryText}>
             {busy ? 'Signing out…' : session ? 'Sign out / switch account' : 'Go to sign in'}
           </Text>

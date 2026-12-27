@@ -2,13 +2,14 @@ import { useState } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
 import { platePlan, plateSizes } from '../lib/plate-calculator';
 import { displayLoad, parseLoad, type WeightUnit } from '../lib/training-log';
-import { ui } from './ui';
+import { useTheme } from './ui';
 
 export default function PlateCalculator({ unit, weight, onApply }: {
   unit: WeightUnit;
   weight: string;
   onApply: (value: string) => void;
 }) {
+  const { ui, colors } = useTheme();
   const [bar, setBar] = useState(unit === 'kg' ? '20' : '45');
   const [target, setTarget] = useState(weight);
   const [available, setAvailable] = useState<number[]>(plateSizes[unit]);
@@ -25,7 +26,7 @@ export default function PlateCalculator({ unit, weight, onApply }: {
         <View style={{ flex: 1 }}>
           <Text style={ui.body}>Total weight</Text>
           <TextInput style={ui.input} accessibilityLabel="Total barbell weight" keyboardType="decimal-pad" value={target}
-            placeholder="Including bar" placeholderTextColor="#53624e" onChangeText={setTarget} />
+            placeholder="Including bar" placeholderTextColor={colors.muted} onChangeText={setTarget} />
         </View>
       </View>
       <Text style={ui.body}>Available sizes · tap to exclude</Text>

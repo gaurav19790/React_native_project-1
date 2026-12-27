@@ -3,7 +3,7 @@ import { RELEASE_FEATURES } from '../lib/release-features';
 import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle, Line, Path, Rect } from 'react-native-svg';
-import { ui } from './ui';
+import { useTheme, themed } from './ui';
 
 export default function WelcomeScreen({
   onStart,
@@ -18,6 +18,8 @@ export default function WelcomeScreen({
   showTour?: boolean;
   secondaryLabel?: string;
 }) {
+  const { ui, colors } = useTheme();
+  const s = useStyles();
   const wide = useWindowDimensions().width >= 850;
   const [page, setPage] = useState(0);
   const pages = [
@@ -125,7 +127,7 @@ export default function WelcomeScreen({
             </Text>
           </View>
           <View style={[s.preview, { flex: wide ? 1 : undefined }]}>
-            <Text style={[ui.eyebrow, { color: '#bacf98' }]}>YOUR EVERYDAY, WITH A PLAN</Text>
+            <Text style={[ui.eyebrow, { color: colors.heroMuted }]}>YOUR EVERYDAY, WITH A PLAN</Text>
             <Svg
               width="100%"
               height={wide ? 250 : 200}
@@ -169,7 +171,7 @@ export default function WelcomeScreen({
               <Text style={s.previewTitle}>One place to keep showing up.</Text>
               <Text style={s.previewBody}>Meals, movement, weight, and consistency.</Text>
             </View>
-            <Text style={[ui.caption, { color: '#a8b59e', marginTop: 8 }]}>
+            <Text style={[ui.caption, { color: colors.heroMuted, marginTop: 8 }]}>
               A plan preview, not a promise of results. Progress looks different for everyone.
             </Text>
           </View>
@@ -181,7 +183,7 @@ export default function WelcomeScreen({
     </SafeAreaView>
   );
 }
-const s = StyleSheet.create({
+const useStyles = themed(colors => StyleSheet.create({
   container: { flexGrow: 1, padding: 26, maxWidth: 1150, width: '100%', alignSelf: 'center' },
   top: {
     flexDirection: 'row',
@@ -190,12 +192,12 @@ const s = StyleSheet.create({
     marginBottom: 40,
   },
   brand: { flexDirection: 'row', gap: 10, alignItems: 'center' },
-  wordmark: { color: '#19251c', fontSize: 22, fontWeight: '900', letterSpacing: -1 },
+  wordmark: { color: colors.ink, fontSize: 22, fontWeight: '900', letterSpacing: -1 },
   main: { gap: 40, flex: 1, alignItems: 'stretch', justifyContent: 'center' },
-  headline: { color: '#19251c', fontWeight: '800', letterSpacing: -2.5 },
+  headline: { color: colors.ink, fontWeight: '800', letterSpacing: -2.5 },
   number: {
-    backgroundColor: '#e9f0df',
-    color: '#58733d',
+    backgroundColor: colors.softGreen,
+    color: colors.green,
     fontSize: 11,
     fontWeight: '800',
     borderRadius: 12,
@@ -205,16 +207,16 @@ const s = StyleSheet.create({
     paddingTop: 12,
     overflow: 'hidden',
   },
-  stepTitle: { color: '#19251c', fontSize: 15, fontWeight: '800', marginBottom: 5 },
+  stepTitle: { color: colors.ink, fontSize: 15, fontWeight: '800', marginBottom: 5 },
   preview: {
     borderRadius: 28,
-    backgroundColor: '#19251c',
+    backgroundColor: colors.hero,
     padding: 27,
     gap: 12,
     justifyContent: 'center',
   },
   previewCard: { backgroundColor: '#27372b', borderRadius: 18, padding: 20, gap: 8 },
-  previewLabel: { color: '#b9d18f', fontSize: 9, fontWeight: '800', letterSpacing: 1.3 },
-  previewTitle: { color: '#fff', fontSize: 19, fontWeight: '700' },
-  previewBody: { color: '#b7c2ae', fontSize: 12, lineHeight: 19 },
-});
+  previewLabel: { color: colors.heroMuted, fontSize: 9, fontWeight: '800', letterSpacing: 1.3 },
+  previewTitle: { color: colors.onHero, fontSize: 19, fontWeight: '700' },
+  previewBody: { color: colors.heroMuted, fontSize: 12, lineHeight: 19 },
+}));

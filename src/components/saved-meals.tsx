@@ -3,7 +3,7 @@ import { Pressable, Text, TextInput, View } from 'react-native';
 import { randomUUID } from 'expo-crypto';
 import type { LoggedMeal } from '../data/default-profile';
 import { buildRecipe, editMealDraft, savedMealSchema, type SavedMeal } from '../lib/nutrition';
-import { ui } from './ui';
+import { useTheme } from './ui';
 
 type Props = {
   meals: LoggedMeal[];
@@ -13,6 +13,7 @@ type Props = {
 };
 
 export default function SavedMeals({ meals, saved, onChange, onUse }: Props) {
+  const { ui, colors } = useTheme();
   const [open, setOpen] = useState(false);
   const [building, setBuilding] = useState(false);
   const [name, setName] = useState('');
@@ -67,7 +68,7 @@ export default function SavedMeals({ meals, saved, onChange, onUse }: Props) {
         {building ? <>
           <Text style={ui.body}>Select today’s entries for the whole recipe. The total is divided by the number of portions.</Text>
           <TextInput style={ui.input} accessibilityLabel="Recipe name" placeholder="Recipe name"
-            placeholderTextColor="#53624e" value={name} maxLength={160} onChangeText={setName} />
+            placeholderTextColor={colors.muted} value={name} maxLength={160} onChangeText={setName} />
           <Text style={ui.label}>Portions in the recipe</Text>
           <TextInput style={ui.input} accessibilityLabel="Recipe portions" keyboardType="number-pad"
             value={portions} onChangeText={setPortions} />

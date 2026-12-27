@@ -2,7 +2,7 @@ import { Image } from 'expo-image';
 import { useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, Text, View } from 'react-native';
 import { pickReviewPhoto, ReviewPhoto } from '../lib/photo';
-import { ui } from './ui';
+import { useTheme } from './ui';
 
 export default function PhotoInput({
   photo,
@@ -13,6 +13,7 @@ export default function PhotoInput({
   onChange: (p: ReviewPhoto | null) => void;
   disabled?: boolean;
 }) {
+  const { ui, colors } = useTheme();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const pick = async (camera: boolean) => {
@@ -67,7 +68,7 @@ export default function PhotoInput({
           </Pressable>
         )}
       </View>
-      {busy && <ActivityIndicator color="#526743" />}
+      {busy && <ActivityIndicator color={colors.muted} />}
       {error ? (
         <Text accessibilityRole="alert" style={ui.message}>
           {error}

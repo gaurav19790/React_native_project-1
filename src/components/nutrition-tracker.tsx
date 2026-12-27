@@ -39,7 +39,7 @@ import { ReviewPhoto } from '../lib/photo';
 import { callService } from '../lib/supabase';
 import { useSession } from './session-provider';
 import PhotoInput from './photo-input';
-import { ui } from './ui';
+import { useTheme } from './ui';
 import { goalLabel, goalNutritionGuide } from '../lib/fitness-goals';
 
 function Text({ style, ...props }: ComponentProps<typeof NativeText>) {
@@ -107,6 +107,7 @@ export default function NutritionTracker({
   mealIdeas?: { meal: string; options: string[] }[];
   onEntryOpenChange?: (open: boolean) => void;
 }) {
+  const { ui, colors } = useTheme();
   const { session } = useSession();
   const [date, setDate] = useState(today);
   const [entryOpen, setEntryOpen] = useState(false);
@@ -265,8 +266,8 @@ export default function NutritionTracker({
           <Text style={[ui.title, { fontSize: 30 }]}>Your nutrition</Text>
           <Text style={ui.caption}>{goalLabel(profile.fitnessGoal)}</Text>
         </View>
-        <View style={{ backgroundColor: '#e8efd8', borderRadius: 16, padding: 12 }}>
-          <Feather name="coffee" size={24} color="#345620" />
+        <View style={{ backgroundColor: colors.softGreen, borderRadius: 16, padding: 12 }}>
+          <Feather name="coffee" size={24} color={colors.green} />
         </View>
       </View>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -295,7 +296,7 @@ export default function NutritionTracker({
           <Text style={ui.secondaryText}>Next →</Text>
         </Pressable>
       </View>
-      <View style={[ui.card, { backgroundColor: '#19251c', gap: 18 }]}>
+      <View style={[ui.card, { backgroundColor: colors.hero, gap: 18 }]}>
         <View
           style={{
             flexDirection: 'row',
@@ -305,18 +306,18 @@ export default function NutritionTracker({
           }}
         >
           <View style={{ flex: 1 }}>
-            <Text style={[ui.eyebrow, { color: '#bace99' }]}>CALORIES LOGGED</Text>
+            <Text style={[ui.eyebrow, { color: colors.heroMuted }]}>CALORIES LOGGED</Text>
             <Text
               accessibilityLabel={`${Math.round(totals.calories)} calories logged`}
-              style={{ color: '#d9f36a', fontSize: 42, fontWeight: '800', marginTop: 8 }}
+              style={{ color: colors.lime, fontSize: 42, fontWeight: '800', marginTop: 8 }}
             >
               {Math.round(totals.calories).toLocaleString()}
               <Text style={{ fontSize: 15 }}> kcal</Text>
             </Text>
-            <Text style={{ color: '#d3dcc9', fontSize: 12, marginTop: 5 }}>
+            <Text style={{ color: colors.heroMuted, fontSize: 12, marginTop: 5 }}>
               Current estimated target {target.calories.toLocaleString()} kcal
             </Text>
-            <Text style={{ color: '#aebda3', fontSize: 12, marginTop: 7 }}>
+            <Text style={{ color: colors.heroMuted, fontSize: 12, marginTop: 7 }}>
               {totals.calories <= target.calories
                 ? `${Math.round(target.calories - totals.calories)} kcal to your estimate`
                 : `${Math.round(totals.calories - target.calories)} kcal above your estimate`}
@@ -361,7 +362,7 @@ export default function NutritionTracker({
             ] as const
           ).map(([label, value, max]) => (
             <View key={label} style={{ flex: 1 }}>
-              <Text style={{ color: '#fff', fontSize: 16, fontWeight: '800' }}>
+              <Text style={{ color: colors.onHero, fontSize: 16, fontWeight: '800' }}>
                 {Math.round(value)}g
               </Text>
               <View
@@ -371,12 +372,12 @@ export default function NutritionTracker({
                   style={{
                     height: 4,
                     borderRadius: 2,
-                    backgroundColor: '#d9f36a',
+                    backgroundColor: colors.lime,
                     width: `${Math.min(100, Math.max(0, (value / max) * 100))}%`,
                   }}
                 />
               </View>
-              <Text style={{ color: '#aebda3', fontSize: 11, marginTop: 4 }}>
+              <Text style={{ color: colors.heroMuted, fontSize: 11, marginTop: 4 }}>
                 {label} / {max}g est.
               </Text>
             </View>
@@ -401,15 +402,15 @@ export default function NutritionTracker({
               minHeight: 104,
               borderRadius: 19,
               padding: 12,
-              backgroundColor: mode === 'ai' ? '#d9f36a' : '#fff',
+              backgroundColor: mode === 'ai' ? colors.lime : colors.surface,
               borderWidth: 1,
-              borderColor: '#dce2d5',
+              borderColor: colors.line,
               gap: 8,
             }}
           >
-            <Feather name={icon} size={23} color="#345620" />
-            <Text style={{ fontSize: 13, fontWeight: '800', color: '#19251c' }}>{label}</Text>
-            <Text style={{ fontSize: 10, color: '#526743' }}>{hint}</Text>
+            <Feather name={icon} size={23} color={mode === 'ai' ? colors.onLime : colors.green} />
+            <Text style={{ fontSize: 13, fontWeight: '800', color: mode === 'ai' ? colors.onLime : colors.ink }}>{label}</Text>
+            <Text style={{ fontSize: 10, color: mode === 'ai' ? colors.onLime : colors.muted }}>{hint}</Text>
           </Pressable>
         ))}
       </View>
@@ -422,7 +423,7 @@ export default function NutritionTracker({
           return (
             <View
               key={label}
-              style={{ gap: 8, backgroundColor: '#f5f7ef', borderRadius: 16, padding: 14 }}
+              style={{ gap: 8, backgroundColor: colors.field, borderRadius: 16, padding: 14 }}
             >
               <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
                 <Text style={[ui.body, { fontWeight: '800' }]}>{label}</Text>
@@ -466,7 +467,7 @@ export default function NutritionTracker({
                         accessibilityLabel={`Remove ${m.name}`}
                         onPress={() => onRemove(m.id)}
                       >
-                        <Text style={[ui.link, { color: '#a33b34' }]}>Remove</Text>
+                        <Text style={[ui.link, { color: colors.red }]}>Remove</Text>
                       </Pressable>
                     </View>
                   </View>
@@ -492,7 +493,7 @@ export default function NutritionTracker({
         style={[ui.secondary, { flexDirection: 'row', justifyContent: 'space-between' }]}
       >
         <Text style={ui.secondaryText}>Nutrition guide</Text>
-        <Feather name={guideOpen ? 'chevron-up' : 'chevron-down'} size={18} color="#345620" />
+        <Feather name={guideOpen ? 'chevron-up' : 'chevron-down'} size={18} color={colors.green} />
       </Pressable>
       {guideOpen && (
         <View style={ui.card}>
@@ -515,7 +516,7 @@ export default function NutritionTracker({
         presentationStyle="fullScreen"
         onRequestClose={closeEntry}
       >
-        <SafeAreaView style={{ flex: 1, backgroundColor: '#f5f6f2' }}>
+        <SafeAreaView style={{ flex: 1, backgroundColor: colors.paper }}>
           <View
             style={{
               padding: 20,
@@ -539,7 +540,7 @@ export default function NutritionTracker({
               onPress={closeEntry}
               style={{ padding: 10 }}
             >
-              <Feather name="x" size={24} color="#19251c" />
+              <Feather name="x" size={24} color={colors.ink} />
             </Pressable>
           </View>
           <KeyboardAvoidingView
@@ -563,7 +564,7 @@ export default function NutritionTracker({
                   <Text style={ui.title}>What’s on your plate?</Text>
                   {!AI_ENABLED && (
                     <View
-                      style={{ backgroundColor: '#edf2e2', borderRadius: 14, padding: 16, gap: 10 }}
+                      style={{ backgroundColor: colors.softGreen, borderRadius: 14, padding: 16, gap: 10 }}
                     >
                       <Text style={ui.body}>
                         Automatic food recognition is unavailable in this release. Your photo stays
@@ -605,6 +606,7 @@ export default function NutritionTracker({
                           setConsent(false);
                         }}
                         multiline
+                        placeholderTextColor={colors.muted}
                         placeholder="Two rotis, a cup of dal, and vegetables cooked with a teaspoon of oil…"
                         maxLength={1000}
                       />
@@ -626,7 +628,7 @@ export default function NutritionTracker({
                         onPress={analyze}
                       >
                         {busy ? (
-                          <ActivityIndicator color="#d9f36a" />
+                          <ActivityIndicator color={colors.lime} />
                         ) : (
                           <Text style={ui.buttonText}>Estimate this meal with AI</Text>
                         )}
@@ -685,7 +687,7 @@ export default function NutritionTracker({
                             style={{
                               gap: 6,
                               borderTopWidth: 1,
-                              borderTopColor: '#e1e5dc',
+                              borderTopColor: colors.line,
                               paddingTop: 10,
                             }}
                           >
@@ -726,6 +728,7 @@ export default function NutritionTracker({
                     style={ui.input}
                     value={search}
                     onChangeText={setSearch}
+                    placeholderTextColor={colors.muted}
                     placeholder="Rice, oats, banana, chickpeas…"
                   />
                   {foods
@@ -737,7 +740,7 @@ export default function NutritionTracker({
                           gap: 5,
                           paddingVertical: 8,
                           borderBottomWidth: 1,
-                          borderBottomColor: '#e1e5dc',
+                          borderBottomColor: colors.line,
                         }}
                       >
                         <Text style={ui.body}>{f.name}</Text>
@@ -777,7 +780,7 @@ export default function NutritionTracker({
                 </View>
               )}
               {entryMode === 'manual' && (
-                <View style={[ui.card, { borderColor: '#a8bc8a' }]}>
+                <View style={[ui.card, { borderColor: colors.heroMuted }]}>
                   <Text style={ui.title}>{editing ? 'Edit your meal' : 'Log your own meal'}</Text>
                   {editorNote ? <Text style={ui.message}>{editorNote}</Text> : null}
                   <Text style={ui.caption}>
@@ -832,7 +835,7 @@ export default function NutritionTracker({
                         value={form[f.key]}
                         onChangeText={(text) => patch(f.key, text)}
                         placeholder={f.placeholder}
-                        placeholderTextColor="#53624e"
+                        placeholderTextColor={colors.muted}
                         maxLength={f.key === 'name' ? 160 : 200}
                       />
                     </View>

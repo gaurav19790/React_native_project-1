@@ -8,7 +8,7 @@ import Feather from '@expo/vector-icons/Feather';
 import { EXERCISES, searchExercises } from '../lib/exercises';
 import { describeTrainingSet, trainingTotals, type TrainingLog } from '../lib/training-log';
 import type { Exercise } from '../lib/planner';
-import { ui } from './ui';
+import { themed, useTheme } from './ui';
 
 type Props = {
   today: string;
@@ -20,6 +20,7 @@ type Props = {
 };
 
 function DayTotals({ logs }: { logs: TrainingLog[] }) {
+  const s = useStyles();
   const t = trainingTotals(logs);
   const stats = [
     [t.workingSets, 'Work sets'], [t.reps, 'Reps'],
@@ -45,6 +46,8 @@ function DayTotals({ logs }: { logs: TrainingLog[] }) {
 }
 
 export default function WorkoutDiary({ today, logs, sessions, onChange, onLog, onClose }: Props) {
+  const { ui, colors } = useTheme();
+  const s = useStyles();
   const [selected, setSelected] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [adding, setAdding] = useState(false);
@@ -107,7 +110,7 @@ export default function WorkoutDiary({ today, logs, sessions, onChange, onLog, o
           {adding ? (
             <>
               <TextInput accessibilityLabel="Find exercise to log" style={[ui.input, s.input]} autoFocus
-                value={search} placeholder="Exercise, muscle or equipment"
+                value={search} placeholderTextColor={colors.muted} placeholder="Exercise, muscle or equipment"
                 onChangeText={text => { setSearch(text); setLimit(15); }} />
               <Text style={s.secondary}>Log a set for today without changing your routine.</Text>
               <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={s.list}>
@@ -118,7 +121,7 @@ export default function WorkoutDiary({ today, logs, sessions, onChange, onLog, o
                       <Text style={s.name}>{e.name}</Text>
                       <Text style={s.secondary}>{e.primaryMuscles.join(', ')} · {e.equipment ?? 'unspecified'}</Text>
                     </View>
-                    <Feather name="plus-circle" size={22} color="#345620" />
+                    <Feather name="plus-circle" size={22} color={colors.green} />
                   </Pressable>
                 ))}
                 {!matches.length && <Text style={ui.body}>No match. Try a muscle or a shorter exercise name.</Text>}
@@ -217,21 +220,21 @@ export default function WorkoutDiary({ today, logs, sessions, onChange, onLog, o
   );
 }
 
-const s = StyleSheet.create({
+const useStyles = themed(colors => StyleSheet.create({
   wrap: { flex: 1, width: '100%', maxWidth: 650, alignSelf: 'center', paddingHorizontal: 18, paddingBottom: 14, gap: 10 },
   between: { flexDirection: 'row', gap: 10, alignItems: 'center', justifyContent: 'space-between' },
   list: { gap: 12, paddingVertical: 6 },
   dates: { gap: 8, alignItems: 'center', minHeight: 48 },
-  summary: { backgroundColor: '#19291e', padding: 18, borderRadius: 22, gap: 16 },
-  kicker: { fontWeight: '800', fontSize: 11, color: '#d9f36a', letterSpacing: 1.1 },
+  summary: { backgroundColor: colors.hero, padding: 18, borderRadius: 22, gap: 16 },
+  kicker: { fontWeight: '800', fontSize: 11, color: colors.lime, letterSpacing: 1.1 },
   stats: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   stat: { flexGrow: 1, minWidth: 58, gap: 3 },
-  number: { color: 'white', fontSize: 22, fontWeight: '800', fontVariant: ['tabular-nums'] },
-  small: { color: '#d1dacb', fontSize: 12, lineHeight: 17 },
-  item: { borderRadius: 18, padding: 16, backgroundColor: 'white', borderColor: '#e1e5dc', borderWidth: 1, gap: 6 },
-  name: { fontSize: 16, fontWeight: '800', color: '#18271b' },
-  secondary: { color: '#52604e', fontSize: 13, lineHeight: 19 },
-  note: { padding: 10, borderRadius: 10, color: '#36492f', backgroundColor: '#f1f5e9', lineHeight: 20 },
+  number: { color: colors.onHero, fontSize: 22, fontWeight: '800', fontVariant: ['tabular-nums'] },
+  small: { color: colors.heroMuted, fontSize: 12, lineHeight: 17 },
+  item: { borderRadius: 18, padding: 16, backgroundColor: colors.surface, borderColor: colors.line, borderWidth: 1, gap: 6 },
+  name: { fontSize: 16, fontWeight: '800', color: colors.ink },
+  secondary: { color: colors.muted, fontSize: 13, lineHeight: 19 },
+  note: { padding: 10, borderRadius: 10, color: colors.muted, backgroundColor: colors.softGreen, lineHeight: 20 },
   action: { minHeight: 44, minWidth: 54, alignItems: 'center', justifyContent: 'center' },
-  input: { backgroundColor: 'white' },
-});
+  input: { backgroundColor: colors.surface },
+}));

@@ -61,15 +61,45 @@ test('the workout plan starts in the first screen and long guidance opens on dem
 
 test('a temporary swap opens the correct exercise log and can be undone', async ({ page }) => {
   const button = (name: string) => page.getByRole('button', { name, exact: true });
+  await expect(button('Swap Dumbbell Squat')).toHaveCount(0);
+  await button('Log sets for Dumbbell Squat').click();
+  await button('Guide & photos').click();
+  await expect(page.getByText('How to perform', { exact: true })).toBeVisible();
+  await button('Hide guide').click();
   await button('Swap Dumbbell Squat').click();
   await page.getByRole('button', { name: /^Bodyweight Squat / }).click();
   await button('Log sets for Bodyweight Squat').click();
   await expect(page.getByLabel('Set 1 reps', { exact: true })).toBeVisible();
-  await button('Close set log').click();
   await button('Swap Bodyweight Squat').click();
   await button('Restore original exercise').click();
   await expect(button('Log sets for Dumbbell Squat')).toBeVisible();
   await expect(button('Log sets for Bodyweight Squat')).toHaveCount(0);
+});
+
+test('focus filters collapse and restore the full exercise list', async ({ page }) => {
+  const filter = page.getByRole('button', { name: 'Filter exercises' });
+  const push = page.getByRole('button', { name: 'Push', exact: true });
+  await expect(push).toHaveCount(0);
+  await filter.click();
+  await push.click();
+  await expect(filter.getByText('Push', { exact: true })).toBeVisible();
+  await expect(push).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Log sets for Dumbbell Squat' })).toHaveCount(0);
+  await filter.click();
+  await page.getByRole('button', { name: 'All', exact: true }).click();
+  await expect(page.getByRole('checkbox')).toHaveCount(6);
+});
+
+test('the completion control and exercise details are independent', async ({ page }) => {
+  const check = page.getByRole('checkbox', { name: 'Complete Dumbbell Squat' });
+  const log = page.getByRole('button', { name: 'Log sets for Dumbbell Squat' });
+  await log.click();
+  await page.getByRole('button', { name: 'Close set log' }).click();
+  await expect(check).not.toBeChecked();
+  await check.click();
+  await expect(check).toBeChecked();
+  await log.click();
+  await expect(page.getByRole('button', { name: 'Swap Dumbbell Squat' })).toHaveCount(0);
 });
 
 test('camera exercise dropdown filters and closes without showing a row of exercise chips', async ({

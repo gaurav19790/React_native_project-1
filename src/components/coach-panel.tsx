@@ -6,7 +6,7 @@ import { AppState, UserProfile } from '../data/default-profile';
 import { coachingContext, profileKey } from '../lib/profile';
 import { callService } from '../lib/supabase';
 import { useSession } from './session-provider';
-import { ui } from './ui';
+import { useTheme } from './ui';
 
 export default function CoachPanel({
   profile,
@@ -17,6 +17,7 @@ export default function CoachPanel({
   summary: AppState['coachSummary'];
   onSummary: (summary: NonNullable<AppState['coachSummary']>) => void;
 }) {
+  const { ui, colors } = useTheme();
   const { session } = useSession();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -44,7 +45,7 @@ export default function CoachPanel({
     }
   };
   return (
-    <View style={[ui.card, { backgroundColor: '#edf3e2' }]}>
+    <View style={[ui.card, { backgroundColor: colors.softGreen }]}>
       <Text style={ui.eyebrow}>✦ YOUR COACH</Text>
       <Text style={[ui.title, { fontSize: 19 }]}>A little guidance goes a long way.</Text>
       <Text style={ui.body}>
@@ -67,7 +68,7 @@ export default function CoachPanel({
           onPress={explain}
         >
           {busy ? (
-            <ActivityIndicator color="#30472b" />
+            <ActivityIndicator color={colors.muted} />
           ) : (
             <Text style={ui.secondaryText}>
               {current ? 'Refresh AI guidance' : 'Explain my plan with AI'} →

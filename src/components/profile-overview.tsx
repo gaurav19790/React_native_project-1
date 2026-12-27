@@ -1,3 +1,4 @@
+import { useTheme } from './ui';
 import { Platform, Pressable, Text as NativeText, View } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
 import type { ComponentProps } from 'react';
@@ -12,13 +13,6 @@ function Text({ style, ...props }: ComponentProps<typeof NativeText>) {
   );
 }
 export type ProfileSection = 'details' | 'training' | 'nutrition' | 'account';
-const COLORS = {
-  green: '#345620',
-  lime: '#d9f36a',
-  ink: '#111310',
-  line: '#e6e8e2',
-  softGreen: '#eff5df',
-};
 export default function ProfileOverview({
   profile,
   email,
@@ -30,9 +24,10 @@ export default function ProfileOverview({
   section: ProfileSection;
   onSelect: (section: ProfileSection) => void;
 }) {
+  const { colors: COLORS } = useTheme();
   return (
     <>
-      <View style={{ backgroundColor: COLORS.green, borderRadius: 26, padding: 24, gap: 16 }}>
+      <View style={{ backgroundColor: COLORS.hero, borderRadius: 26, padding: 24, gap: 16 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
           <View
             style={{
@@ -44,15 +39,15 @@ export default function ProfileOverview({
               justifyContent: 'center',
             }}
           >
-            <Text style={{ fontSize: 24, fontWeight: '800', color: COLORS.green }}>
+            <Text style={{ fontSize: 24, fontWeight: '800', color: COLORS.onLime }}>
               {(profile.name.trim()[0] || 'G').toUpperCase()}
             </Text>
           </View>
           <View style={{ flex: 1, gap: 4 }}>
-            <Text style={{ fontSize: 24, fontWeight: '800', color: '#fff' }}>
+            <Text style={{ fontSize: 24, fontWeight: '800', color: COLORS.onHero }}>
               {profile.name || 'Your profile'}
             </Text>
-            <Text style={{ fontSize: 12, color: '#d6e5c1' }}>
+            <Text style={{ fontSize: 12, color: COLORS.heroMuted }}>
               {email || 'Local demo · saved on this device'}
             </Text>
           </View>
@@ -75,8 +70,8 @@ export default function ProfileOverview({
             [`${profile.workoutDaysPerWeek} / week`, 'Training'],
           ].map(([value, label]) => (
             <View key={label} style={{ flex: 1, gap: 4 }}>
-              <Text style={{ color: '#fff', fontSize: 18, fontWeight: '800' }}>{value}</Text>
-              <Text style={{ color: '#d6e5c1', fontSize: 11 }}>{label}</Text>
+              <Text style={{ color: COLORS.onHero, fontSize: 18, fontWeight: '800' }}>{value}</Text>
+              <Text style={{ color: COLORS.heroMuted, fontSize: 11 }}>{label}</Text>
             </View>
           ))}
         </View>
@@ -103,7 +98,7 @@ export default function ProfileOverview({
               borderRadius: 18,
               borderWidth: 1,
               borderColor: section === key ? COLORS.green : COLORS.line,
-              backgroundColor: section === key ? COLORS.softGreen : '#fff',
+              backgroundColor: section === key ? COLORS.softGreen : COLORS.surface,
               padding: 14,
               gap: 8,
             }}

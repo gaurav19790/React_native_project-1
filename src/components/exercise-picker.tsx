@@ -14,7 +14,7 @@ import {
 } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { ui } from './ui';
+import { useTheme } from './ui';
 
 export default function ExercisePicker<T extends string>({
   value,
@@ -29,6 +29,7 @@ export default function ExercisePicker<T extends string>({
   disabled?: boolean;
   onOpen?: () => void;
 }) {
+  const { ui, colors } = useTheme();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const close = () => {
@@ -61,11 +62,11 @@ export default function ExercisePicker<T extends string>({
       >
         <View>
           <Text style={[ui.caption, { fontSize: 10 }]}>CAMERA EXERCISE</Text>
-          <Text style={[ui.body, { color: '#19251c', fontWeight: '800', fontSize: 16 }]}>
+          <Text style={[ui.body, { color: colors.ink, fontWeight: '800', fontSize: 16 }]}>
             {value}
           </Text>
         </View>
-        <Feather name="chevron-down" size={20} color="#345620" />
+        <Feather name="chevron-down" size={20} color={colors.green} />
       </Pressable>
       <Modal visible={open} transparent animationType="slide" onRequestClose={close}>
         <KeyboardAvoidingView
@@ -74,7 +75,7 @@ export default function ExercisePicker<T extends string>({
         >
           <SafeAreaView
             style={{
-              backgroundColor: '#f5f6f2',
+              backgroundColor: colors.paper,
               borderTopLeftRadius: 26,
               borderTopRightRadius: 26,
               maxHeight: '80%',
@@ -89,7 +90,7 @@ export default function ExercisePicker<T extends string>({
                   accessibilityLabel="Close exercise picker"
                   onPress={close}
                 >
-                  <Feather name="x" size={24} color="#19251c" />
+                  <Feather name="x" size={24} color={colors.ink} />
                 </Pressable>
               </View>
               <TextInput
@@ -97,7 +98,7 @@ export default function ExercisePicker<T extends string>({
                 value={query}
                 onChangeText={setQuery}
                 placeholder="Search movements"
-                placeholderTextColor="#717a70"
+                placeholderTextColor={colors.muted}
                 autoCorrect={false}
                 style={ui.input}
               />
@@ -122,8 +123,8 @@ export default function ExercisePicker<T extends string>({
                       padding: 10,
                       borderRadius: 16,
                       borderWidth: 1,
-                      borderColor: option === value ? '#345620' : '#dce2d5',
-                      backgroundColor: '#fff',
+                      borderColor: option === value ? colors.green : colors.line,
+                      backgroundColor: colors.surface,
                       gap: 8,
                     }}
                   >
@@ -151,7 +152,7 @@ export default function ExercisePicker<T extends string>({
                         ? 'Experimental · one arm'
                         : 'Supported live movement'}
                     </Text>
-                    {option === value && <Feather name="check" size={20} color="#345620" />}
+                    {option === value && <Feather name="check" size={20} color={colors.green} />}
                   </Pressable>
                 ))}
                 {!matches.length && (

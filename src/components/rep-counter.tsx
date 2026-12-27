@@ -9,7 +9,7 @@ import type { SupportedMovement } from '../lib/form-analysis';
 import { COUNTER_MOVEMENTS, type CounterSet } from '../lib/rep-counter';
 import { EXERCISES, EXERCISE_MAP, exerciseImage, searchExercises } from '../lib/exercises';
 import LivePosePanel from './live-pose-panel';
-import { ui } from './ui';
+import { useTheme } from './ui';
 import ExercisePicker from './exercise-picker';
 import { MovementRecognizer } from '../lib/movement-recognition';
 
@@ -22,6 +22,7 @@ export default function RepCounter({
   onSave: (draft: CounterSet) => void | Promise<void>;
   onClose: () => void;
 }) {
+  const { ui, colors } = useTheme();
   const [exercise, setExercise] = useState<SupportedMovement>(initialExercise ?? 'Squat');
   const [automatic, setAutomatic] = useState(!initialExercise);
   const [catalogId, setCatalogId] = useState('');
@@ -213,7 +214,7 @@ export default function RepCounter({
                   alignItems: 'center',
                   justifyContent: 'space-between',
                   borderRadius: 16,
-                  backgroundColor: '#19251c',
+                  backgroundColor: colors.hero,
                   paddingVertical: 10,
                   paddingHorizontal: 18,
                 }}
@@ -223,17 +224,17 @@ export default function RepCounter({
                   style={{
                     fontSize: 38,
                     fontWeight: '900',
-                    color: '#d9f36a',
+                    color: colors.lime,
                     fontVariant: ['tabular-nums'],
                   }}
                 >
                   {pose.feedback.reps}
                 </Text>
                 <View style={{ alignItems: 'flex-end' }}>
-                  <Text style={[ui.eyebrow, { color: '#d9f36a' }]}>
+                  <Text style={[ui.eyebrow, { color: colors.lime }]}>
                     {review ? 'SET REVIEW' : pose.feedback.phase.toUpperCase()}
                   </Text>
-                  <Text style={[ui.caption, { color: '#dae4d2' }]}>
+                  <Text style={[ui.caption, { color: colors.heroMuted }]}>
                     {!automatic && exercise === 'Biceps curl'
                       ? 'Selected arm · estimated reps'
                       : 'Estimated reps'}
@@ -286,7 +287,7 @@ export default function RepCounter({
                       </Pressable>
                     ) : <>
                       <TextInput accessibilityLabel="Find exercise for this set" style={ui.input}
-                        placeholder="Search by exercise or muscle" placeholderTextColor="#53624e"
+                        placeholder="Search by exercise or muscle" placeholderTextColor={colors.muted}
                         value={query} onChangeText={setQuery} />
                       {query.trim() && searchExercises(EXERCISES, query).slice(0, 6).map(item => (
                         <Pressable key={item.id} accessibilityRole="button" style={ui.secondary}
@@ -314,7 +315,7 @@ export default function RepCounter({
                     editable={!saved && !saving}
                     style={ui.input}
                     placeholder="0 for bodyweight / unloaded"
-                    placeholderTextColor="#717a70"
+                    placeholderTextColor={colors.muted}
                   />
                   <Text style={ui.caption}>
                     {date} · Up to 10 sets per exercise in this session.
@@ -393,7 +394,7 @@ export default function RepCounter({
                               flex: 1,
                               minWidth: 180,
                               height: 180,
-                              backgroundColor: '#fff',
+                              backgroundColor: colors.surface,
                               borderRadius: 14,
                             }}
                           />

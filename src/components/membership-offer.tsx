@@ -24,7 +24,7 @@ import {
 } from '../lib/store-billing';
 import type { StorePlan } from '../lib/store-billing-types';
 import { useSession } from './session-provider';
-import { ui } from './ui';
+import { useTheme } from './ui';
 import { useMembership } from './membership-provider';
 import { usePolicyLinks } from '../hooks/use-policy-links';
 
@@ -39,6 +39,7 @@ export default function MembershipOffer({
   onAccount: () => void;
   name?: string;
 }) {
+  const { ui, colors } = useTheme();
   const { session } = useSession();
   const { refresh: refreshMembership } = useMembership();
   const [selected, setSelected] = useState<'monthly' | 'annual'>('monthly');
@@ -166,15 +167,15 @@ export default function MembershipOffer({
               RevenueCat Test Store · Purchases are simulated. No real money is charged.
             </Text>
           )}
-          <View style={{ backgroundColor: '#19251c', borderRadius: 25, padding: 26, gap: 16 }}>
-            <View style={[ui.logo, { backgroundColor: '#33472d' }]}>
+          <View style={{ backgroundColor: colors.hero, borderRadius: 25, padding: 26, gap: 16 }}>
+            <View style={[ui.logo, { backgroundColor: colors.muted }]}>
               <Text style={ui.logoText}>✦</Text>
             </View>
-            <Text style={[ui.largeTitle, { color: '#fff', fontSize: 36, lineHeight: 42 }]}>
+            <Text style={[ui.largeTitle, { color: colors.onHero, fontSize: 36, lineHeight: 42 }]}>
               {name ? `${name.split(' ')[0]}, your` : 'Your'} plan is ready.{'\n'}Keep your coach
               close.
             </Text>
-            <Text style={[ui.body, { color: '#c4d1b8' }]}>
+            <Text style={[ui.body, { color: colors.heroMuted }]}>
               Coach Plus removes banner and workout-completion ads. Core workout and nutrition
               tracking stays free.
             </Text>
@@ -203,15 +204,15 @@ export default function MembershipOffer({
             ],
           ].map(([title, detail]) => (
             <View key={title} style={{ flexDirection: 'row', gap: 13 }}>
-              <Text style={{ color: '#526743', fontSize: 20 }}>✓</Text>
+              <Text style={{ color: colors.muted, fontSize: 20 }}>✓</Text>
               <View style={{ flex: 1 }}>
-                <Text style={[ui.body, { fontWeight: '800', color: '#19251c' }]}>{title}</Text>
+                <Text style={[ui.body, { fontWeight: '800', color: colors.ink }]}>{title}</Text>
                 <Text style={ui.caption}>{detail}</Text>
               </View>
             </View>
           ))}
           <Text style={ui.label}>Choose a membership</Text>
-          {loading && <ActivityIndicator color="#526743" />}
+          {loading && <ActivityIndicator color={colors.muted} />}
           {(['monthly', 'annual'] as const).map((plan) => {
             const price = prices.find((p) => p.plan === plan);
             const storePlan = storePlans.find((p) => p.plan === plan);
@@ -232,13 +233,13 @@ export default function MembershipOffer({
                   padding: 20,
                   borderRadius: 17,
                   borderWidth: selected === plan ? 2 : 1,
-                  borderColor: selected === plan ? '#6a8447' : '#dce2d5',
-                  backgroundColor: selected === plan ? '#edf3e2' : '#fff',
+                  borderColor: selected === plan ? colors.green : colors.line,
+                  backgroundColor: selected === plan ? colors.softGreen : colors.surface,
                   gap: 6,
                 }}
               >
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12 }}>
-                  <Text style={[ui.body, { fontWeight: '800', color: '#19251c' }]}>
+                  <Text style={[ui.body, { fontWeight: '800', color: colors.ink }]}>
                     {plan === 'annual' ? 'Annual' : 'Monthly'}{' '}
                     {plan === 'annual' && savings ? `· Save ${savings}%` : ''}
                   </Text>
@@ -288,7 +289,7 @@ export default function MembershipOffer({
               ]}
             >
               {busy ? (
-                <ActivityIndicator color="#d9f36a" />
+                <ActivityIndicator color={colors.lime} />
               ) : (
                 <Text style={ui.buttonText}>
                   {subscribed

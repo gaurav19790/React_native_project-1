@@ -15,13 +15,14 @@ import { useSession } from './account-context';
 import { useMembership } from './membership-provider';
 import { AdsPrivacyControl } from './ads';
 import MembershipOffer from './membership-offer';
-import { ui } from './ui';
+import { useTheme } from './ui';
 import DiagnosticsControl from './diagnostics-control';
 import StagingTestControls from './staging-test-controls';
 
 export default function FirebaseAccountPanel({ state, syncStatus, onSync }: {
   state: AppState; save: (state: AppState) => void; syncStatus: string; onSync: () => Promise<void>;
 }) {
+  const { ui, colors } = useTheme();
   const { session, setDemo } = useSession();
   const { status, refresh } = useMembership();
   const [offer, setOffer] = useState(false);
@@ -101,11 +102,11 @@ export default function FirebaseAccountPanel({ state, syncStatus, onSync }: {
         <Text style={ui.label}>Delete account and cloud fitness data</Text>
         <Text style={ui.caption}>Cancel any subscription separately in Google Play first. Deletion removes your fitness snapshot and login. A minimal security deletion marker prevents old tokens from recreating data; payment providers retain records under their policies. This cannot be undone.</Text>
         {providers.includes('password') && <TextInput accessibilityLabel="Password to confirm deletion" secureTextEntry
-          style={ui.input} value={password} onChangeText={setPassword} placeholder="Account password" />}
+          style={ui.input} value={password} onChangeText={setPassword} placeholderTextColor={colors.muted} placeholder="Account password" />}
         {providers.includes('google.com') && <Text style={ui.caption}>Google can verify your identity when no password is entered.</Text>}
         <TextInput accessibilityLabel="Type DELETE to delete account" style={ui.input} autoCapitalize="characters" value={confirmation} onChangeText={setConfirmation} />
         <Pressable accessibilityRole="button" disabled={busy || confirmation !== 'DELETE' || !providers.length} onPress={erase}>
-          <Text style={[ui.link, { color: '#a33b34' }]}>Permanently delete account</Text>
+          <Text style={[ui.link, { color: colors.red }]}>Permanently delete account</Text>
         </Pressable>
       </>}
       <Pressable accessibilityRole="link" style={ui.secondary} onPress={() => void Linking.openURL(supportUrl()).catch(() => setMessage(`Email ${SUPPORT_EMAIL} for help.`))}>

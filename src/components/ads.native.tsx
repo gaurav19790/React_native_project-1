@@ -29,7 +29,7 @@ import {
 } from '../lib/ads-policy';
 import { useMembership } from './membership-provider';
 import { AdsContext, useWorkoutAds } from './ads-context';
-import { ui } from './ui';
+import { useTheme } from './ui';
 import { isFoundationProbe, isSandboxUI, isStagingApp } from '../lib/foundation-mode';
 import { useSession } from './session-provider';
 import { watchRewardedAd } from '../lib/rewarded-ad';
@@ -54,6 +54,7 @@ const Runtime = createContext<{
   rewardEligible: false, rewardUntil: 0, rewardBusy: false, rewardMessage: '', requestReward: () => {} });
 
 export function AdsProvider({ children }: { children: ReactNode }) {
+  const { ui } = useTheme();
   const { status } = useMembership();
   const { session } = useSession();
   const owner = session?.user.id ?? 'guest';
@@ -338,6 +339,7 @@ export function AdScreenGate({ active }: { active: boolean }) {
   return null;
 }
 export function FreeUserAdBanner({ visible, compact = false }: { visible: boolean; compact?: boolean }) {
+  const { ui, colors } = useTheme();
   const { sdk, ready } = useContext(Runtime);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
@@ -356,7 +358,7 @@ export function FreeUserAdBanner({ visible, compact = false }: { visible: boolea
         paddingTop: compact ? 8 : 20,
         paddingBottom: compact ? 8 : 20,
         borderTopWidth: 1,
-        borderColor: '#dce2d5',
+        borderColor: colors.line,
         gap: 8,
       }}
     >
@@ -372,6 +374,7 @@ export function FreeUserAdBanner({ visible, compact = false }: { visible: boolea
   );
 }
 function RewardedAdControl({ compact }: { compact: boolean }) {
+  const { ui } = useTheme();
   const { rewardEligible, rewardUntil, rewardBusy, rewardMessage, requestReward } = useContext(Runtime);
   if (!rewardEligible) return null;
   return (
@@ -393,6 +396,7 @@ function RewardedAdControl({ compact }: { compact: boolean }) {
   );
 }
 export function AdsPrivacyControl() {
+  const { ui } = useTheme();
   const { privacyRequired, openPrivacy } = useContext(Runtime);
   if (!privacyRequired) return null;
   return (

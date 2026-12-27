@@ -5,7 +5,7 @@ import Feather from '@expo/vector-icons/Feather';
 import type { AppState } from '../data/default-profile';
 import { canUseInsightRange } from '../lib/feature-access';
 import { useMembership } from './membership-provider';
-import { ui } from './ui';
+import { useTheme } from './ui';
 import { trainingTotals } from '../lib/training-log';
 export default function ProgressInsights({
   state,
@@ -16,6 +16,7 @@ export default function ProgressInsights({
   today: string;
   onUpgrade: () => void;
 }) {
+  const { ui } = useTheme();
   const { status } = useMembership();
   const [requestedDays, setDays] = useState(7);
   const days = canUseInsightRange(status, requestedDays) ? requestedDays : 7;

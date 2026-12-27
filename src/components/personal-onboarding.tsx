@@ -29,7 +29,7 @@ import {
 import { callService } from '../lib/supabase';
 import { useSession } from './session-provider';
 import { prefillAccountName } from '../lib/account-profile';
-import { ui } from './ui';
+import { useTheme, themed } from './ui';
 
 const steps = [
   'The introduction',
@@ -67,6 +67,8 @@ export default function PersonalOnboarding({
   onAccount?: () => void;
   preview?: boolean;
 }) {
+  const { ui, colors } = useTheme();
+  const s = useStyles();
   const { session } = useSession();
   const draftKey = `gymcoach:onboarding:${session?.user.id ?? 'demo'}`;
   const [draft, setDraft] = useState(() =>
@@ -139,6 +141,7 @@ export default function PersonalOnboarding({
         style={[ui.input, multiline && { minHeight: 100, textAlignVertical: 'top' }]}
         value={draft[key]}
         onChangeText={(value) => patch({ [key]: value })}
+        placeholderTextColor={colors.muted}
         placeholder={placeholder}
         multiline={multiline}
         maxLength={multiline ? 1000 : key === 'name' ? 80 : 100}
@@ -187,8 +190,8 @@ export default function PersonalOnboarding({
       style={s.checkRow}
       onPress={action}
     >
-      <View style={[s.checkbox, checked && { backgroundColor: '#19251c' }]}>
-        <Text style={{ color: '#d9f36a' }}>{checked ? '✓' : ''}</Text>
+      <View style={[s.checkbox, checked && { backgroundColor: colors.hero }]}>
+        <Text style={{ color: colors.lime }}>{checked ? '✓' : ''}</Text>
       </View>
       <Text style={[ui.body, { flex: 1 }]}>{label}</Text>
     </Pressable>
@@ -291,7 +294,7 @@ export default function PersonalOnboarding({
               {steps.map((label, i) => (
                 <View key={label} style={s.stepRow}>
                   <View style={[s.stepCircle, i <= step && s.stepCircleActive]}>
-                    <Text style={[s.stepNumber, i <= step && { color: '#18231b' }]}>
+                    <Text style={[s.stepNumber, i <= step && { color: colors.onLime }]}>
                       {i < step ? '✓' : `0${i + 1}`}
                     </Text>
                   </View>
@@ -321,7 +324,7 @@ export default function PersonalOnboarding({
           >
             <View style={s.top}>
               <Text style={s.wordmark}>
-                gymcoach<Text style={{ color: '#739045' }}>.</Text>
+                gymcoach<Text style={{ color: colors.green }}>.</Text>
               </Text>
               <Text style={ui.caption}>YOUR PERSONAL BLUEPRINT</Text>
             </View>
@@ -329,7 +332,7 @@ export default function PersonalOnboarding({
               {steps.map((v, i) => (
                 <View
                   key={v}
-                  style={[s.progressSegment, i <= step && { backgroundColor: '#58733d' }]}
+                  style={[s.progressSegment, i <= step && { backgroundColor: colors.green }]}
                 />
               ))}
             </View>
@@ -396,7 +399,7 @@ export default function PersonalOnboarding({
                       onPress={interpret}
                     >
                       {busy ? (
-                        <ActivityIndicator color="#30472b" />
+                        <ActivityIndicator color={colors.muted} />
                       ) : (
                         <Text style={ui.secondaryText}>✦ Help me choose with AI</Text>
                       )}
@@ -569,6 +572,7 @@ export default function PersonalOnboarding({
                 <TextInput
                   accessibilityLabel="Food allergies"
                   style={ui.input}
+                  placeholderTextColor={colors.muted}
                   placeholder="Separate with commas, e.g. peanuts, milk"
                   value={draft.foodAllergies.join(',')}
                   onChangeText={(v) =>
@@ -602,7 +606,7 @@ export default function PersonalOnboarding({
             {step === 5 && (
               <>
                 <View style={s.planHero}>
-                  <Text style={[ui.eyebrow, { color: '#d9f36a' }]}>
+                  <Text style={[ui.eyebrow, { color: colors.lime }]}>
                     {draft.name.toUpperCase()}’S STARTER PLAN
                   </Text>
                   <Text style={s.planTitle}>
@@ -707,11 +711,11 @@ export default function PersonalOnboarding({
     </SafeAreaView>
   );
 }
-const s = StyleSheet.create({
+const useStyles = themed(colors => StyleSheet.create({
   shell: { flex: 1, flexDirection: 'row' },
-  sidebar: { width: 340, backgroundColor: '#19251c', padding: 35 },
+  sidebar: { width: 340, backgroundColor: colors.hero, padding: 35 },
   brand: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  brandName: { color: '#fff', fontSize: 23, fontWeight: '800', letterSpacing: -1 },
+  brandName: { color: colors.onHero, fontSize: 23, fontWeight: '800', letterSpacing: -1 },
   sidebarTitle: {
     color: '#f6f8f0',
     fontSize: 36,
@@ -720,21 +724,21 @@ const s = StyleSheet.create({
     letterSpacing: -1.8,
     marginTop: 28,
   },
-  sidebarBody: { color: '#a6b39b', fontSize: 12, lineHeight: 20, marginTop: 8 },
+  sidebarBody: { color: colors.heroMuted, fontSize: 12, lineHeight: 20, marginTop: 8 },
   stepRow: { flexDirection: 'row', alignItems: 'center', gap: 15 },
   stepCircle: {
     width: 30,
     height: 30,
     borderRadius: 15,
     borderWidth: 1,
-    borderColor: '#52604b',
+    borderColor: colors.muted,
     justifyContent: 'center',
     alignItems: 'center',
   },
-  stepCircleActive: { backgroundColor: '#d9f36a', borderColor: '#d9f36a' },
+  stepCircleActive: { backgroundColor: colors.lime, borderColor: colors.lime },
   stepNumber: { color: '#9eab95', fontSize: 10, fontWeight: '800' },
-  quote: { marginTop: 35, borderTopColor: '#3a4735', borderTopWidth: 1, paddingTop: 22 },
-  quoteText: { color: '#e5eccf', fontSize: 24, lineHeight: 30, fontWeight: '600' },
+  quote: { marginTop: 35, borderTopColor: colors.muted, borderTopWidth: 1, paddingTop: 22 },
+  quoteText: { color: colors.heroMuted, fontSize: 24, lineHeight: 30, fontWeight: '600' },
   content: {
     flexGrow: 1,
     width: '100%',
@@ -752,43 +756,43 @@ const s = StyleSheet.create({
     gap: 12,
     marginBottom: 18,
   },
-  wordmark: { fontSize: 23, fontWeight: '900', color: '#19251c', letterSpacing: -1 },
+  wordmark: { fontSize: 23, fontWeight: '900', color: colors.ink, letterSpacing: -1 },
   progress: { flexDirection: 'row', gap: 5 },
-  progressSegment: { height: 4, flex: 1, backgroundColor: '#e0e5d9', borderRadius: 3 },
-  note: { padding: 17, backgroundColor: '#eaf0df', borderRadius: 14, marginVertical: 12 },
+  progressSegment: { height: 4, flex: 1, backgroundColor: colors.line, borderRadius: 3 },
+  note: { padding: 17, backgroundColor: colors.softGreen, borderRadius: 14, marginVertical: 12 },
   checkRow: { flexDirection: 'row', gap: 12, alignItems: 'center', paddingVertical: 11 },
   checkbox: {
     width: 24,
     height: 24,
     borderRadius: 7,
     borderWidth: 1,
-    borderColor: '#b3bf9d',
+    borderColor: colors.heroMuted,
     justifyContent: 'center',
     alignItems: 'center',
   },
   goal: {
-    backgroundColor: '#fff',
+    backgroundColor: colors.surface,
     borderRadius: 17,
     padding: 20,
     borderWidth: 1,
-    borderColor: '#e0e5d9',
+    borderColor: colors.line,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 16,
     marginTop: 7,
   },
-  goalSelected: { borderColor: '#7e9b50', backgroundColor: '#edf3df' },
-  goalIcon: { color: '#526c39', fontSize: 28 },
-  goalTitle: { color: '#19251c', fontSize: 15, fontWeight: '800', marginBottom: 4 },
+  goalSelected: { borderColor: colors.green, backgroundColor: colors.softGreen },
+  goalIcon: { color: colors.muted, fontSize: 28 },
+  goalTitle: { color: colors.ink, fontSize: 15, fontWeight: '800', marginBottom: 4 },
   footer: { flexDirection: 'row', gap: 14, marginTop: 24 },
-  planHero: { backgroundColor: '#19251c', borderRadius: 22, padding: 25, marginBottom: 16 },
-  planTitle: { color: '#fff', fontSize: 27, fontWeight: '800', marginTop: 14 },
-  planMetric: { color: '#d9f36a', fontSize: 30, fontWeight: '800' },
+  planHero: { backgroundColor: colors.hero, borderRadius: 22, padding: 25, marginBottom: 16 },
+  planTitle: { color: colors.onHero, fontSize: 27, fontWeight: '800', marginTop: 14 },
+  planMetric: { color: colors.lime, fontSize: 30, fontWeight: '800' },
   reviewRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     paddingVertical: 13,
     borderBottomWidth: 1,
-    borderBottomColor: '#e1e5da',
+    borderBottomColor: colors.line,
   },
-});
+}));

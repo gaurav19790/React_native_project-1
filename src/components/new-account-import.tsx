@@ -4,7 +4,7 @@ import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppState } from '../data/default-profile';
 import { restoreState } from '../hooks/use-fitness-store';
-import { ui } from './ui';
+import { useTheme } from './ui';
 
 export default function NewAccountImport({
   onImport,
@@ -13,6 +13,7 @@ export default function NewAccountImport({
   onImport: (state: AppState) => void;
   children: React.ReactNode;
 }) {
+  const { ui, colors } = useTheme();
   const [candidate, setCandidate] = useState<AppState | null>(null);
   const [ready, setReady] = useState(false);
   const [fresh, setFresh] = useState(false);
@@ -37,7 +38,7 @@ export default function NewAccountImport({
   if (!ready)
     return (
       <SafeAreaView style={ui.safe}>
-        <ActivityIndicator style={{ flex: 1 }} color="#526743" />
+        <ActivityIndicator style={{ flex: 1 }} color={colors.muted} />
       </SafeAreaView>
     );
   if (!candidate || fresh) return children;

@@ -2,10 +2,11 @@ import { useState } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
 import { callService } from '../lib/supabase';
 import { useSession } from './session-provider';
-import { ui } from './ui';
+import { useTheme } from './ui';
 
 type Source = 'goal' | 'coach' | 'workout' | 'meal' | 'form';
 export default function ReportAI({ source, content }: { source: Source; content: string }) {
+  const { ui, colors } = useTheme();
   const { session } = useSession();
   const [expanded, setExpanded] = useState(false);
   const [reason, setReason] = useState('unsafe');
@@ -25,7 +26,7 @@ export default function ReportAI({ source, content }: { source: Source; content:
           <Text style={ui.secondaryText}>{reason === value ? '● ' : '○ '}{value}</Text>
         </Pressable>)}
       </View>
-      <TextInput accessibilityLabel="Report notes (optional)" style={ui.input} placeholder="Optional details" multiline maxLength={1000} value={notes} onChangeText={setNotes} />
+      <TextInput accessibilityLabel="Report notes (optional)" style={ui.input} placeholderTextColor={colors.muted} placeholder="Optional details" multiline maxLength={1000} value={notes} onChangeText={setNotes} />
       <Pressable accessibilityRole="button" disabled={busy} style={ui.secondary} onPress={async () => {
         setBusy(true); setMessage('');
         try {

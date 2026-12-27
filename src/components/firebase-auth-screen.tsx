@@ -30,9 +30,11 @@ import { isStagingApp } from '../lib/foundation-mode';
 import { SUPPORT_EMAIL, supportUrl } from '../lib/support';
 import { useSession } from './account-context';
 import WelcomeScreen from './welcome-screen';
-import { ui } from './ui';
+import { useTheme, themed } from './ui';
 
 export default function FirebaseAuthScreen() {
+  const { ui, colors } = useTheme();
+  const s = useStyles();
   const { setDemo, authError, verificationEmail, reloadAccount } = useSession();
   const [welcome, setWelcome] = useState<boolean | null>(null);
   const [mode, setMode] = useState<'login' | 'signup' | 'reset'>('signup');
@@ -164,7 +166,7 @@ export default function FirebaseAuthScreen() {
                 </Svg>
               </View>
               <Text style={s.wordmark}>
-                gymcoach<Text style={{ color: '#d9f36a' }}>.</Text>
+                gymcoach<Text style={{ color: colors.lime }}>.</Text>
               </Text>
             </View>
             <Text style={s.heroEyebrow}>YOUR ROUTINE. YOUR PACE.</Text>
@@ -326,7 +328,7 @@ export default function FirebaseAuthScreen() {
                       value={email}
                       onChangeText={setEmail}
                       placeholder="you@example.com"
-                      placeholderTextColor="#53624e"
+                      placeholderTextColor={colors.muted}
                       returnKeyType={mode === 'reset' ? 'done' : 'next'}
                       onSubmitEditing={() =>
                         mode === 'reset' ? submit() : passwordInput.current?.focus()
@@ -368,7 +370,7 @@ export default function FirebaseAuthScreen() {
                           placeholder={
                             mode === 'signup' ? 'Create a password' : 'Enter your GymCoach password'
                           }
-                          placeholderTextColor="#53624e"
+                          placeholderTextColor={colors.muted}
                           returnKeyType="done"
                           onSubmitEditing={submit}
                         />
@@ -397,7 +399,7 @@ export default function FirebaseAuthScreen() {
                     onPress={submit}
                   >
                     {busy ? (
-                      <ActivityIndicator color="#17231b" />
+                      <ActivityIndicator color={colors.ink} />
                     ) : (
                       <Text style={s.primaryText}>{submitLabel}</Text>
                     )}
@@ -458,8 +460,8 @@ export default function FirebaseAuthScreen() {
   );
 }
 
-const s = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: '#f3f5ef' },
+const useStyles = themed(colors => StyleSheet.create({
+  safe: { flex: 1, backgroundColor: colors.paper },
   container: {
     flexGrow: 1,
     padding: 18,
@@ -476,7 +478,7 @@ const s = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  hero: { backgroundColor: '#19271e', borderRadius: 28, padding: 26, overflow: 'hidden' },
+  hero: { backgroundColor: colors.hero, borderRadius: 28, padding: 26, overflow: 'hidden' },
   heroCompact: { padding: 20 },
   headlineCompact: { fontSize: 30, lineHeight: 35, letterSpacing: -1 },
   heroWide: {
@@ -491,20 +493,20 @@ const s = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 13,
-    backgroundColor: '#d9f36a',
+    backgroundColor: colors.lime,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  wordmark: { fontSize: 24, fontWeight: '800', color: '#fff', letterSpacing: -1 },
+  wordmark: { fontSize: 24, fontWeight: '800', color: colors.onHero, letterSpacing: -1 },
   heroEyebrow: {
     fontSize: 10,
     fontWeight: '700',
     letterSpacing: 1.8,
-    color: '#b9c7af',
+    color: colors.heroMuted,
     marginBottom: 10,
   },
-  headline: { color: '#fff', fontSize: 40, lineHeight: 43, fontWeight: '800', letterSpacing: -1.6 },
-  heroCopy: { color: '#c1ccbb', fontSize: 14, lineHeight: 22, marginTop: 14 },
+  headline: { color: colors.onHero, fontSize: 40, lineHeight: 43, fontWeight: '800', letterSpacing: -1.6 },
+  heroCopy: { color: colors.heroMuted, fontSize: 14, lineHeight: 22, marginTop: 14 },
   heroBottom: {
     flexDirection: 'row',
     alignItems: 'flex-end',
@@ -514,45 +516,45 @@ const s = StyleSheet.create({
   },
   pills: { flexDirection: 'row', flexWrap: 'wrap', gap: 7, flex: 1 },
   pill: {
-    borderColor: '#48563e',
+    borderColor: colors.muted,
     borderWidth: 1,
     borderRadius: 20,
     paddingHorizontal: 10,
     paddingVertical: 7,
   },
-  pillText: { color: '#dce6d3', fontSize: 10, fontWeight: '600' },
+  pillText: { color: colors.heroMuted, fontSize: 10, fontWeight: '600' },
   heroArt: { width: 72, height: 70 },
   formColumn: { gap: 12 },
   formWide: { flex: 1 },
-  testBadge: { color: '#675127', fontSize: 11, fontWeight: '600', textAlign: 'center' },
+  testBadge: { color: colors.warning, fontSize: 11, fontWeight: '600', textAlign: 'center' },
   card: {
-    backgroundColor: '#fff',
+    backgroundColor: colors.surface,
     borderRadius: 28,
     padding: 22,
     gap: 12,
     borderWidth: 1,
-    borderColor: '#e2e7dd',
+    borderColor: colors.line,
   },
   modeRow: {
     flexDirection: 'row',
-    backgroundColor: '#f0f3eb',
+    backgroundColor: colors.softGreen,
     borderRadius: 13,
     padding: 4,
     marginBottom: 8,
   },
   mode: { flex: 1, paddingVertical: 11, borderRadius: 10, alignItems: 'center' },
-  modeActive: { backgroundColor: '#19271e' },
-  modeText: { color: '#65715f', fontSize: 12, fontWeight: '700' },
-  modeTextActive: { color: '#fff' },
-  formEyebrow: { color: '#61744f', fontSize: 10, fontWeight: '800', letterSpacing: 1.4 },
-  title: { color: '#17231b', fontSize: 29, lineHeight: 34, fontWeight: '800', letterSpacing: -0.9 },
-  hint: { color: '#5c6858', fontSize: 13, lineHeight: 20 },
+  modeActive: { backgroundColor: colors.hero },
+  modeText: { color: colors.muted, fontSize: 12, fontWeight: '700' },
+  modeTextActive: { color: colors.onHero },
+  formEyebrow: { color: colors.muted, fontSize: 10, fontWeight: '800', letterSpacing: 1.4 },
+  title: { color: colors.ink, fontSize: 29, lineHeight: 34, fontWeight: '800', letterSpacing: -0.9 },
+  hint: { color: colors.muted, fontSize: 13, lineHeight: 20 },
   google: {
     minHeight: 52,
     borderRadius: 13,
     borderWidth: 1,
-    borderColor: '#ccd5c5',
-    backgroundColor: '#fff',
+    borderColor: colors.line,
+    backgroundColor: colors.surface,
     flexDirection: 'row',
     gap: 11,
     alignItems: 'center',
@@ -561,32 +563,32 @@ const s = StyleSheet.create({
     marginTop: 5,
   },
   googleSymbol: { fontSize: 21, fontWeight: '800', color: '#4285f4' },
-  googleText: { color: '#21301f', fontSize: 14, fontWeight: '700' },
-  googleHint: { color: '#677460', fontSize: 11, lineHeight: 17, textAlign: 'center' },
+  googleText: { color: colors.ink, fontSize: 14, fontWeight: '700' },
+  googleHint: { color: colors.muted, fontSize: 11, lineHeight: 17, textAlign: 'center' },
   divider: { flexDirection: 'row', alignItems: 'center', gap: 10, marginVertical: 3 },
-  dividerLine: { flex: 1, height: 1, backgroundColor: '#e5e9df' },
-  dividerText: { color: '#7c8775', fontSize: 11 },
+  dividerLine: { flex: 1, height: 1, backgroundColor: colors.line },
+  dividerText: { color: colors.muted, fontSize: 11 },
   field: { gap: 7 },
-  label: { color: '#263323', fontWeight: '700', fontSize: 12 },
+  label: { color: colors.ink, fontWeight: '700', fontSize: 12 },
   input: {
-    backgroundColor: '#f8faf5',
+    backgroundColor: colors.field,
     borderWidth: 1,
-    borderColor: '#d2dbcb',
+    borderColor: colors.line,
     borderRadius: 12,
     minHeight: 52,
     paddingHorizontal: 14,
     paddingVertical: 13,
     fontSize: 14,
-    color: '#17231b',
+    color: colors.ink,
   },
-  fieldHelp: { fontSize: 11, lineHeight: 17, color: '#697661' },
+  fieldHelp: { fontSize: 11, lineHeight: 17, color: colors.muted },
   passwordLabelRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     gap: 8,
   },
-  forgot: { color: '#41672e', fontSize: 11, fontWeight: '700', paddingVertical: 10 },
+  forgot: { color: colors.green, fontSize: 11, fontWeight: '700', paddingVertical: 10 },
   passwordRow: { flexDirection: 'row', alignItems: 'stretch' },
   passwordInput: {
     flex: 1,
@@ -599,39 +601,39 @@ const s = StyleSheet.create({
     minWidth: 53,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: '#f8faf5',
-    borderColor: '#d2dbcb',
+    backgroundColor: colors.field,
+    borderColor: colors.line,
     borderWidth: 1,
     borderLeftWidth: 0,
     borderTopRightRadius: 12,
     borderBottomRightRadius: 12,
   },
-  showText: { fontSize: 11, fontWeight: '700', color: '#41672e' },
+  showText: { fontSize: 11, fontWeight: '700', color: colors.green },
   primary: {
     minHeight: 53,
     borderRadius: 13,
-    backgroundColor: '#d9f36a',
+    backgroundColor: colors.lime,
     alignItems: 'center',
     justifyContent: 'center',
     marginTop: 5,
     paddingHorizontal: 14,
   },
-  primaryText: { color: '#17231b', fontWeight: '800', fontSize: 14 },
+  primaryText: { color: colors.onLime, fontWeight: '800', fontSize: 14 },
   link: {
-    color: '#41672e',
+    color: colors.green,
     fontWeight: '700',
     fontSize: 12,
     textAlign: 'center',
     paddingVertical: 10,
   },
   alert: {
-    backgroundColor: '#fff4e8',
+    backgroundColor: colors.warningBg,
     borderColor: '#efd5b4',
     borderWidth: 1,
     padding: 12,
     borderRadius: 12,
   },
-  alertText: { color: '#88461f', fontSize: 12, lineHeight: 19 },
+  alertText: { color: colors.warning, fontSize: 12, lineHeight: 19 },
   demo: {
     minHeight: 48,
     flexDirection: 'row',
@@ -639,7 +641,7 @@ const s = StyleSheet.create({
     justifyContent: 'center',
     gap: 8,
   },
-  demoText: { color: '#3d5733', fontSize: 12, fontWeight: '700' },
-  demoArrow: { color: '#3d5733', fontSize: 18 },
-  support: { color: '#74806c', fontSize: 11, textAlign: 'center', paddingVertical: 9 },
-});
+  demoText: { color: colors.muted, fontSize: 12, fontWeight: '700' },
+  demoArrow: { color: colors.muted, fontSize: 18 },
+  support: { color: colors.muted, fontSize: 11, textAlign: 'center', paddingVertical: 9 },
+}));

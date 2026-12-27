@@ -34,7 +34,7 @@ import {
 import { callService, supabase } from '../lib/supabase';
 import { useSession } from './session-provider';
 import ExerciseDetail from './exercise-detail';
-import { ui } from './ui';
+import { useTheme } from './ui';
 
 type Suggestion = { title: string; explanation: string; entries: WorkoutEntry[] };
 export default function WorkoutBuilder({
@@ -58,6 +58,7 @@ export default function WorkoutBuilder({
   onDelete: (id: string) => void;
   onUpgrade: () => void;
 }) {
+  const { ui, colors } = useTheme();
   const { session } = useSession();
   const { status: membership } = useMembership();
   const routineLimit = savedRoutineLimit(membership);
@@ -275,7 +276,7 @@ export default function WorkoutBuilder({
             workouts.map((w) => (
               <View
                 key={w.id}
-                style={{ borderTopWidth: 1, borderTopColor: '#e1e5dc', paddingTop: 12, gap: 5 }}
+                style={{ borderTopWidth: 1, borderTopColor: colors.line, paddingTop: 12, gap: 5 }}
               >
                 <Text style={[ui.body, { fontWeight: '800' }]}>
                   {w.title} {activeWorkoutId === w.id ? '· Active' : ''}
@@ -307,7 +308,7 @@ export default function WorkoutBuilder({
                     <Text style={ui.link}>Copy & edit {w.title}</Text>
                   </Pressable>
                   <Pressable accessibilityRole="button" onPress={() => onDelete(w.id)}>
-                    <Text style={[ui.link, { color: '#a33b34' }]}>Delete {w.title}</Text>
+                    <Text style={[ui.link, { color: colors.red }]}>Delete {w.title}</Text>
                   </Pressable>
                 </View>
               </View>
@@ -329,7 +330,7 @@ export default function WorkoutBuilder({
         </View>
       )}
       {section === 'coach' && (
-        <View style={[ui.card, { backgroundColor: '#edf3e2' }]}>
+        <View style={[ui.card, { backgroundColor: colors.softGreen }]}>
           <Text style={ui.eyebrow}>✦ LET YOUR COACH HELP</Text>
           <Text style={ui.body}>
             AI chooses from the exercise database using your equipment, experience, and time. Review
@@ -345,7 +346,7 @@ export default function WorkoutBuilder({
           />
           <Pressable accessibilityRole="button" disabled={busy} style={ui.button} onPress={request}>
             {busy ? (
-              <ActivityIndicator color="#d9f36a" />
+              <ActivityIndicator color={colors.lime} />
             ) : (
               <Text style={ui.buttonText}>Suggest a workout with AI</Text>
             )}
@@ -397,7 +398,7 @@ export default function WorkoutBuilder({
           {entries.map((e, index) => (
             <View
               key={e.exerciseId}
-              style={{ borderTopWidth: 1, borderTopColor: '#e1e5dc', paddingTop: 14, gap: 9 }}
+              style={{ borderTopWidth: 1, borderTopColor: colors.line, paddingTop: 14, gap: 9 }}
             >
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                 <Text style={[ui.body, { flex: 1, fontWeight: '800' }]}>
@@ -502,6 +503,7 @@ export default function WorkoutBuilder({
           <TextInput
             accessibilityLabel="Search exercises"
             style={ui.input}
+            placeholderTextColor={colors.muted}
             placeholder="Search name, muscle, or equipment…"
             value={query}
             onChangeText={setQuery}
@@ -560,13 +562,13 @@ export default function WorkoutBuilder({
               >
                 <Image
                   source={{ uri: exerciseImage(item.images[0]) }}
-                  style={{ width: 64, height: 74, borderRadius: 10, backgroundColor: '#f1f3ec' }}
+                  style={{ width: 64, height: 74, borderRadius: 10, backgroundColor: colors.softGreen }}
                   contentFit="contain"
                   cachePolicy="memory-disk"
                   accessibilityLabel={`${item.name} preview`}
                 />
                 <View style={{ flex: 1 }}>
-                  <Text style={[ui.body, { fontWeight: '800', color: '#19251c' }]}>
+                  <Text style={[ui.body, { fontWeight: '800', color: colors.ink }]}>
                     {item.name}
                   </Text>
                   <Text style={ui.caption}>

@@ -7,7 +7,7 @@ import {
 } from 'react-native-pose-detection';
 import type { FormSample, SupportedMovement } from '../lib/form-analysis';
 import { measureClip, measurePhoto, reviewJoints, REVIEW_FPS, VIDEO_LIMIT_MS } from '../lib/media-review';
-import { ui } from './ui';
+import { useTheme } from './ui';
 import type { Measurement } from '../lib/form-history';
 
 type Side = 'left' | 'right';
@@ -38,6 +38,7 @@ export default function MediaReview({ exercise, onSave, saving }: {
   onSave: (measurement: Measurement) => Promise<void>;
   saving: boolean;
 }) {
+  const { ui } = useTheme();
   const [result, setResult] = useState<Measurement>();
   const [side, setSide] = useState<Side>('left');
   const [busy, setBusy] = useState(false);

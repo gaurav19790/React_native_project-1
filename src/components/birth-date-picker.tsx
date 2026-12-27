@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
-import { ui } from './ui';
+import { useTheme, themed } from './ui';
 
 const months = [
   'January',
@@ -32,6 +32,8 @@ export default function BirthDatePicker({
   value: string;
   onChange: (value: string) => void;
 }) {
+  const { ui, colors } = useTheme();
+  const s = useStyles();
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState(new Date(2000, 0, 1));
   const [view, setView] = useState<'calendar' | 'years' | 'months'>('calendar');
@@ -67,10 +69,10 @@ export default function BirthDatePicker({
         onPress={start}
         style={[ui.input, s.field]}
       >
-        <Text style={{ color: value ? '#18231b' : '#74786f', flex: 1 }}>
+        <Text style={{ color: value ? colors.ink : colors.muted, flex: 1 }}>
           {parse(value) ? `${draftLabel(value)}` : 'Select date of birth'}
         </Text>
-        <Feather name="calendar" size={20} color="#345620" />
+        <Feather name="calendar" size={20} color={colors.green} />
       </Pressable>
       <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
         <View style={s.backdrop}>
@@ -87,7 +89,7 @@ export default function BirthDatePicker({
                 onPress={() => changeMonth(year, month - 1)}
                 style={s.arrow}
               >
-                <Feather name="chevron-left" size={22} color="#345620" />
+                <Feather name="chevron-left" size={22} color={colors.green} />
               </Pressable>
               <Pressable
                 accessibilityRole="button"
@@ -112,7 +114,7 @@ export default function BirthDatePicker({
                 onPress={() => changeMonth(year, month + 1)}
                 style={s.arrow}
               >
-                <Feather name="chevron-right" size={22} color="#345620" />
+                <Feather name="chevron-right" size={22} color={colors.green} />
               </Pressable>
             </View>
             {view === 'years' ? (
@@ -129,7 +131,7 @@ export default function BirthDatePicker({
                     style={[s.option, year === y && s.selected]}
                     onPress={() => changeMonth(y, month)}
                   >
-                    <Text>{y}</Text>
+                    <Text style={{ color: year === y ? colors.onLime : colors.ink }}>{y}</Text>
                   </Pressable>
                 ))}
               </ScrollView>
@@ -144,7 +146,7 @@ export default function BirthDatePicker({
                     style={[s.option, month === m && s.selected]}
                     onPress={() => changeMonth(year, m)}
                   >
-                    <Text>{name}</Text>
+                    <Text style={{ color: month === m ? colors.onLime : colors.ink }}>{name}</Text>
                   </Pressable>
                 ))}
               </View>
@@ -178,7 +180,7 @@ export default function BirthDatePicker({
                             disabled && { opacity: 0.3 },
                           ]}
                         >
-                          <Text>{day}</Text>
+                          <Text style={{ color: day === draft.getDate() ? colors.onLime : colors.ink }}>{day}</Text>
                         </Pressable>
                       );
                     })}
@@ -218,7 +220,7 @@ function draftLabel(value: string) {
   const [year, month, day] = value.split('-').map(Number);
   return `${day} ${months[month - 1]} ${year}`;
 }
-const s = StyleSheet.create({
+const useStyles = themed(colors => StyleSheet.create({
   field: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   backdrop: {
     flex: 1,
@@ -228,7 +230,7 @@ const s = StyleSheet.create({
     padding: 16,
   },
   dialog: {
-    backgroundColor: '#fff',
+    backgroundColor: colors.surface,
     padding: 18,
     borderRadius: 20,
     width: '100%',
@@ -245,10 +247,10 @@ const s = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: 10,
-    backgroundColor: '#f5f6f2',
+    backgroundColor: colors.paper,
   },
-  selected: { backgroundColor: '#dcf67e', borderRadius: 10 },
+  selected: { backgroundColor: colors.lime, borderRadius: 10 },
   week: { flexDirection: 'row' },
-  weekday: { width: '14.2857%', textAlign: 'center', paddingVertical: 8, color: '#74786f' },
+  weekday: { width: '14.2857%', textAlign: 'center', paddingVertical: 8, color: colors.muted },
   cell: { width: '14.2857%', height: 44, alignItems: 'center', justifyContent: 'center' },
-});
+}));

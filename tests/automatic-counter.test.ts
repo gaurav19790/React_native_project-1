@@ -16,6 +16,20 @@ test('simultaneous joint motion counts once per full cycle and stillness adds no
   feed(counter, [...cycle, ...cycle, ...Array(20).fill(170)]);
   assert.equal(counter.reps, 2);
 });
+test('a steady start is required and the counter recovers after a pause without losing completed reps', () => {
+  const counter = new AutomaticCounter();
+  const sample = (timestamp: number, angle: number) => counter.update({
+    timestamp, joints: [], recognition: joints, motionAngles: { elbow: angle, shoulder: angle },
+  });
+  assert.equal(sample(0, 170).status, 'calibrating');
+  assert.equal(sample(150, 168).status, 'calibrating');
+  assert.equal(sample(300, 169).title, 'Ready to start');
+  feed(counter, cycle, 450);
+  assert.equal(counter.reps, 1);
+  counter.resetTracking();
+  assert.equal(sample(5000, 165).status, 'calibrating');
+  assert.equal(counter.reps, 1);
+});
 test('a partial cycle cannot finish after an interruption or a hidden joint', () => {
   const counter = new AutomaticCounter();
   feed(counter, cycle.slice(0, 8));

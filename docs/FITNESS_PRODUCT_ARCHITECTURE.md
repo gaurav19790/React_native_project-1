@@ -142,6 +142,14 @@ Current session records use a stable ID, local date, start time, optional finish
 
 ## Current release findings
 
+### Workout and camera update
+
+The workout screen now offers temporary exercise swaps by equipment, experience and muscle group. The change lasts until the app closes. Barbell sets include a kg/lb calculator that uses the available plate sizes, assumes enough matching pairs and rounds down to an achievable load.
+
+The automatic counter waits for a steady starting position and shows when to return. Form Studio can save a photo angle or a video rep estimate with tracking coverage. Comparisons use the same exercise, side and medium. Only measurements sync. Actual movement accuracy still needs device testing.
+
+### Earlier release checks
+
 The workout diary, notes, warm-ups, kg/lb, previous performance, local practice history and three-movement media review are in source commit a406836. Its 100 unit tests, both GitHub quality checks and unsigned Android compilation passed. Physical exercise accuracy remains unverified. Latest navigation edits are newer source changes and require their own checked build.
 
 Direct Play Console inspection showed production code 10 targets API 36. Open-testing code 4 targets API 31 and remains active. Address the older track and recheck Policy status. Code 11 compiled successfully from the earlier commit. Local signing failed because the original backup path was missing and the alternate keystore rejected the stored credentials. The new features require a fresh release build.

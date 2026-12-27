@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import {
   addFormHistory,
   compareFormHistory,
+  compareMeasurements,
+  measurementRecord,
   frameCoverage,
   restoreFormHistory,
   type FormHistoryRecord,
@@ -22,6 +24,20 @@ const record = (id = 'one'): FormHistoryRecord => ({
   clearFrames: 15,
   durationSeconds: 12,
   formScore: null,
+});
+test('photo and clip summaries survive a round trip without saving media or mixing incompatible measurements', () => {
+  const photo = { kind: 'photo' as const, side: 'left' as const, angle: 90 };
+  const clip = { kind: 'video' as const, side: 'left' as const, reps: 4, clear: 38, expected: 40, seconds: 5 };
+  const rows = restoreFormHistory([
+    { ...measurementRecord('photo', 'Pushups', photo), uri: 'file:///private.jpg' },
+    measurementRecord('clip', 'Pushups', clip),
+  ]);
+  assert.equal(rows.length, 2);
+  assert.equal(JSON.stringify(rows).includes('private.jpg'), false);
+  assert.deepEqual(compareMeasurements(photo, { ...photo, angle: 100 }), { delta: 10, unit: '°' });
+  assert.equal(compareMeasurements(photo, clip), null);
+  assert.equal(compareMeasurements(photo, { ...photo, side: 'right' }), null);
+  assert.throws(() => measurementRecord('bad', 'Pushups', { ...clip, clear: 41 }));
 });
 test('history restores valid records without inventing AI scores and rejects impossible metrics', () => {
   const rows = restoreFormHistory([

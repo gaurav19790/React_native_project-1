@@ -37,7 +37,7 @@ import MembershipOffer from '../components/membership-offer';
 import NewAccountImport from '../components/new-account-import';
 import { CatalogExercise, EXERCISE_MAP, prescriptionLabel, workoutAmount } from '../lib/exercises';
 import { useFitnessData } from '../lib/fitness-context';
-import { buildPlan, type Exercise } from '../lib/planner';
+import { buildPlan, exerciseAlternatives, type Exercise } from '../lib/planner';
 import WorkingSetLog from '../components/working-set-log';
 import WorkoutDiary from '../components/workout-diary';
 import { saveDiaryChange } from '../lib/diary-save';
@@ -238,6 +238,8 @@ function FitnessApp({ userId }: { userId?: string }) {
   const [exerciseDetail, setExerciseDetail] = useState<CatalogExercise | null>(null);
   const [counterExercise, setCounterExercise] = useState(false);
   const [loggingExercise, setLoggingExercise] = useState<Exercise | null>(null);
+  const [swaps, setSwaps] = useState<Record<string, CatalogExercise>>({});
+  const [swapIndex, setSwapIndex] = useState<number | null>(null);
   const [diaryOpen, setDiaryOpen] = useState(false);
   const [trainingTipsOpen, setTrainingTipsOpen] = useState(false);
   const [profileSection, setProfileSection] = useState<ProfileSection>('details');
@@ -366,7 +368,7 @@ function FitnessApp({ userId }: { userId?: string }) {
   const activeWorkout = state.savedWorkouts.find((w) => w.id === state.activeWorkoutId);
   const usingCustom = activeWorkout && (selectedDay === null || selectedDay === -2);
   const workoutKey = usingCustom ? `custom:${activeWorkout.id}` : String(activeDayIndex);
-  const currentDay = usingCustom
+  const baseDay = usingCustom
     ? {
         day: 'My workout',
         focus: activeWorkout.title,
@@ -379,6 +381,16 @@ function FitnessApp({ userId }: { userId?: string }) {
         })),
       }
     : plan.workout.split[activeDayIndex];
+  const swapKey = (exercise: Exercise) => `${today}:${workoutKey}:${exercise.exerciseId}`;
+  const currentDay = {
+    ...baseDay,
+    exercises: baseDay.exercises.map((exercise): Exercise => {
+      const replacement = swaps[swapKey(exercise)];
+      return replacement ? { ...exercise, name: replacement.name, exerciseId: replacement.id } : exercise;
+    }),
+  };
+  const swapOriginal = swapIndex === null ? undefined : baseDay.exercises[swapIndex];
+  const alternatives = swapOriginal ? exerciseAlternatives(swapOriginal, currentDay.exercises, profile) : [];
   const doneCount = currentDay.exercises.filter((exercise, index) =>
     state.completedExercises.includes(`${today}:${workoutKey}:${index}:${exercise.name}`),
   ).length;
@@ -799,6 +811,7 @@ function FitnessApp({ userId }: { userId?: string }) {
                   style={{ flexDirection: 'column', gap: 8, paddingHorizontal: 18, paddingBottom: 14 }}
                 >
                   {exercise.exerciseId && (
+                    <View style={{ flexDirection: 'row', gap: 8 }}>
                     <Pressable
                       accessibilityRole="button"
                       accessibilityLabel={`Learn ${exercise.name}`}
@@ -806,6 +819,7 @@ function FitnessApp({ userId }: { userId?: string }) {
                         setExerciseDetail(EXERCISE_MAP.get(exercise.exerciseId!) ?? null)
                       }
                       style={{
+                        flex: 1,
                         paddingVertical: 10,
                         paddingHorizontal: 14,
                         minHeight: 44,
@@ -815,6 +829,14 @@ function FitnessApp({ userId }: { userId?: string }) {
                     >
                       <Text style={styles.textLink}>Guide & photos</Text>
                     </Pressable>
+                    {day.focus !== 'Active recovery' && !checked && !/sec|hold|min/i.test(exercise.reps) && (
+                      <Pressable accessibilityRole="button" accessibilityLabel={`Swap ${exercise.name}`}
+                        style={{ minHeight: 44, paddingHorizontal: 18, justifyContent: 'center', backgroundColor: '#edf2e4', borderRadius: 12 }}
+                        onPress={() => setSwapIndex(index)}>
+                        <Text style={styles.textLink}>Swap</Text>
+                      </Pressable>
+                    )}
+                    </View>
                   )}
                   {day.focus !== 'Active recovery' && (
                     <Pressable
@@ -1540,6 +1562,7 @@ function FitnessApp({ userId }: { userId?: string }) {
           !offerOpen &&
           !exerciseDetail &&
           !loggingExercise &&
+          swapIndex === null &&
           !diaryOpen &&
           !counterExercise &&
           !foodEntryOpen &&
@@ -1588,6 +1611,34 @@ function FitnessApp({ userId }: { userId?: string }) {
         onSave={saveCounter}
       />}
       <ExerciseDetail exercise={exerciseDetail} onClose={() => setExerciseDetail(null)} />
+      {swapOriginal && <Modal visible animationType="slide" onRequestClose={() => setSwapIndex(null)}>
+        <SafeAreaView style={styles.screen}>
+          <ScrollView contentContainerStyle={{ padding: 22, gap: 12 }}>
+            <Button label="Back to workout" secondary onPress={() => setSwapIndex(null)} />
+            <Text style={styles.sectionTitle}>Swap {swapOriginal.name}</Text>
+            <Text style={styles.cardHint}>Choose a similar movement for this workout. Your saved routine stays the same. The swap resets when you close the app.</Text>
+            {swaps[swapKey(swapOriginal)] && <Button label="Restore original exercise" onPress={() => {
+              const next = { ...swaps };
+              delete next[swapKey(swapOriginal)];
+              setSwaps(next);
+              setSwapIndex(null);
+            }} />}
+            {alternatives.map(item => (
+              <Pressable key={item.id} accessibilityRole="button" onPress={() => {
+                setSwaps({ ...swaps, [swapKey(swapOriginal)]: item });
+                setSwapIndex(null);
+              }}>
+                <Card>
+                  <Text style={styles.cardTitle}>{item.name}</Text>
+                  <Text style={styles.cardHint}>{item.equipment ?? 'Bodyweight'} · {item.primaryMuscles.join(', ')}</Text>
+                </Card>
+              </Pressable>
+            ))}
+            {!alternatives.length &&
+              <Text style={styles.cardHint}>No similar exercises match your equipment and experience.</Text>}
+          </ScrollView>
+        </SafeAreaView>
+      </Modal>}
       {diaryOpen && !loggingExercise && (
         <WorkoutDiary today={today} logs={state.trainingLogs}
           sessions={state.workoutSessions} onChange={update => saveDiaryChange(persistState, update)}
@@ -1657,6 +1708,7 @@ function FitnessApp({ userId }: { userId?: string }) {
             !offerOpen &&
             !exerciseDetail &&
             !loggingExercise &&
+            swapIndex === null &&
             !diaryOpen &&
             !counterExercise &&
             !foodEntryOpen &&

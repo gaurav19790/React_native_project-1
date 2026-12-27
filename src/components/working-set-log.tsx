@@ -13,6 +13,8 @@ import {
 } from '../lib/training-log';
 import { ui } from './ui';
 import RestTimer from './rest-timer';
+import PlateCalculator from './plate-calculator';
+import { EXERCISE_MAP } from '../lib/exercises';
 import { nextRepTarget, progressionHint, type WorkoutSession } from '../lib/workout-session';
 import { trainingKey } from '../lib/training-log';
 
@@ -83,9 +85,12 @@ export default function WorkingSetLog({ exercise, logs, sessions, onSave, onDele
   const [confirm, setConfirm] = useState<'discard' | 'delete' | 'replace' | null>(null);
   const [dirty, setDirty] = useState(false);
   const [tips, setTips] = useState(false);
+  const [plateRow, setPlateRow] = useState<number | null>(null);
+  const barbell = EXERCISE_MAP.get(exerciseId)?.equipment === 'barbell';
   const saveLock = useRef(false);
   const best = exerciseBests(history, exerciseId, mode);
   const changeRows = (next: Row[]) => {
+    setPlateRow(null);
     setDirty(true);
     setRows(next);
     setError('');
@@ -104,6 +109,7 @@ export default function WorkingSetLog({ exercise, logs, sessions, onSave, onDele
       ...row, weight: String(displayLoad(load(row), next)), originalKg: load(row),
     } : row));
     setUnit(next);
+    setPlateRow(null);
     setError('');
   };
   const close = () => {
@@ -242,6 +248,14 @@ export default function WorkingSetLog({ exercise, logs, sessions, onSave, onDele
                       value={row.rir} editable={!saving} placeholder="—" placeholderTextColor="#53624e" onChangeText={rir => update(index, { rir })} />
                   </View>}
                 </View>
+                {barbell && <Pressable accessibilityRole="button" disabled={saving}
+                  accessibilityLabel={`Plate calculator for set ${index + 1}`}
+                  accessibilityState={{ expanded: plateRow === index }}
+                  onPress={() => setPlateRow(plateRow === index ? null : index)}>
+                  <Text style={ui.link}>{plateRow === index ? 'Hide plates' : 'Calculate plates'}</Text>
+                </Pressable>}
+                {plateRow === index && <PlateCalculator unit={unit} weight={row.weight}
+                  onApply={weight => update(index, { weight, originalKg: undefined })} />}
                 {index > 0 && !hasInput(row) && !!rows[index - 1].amount && (
                   <Pressable accessibilityRole="button" disabled={saving} onPress={() => update(index, { ...rows[index - 1], completedAt: undefined, kind: row.kind, rir: '' })}>
                     <Text style={ui.link}>Repeat set {index}</Text>

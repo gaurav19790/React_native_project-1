@@ -59,6 +59,19 @@ test('the workout plan starts in the first screen and long guidance opens on dem
   await expectPlanInFirstScreen(page);
 });
 
+test('a temporary swap opens the correct exercise log and can be undone', async ({ page }) => {
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  await button('Swap Dumbbell Squat').click();
+  await page.getByRole('button', { name: /^Bodyweight Squat / }).click();
+  await button('Log sets for Bodyweight Squat').click();
+  await expect(page.getByLabel('Set 1 reps', { exact: true })).toBeVisible();
+  await button('Close set log').click();
+  await button('Swap Bodyweight Squat').click();
+  await button('Restore original exercise').click();
+  await expect(button('Log sets for Dumbbell Squat')).toBeVisible();
+  await expect(button('Log sets for Bodyweight Squat')).toHaveCount(0);
+});
+
 test('camera exercise dropdown filters and closes without showing a row of exercise chips', async ({
   page,
 }, info) => {

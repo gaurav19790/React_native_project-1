@@ -9,6 +9,9 @@ import { FORM_GUIDES, FORM_GUIDE_MAP, formReferences, type FormGuide } from '../
 import {
   addFormHistory,
   compareFormHistory,
+  compareMeasurements,
+  measurementRecord,
+  type Measurement,
   frameCoverage,
   FORM_HISTORY_LIMIT,
   type FormHistoryRecord,
@@ -75,6 +78,9 @@ export default function FormStudio() {
     comparison.length === 2 && comparison[0].exerciseId === comparison[1].exerciseId
       ? compareFormHistory(comparison[0], comparison[1])
       : null;
+  const first = comparison[0]?.measurement;
+  const second = comparison[1]?.measurement;
+  const measurementChange = first && second ? compareMeasurements(first, second) : null;
   const closeGuide = () => {
     if (!saveLock.current) {
       setGuide(null);
@@ -128,6 +134,25 @@ export default function FormStudio() {
     } catch (error) {
       setMessage(error instanceof DiaryUnavailableError ? error.message :
         'Could not save to device. Keep this screen open and retry.');
+    } finally {
+      saveLock.current = false;
+      setSaving(false);
+    }
+  };
+  const saveMeasurement = async (measurement: Measurement) => {
+    if (!guide || saveLock.current) return;
+    saveLock.current = true;
+    setSaving(true);
+    try {
+      const record = measurementRecord(randomUUID(), guide.id, measurement);
+      await saveDiaryChange(save, current => ({
+        ...current, formHistory: addFormHistory(current.formHistory, record),
+      }));
+      setGuide(null);
+      setTab('History');
+      setMessage('Measurement saved. Your media stays on this device.');
+    } catch {
+      setMessage('Could not save the measurement. Try again.');
     } finally {
       saveLock.current = false;
       setSaving(false);
@@ -307,7 +332,15 @@ export default function FormStudio() {
                 Choose two sessions of the same exercise.
               </Text>
             )}
-            {result && (
+            {result && (first || second) && (
+              <View style={ui.card}>
+                <Text style={ui.title}>Measurement comparison</Text>
+                <Text style={ui.body}>{measurementChange
+                  ? `Change · ${signed(measurementChange.delta)}${measurementChange.unit}`
+                  : 'Choose two photos or two videos of the same side.'}</Text>
+              </View>
+            )}
+            {result && !first && !second && (
               <View style={ui.card}>
                 <Text style={ui.title}>Session comparison</Text>
                 <Text style={ui.body}>
@@ -338,6 +371,11 @@ export default function FormStudio() {
                   {new Date(r.createdAt).toLocaleString()} ·{' '}
                   {r.source === 'manual' ? 'Manual practice' : 'On-device session'}
                 </Text>
+                {r.measurement ? <Text style={ui.body}>
+                  {r.measurement.kind === 'photo'
+                    ? `Photo · ${r.measurement.side} side · ${r.measurement.angle}°`
+                    : `Video · ${r.measurement.side} side · ${r.measurement.reps} estimated reps · ${r.measurement.seconds} sec · ${r.measurement.clear}/${r.measurement.expected} clear samples`}
+                </Text> : <>
                 <Text style={ui.body}>
                   {r.reviewedReps} reviewed reps · {r.durationSeconds} seconds
                 </Text>
@@ -346,6 +384,7 @@ export default function FormStudio() {
                     ? `Camera estimate: ${r.trackedReps} · received-frame coverage: ${frameCoverage(r)}%`
                     : 'No camera count or tracking metric recorded.'}
                 </Text>
+                </>}
                 {r.independentlyCounted && (
                   <Text style={ui.caption}>Independent count confirmed by you.</Text>
                 )}
@@ -482,7 +521,7 @@ export default function FormStudio() {
                 {message}
               </Text>
             )}
-            {guide?.live && <MediaReview key={guide.id} exercise={guide.live} />}
+            {guide?.live && <MediaReview key={guide.id} exercise={guide.live} onSave={saveMeasurement} saving={saving} />}
           </ScrollView>
         </SafeAreaView>
       </Modal>

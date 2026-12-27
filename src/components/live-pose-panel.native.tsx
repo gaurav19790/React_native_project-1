@@ -171,7 +171,7 @@ export default function LivePosePanel({
               >
                 {counter}
               </Text>
-              <Text style={{ color: '#fff', fontSize: 12 }}>TRACKED REPS</Text>
+                <Text style={{ color: '#fff', fontSize: 12 }}>ESTIMATED REPS</Text>
             </View>
           )}
         </View>

@@ -8,6 +8,12 @@ test('onboarding validates, resumes, personalizes and persists tracking', async 
   page,
 }, testInfo) => {
   const errors: string[] = [];
+  // Exercise the remote image URL and decoder without depending on the public CDN in CI.
+  await page.route('**/exercises/Pushups/*.jpg', route => {
+    const photo = new URL(route.request().url()).pathname.split('/').pop();
+    if (photo !== '0.jpg' && photo !== '1.jpg') return route.abort();
+    return route.fulfill({ path: `tests/fixtures/pushups/${photo}`, contentType: 'image/jpeg' });
+  });
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto('/');
   await expect(page.getByText('Know your next move.', { exact: true })).toBeVisible();
@@ -72,6 +78,7 @@ test('onboarding validates, resumes, personalizes and persists tracking', async 
   await page.getByRole('textbox', { name: 'Meal calories', exact: true }).fill('450');
   await page.getByRole('textbox', { name: 'Meal protein', exact: true }).fill('25');
   await page.getByRole('button', { name: 'Log meal', exact: true }).click();
+  await expect(page.getByRole('textbox', { name: 'Meal name', exact: true })).toBeHidden();
   await expect(page.getByRole('button', { name: 'Remove Homemade lunch' })).toBeVisible();
   await page.getByRole('button', { name: 'Remove Homemade lunch' }).click();
   await expect(page.getByRole('button', { name: 'Remove Homemade lunch' })).toHaveCount(0);

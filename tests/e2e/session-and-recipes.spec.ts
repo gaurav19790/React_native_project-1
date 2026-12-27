@@ -52,6 +52,23 @@ test('two sessions keep distinct sets and feedback, and previous values can be r
   await expect(page.getByText('1. Bodyweight / unloaded × 10 reps')).toBeVisible();
 });
 
+test('a plate calculation fills only the selected barbell set', async ({ page }) => {
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  await page.getByRole('tab', { name: 'Workout' }).click();
+  await button('Open workout diary').click();
+  await button('+ Log an exercise today').click();
+  await page.getByLabel('Find exercise to log').fill('Barbell Squat');
+  await button('Log today: Barbell Squat').click();
+  await button('Plate calculator for set 1').click();
+  await page.getByLabel('Total barbell weight').fill('60');
+  await expect(page.getByText('1 × 20 kg')).toBeVisible();
+  await button('Use 60 kg for this set').click();
+  await expect(page.getByLabel('Set 1 weight kg')).toHaveValue('60');
+  await page.getByLabel('Set 1 reps', { exact: true }).fill('5');
+  await button('Save working sets').click();
+  await expect(page.getByText('1. 60 kg × 5 reps')).toBeVisible();
+});
+
 test('saved recipes use per-portion values without changing original meal entries', async ({ page }) => {
   const button = (name: string) => page.getByRole('button', { name, exact: true });
   await page.getByRole('tab', { name: 'Food' }).click();
@@ -74,4 +91,40 @@ test('saved recipes use per-portion values without changing original meal entrie
   await page.getByLabel('Number of portions').fill('0.5');
   await button('Log meal').click();
   await expect(page.getByText('Rice bowl · 75 kcal', { exact: true })).toBeVisible();
+});
+
+test('a target from two comparable sessions is editable and does not save until confirmed', async ({ page }) => {
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  await page.evaluate(() => {
+    const key = 'fitform:mvp-state:v1';
+    const data = JSON.parse(localStorage.getItem(key)!);
+    data.workoutSessions = ['18', '19'].map((day, index) => ({
+      id: `00000000-0000-4000-8000-00000000000${index}`,
+      date: `2026-11-${day}`, startedAt: `2026-11-${day}T10:00:00Z`,
+      finishedAt: `2026-11-${day}T11:00:00Z`, effort: 'Easy',
+    }));
+    data.trainingLogs = data.workoutSessions.map((session: { id: string; date: string; finishedAt: string }) => ({
+      exerciseId: 'Pushups', exerciseName: 'Pushups', workoutSessionId: session.id,
+      date: session.date, mode: 'reps', updatedAt: session.finishedAt,
+      sets: [{ amount: 8, weightKg: 5, rir: 3 }],
+    }));
+    localStorage.setItem(key, JSON.stringify(data));
+  });
+  await page.reload();
+  await page.getByRole('button', { name: 'Explore local demo' }).click();
+  await page.getByRole('tab', { name: 'Workout' }).click();
+  await button('Open workout diary').click();
+  await button('+ Log an exercise today').click();
+  await page.getByLabel('Find exercise to log').fill('Pushups');
+  await button('Log today: Pushups').click();
+  await page.getByRole('button', { name: /Try 9 reps at 5 kg/ }).click();
+  const reps = page.getByLabel('Set 1 reps', { exact: true });
+  await expect(reps).toHaveValue('9');
+  await expect(page.getByLabel('Set 1 weight kg')).toHaveValue('5');
+  await reps.fill('7');
+  await button('Close set log').click();
+  await button('Discard changes').click();
+  const logs = await page.evaluate(() => JSON.parse(localStorage.getItem('fitform:mvp-state:v1')!).trainingLogs);
+  expect(logs).toHaveLength(2);
+  expect(logs.every((log: { sets: { amount: number }[] }) => log.sets[0].amount === 8)).toBe(true);
 });

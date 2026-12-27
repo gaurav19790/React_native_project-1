@@ -8,6 +8,7 @@ import {
 import type { FormSample, SupportedMovement } from '../lib/form-analysis';
 import { measureClip, measurePhoto, reviewJoints, REVIEW_FPS, VIDEO_LIMIT_MS } from '../lib/media-review';
 import { ui } from './ui';
+import type { Measurement } from '../lib/form-history';
 
 type Side = 'left' | 'right';
 
@@ -32,7 +33,12 @@ function clearPickerCopy(uri: string) {
   } catch { /* Temporary cache also expires under OS management. */ }
 }
 
-export default function MediaReview({ exercise }: { exercise: SupportedMovement }) {
+export default function MediaReview({ exercise, onSave, saving }: {
+  exercise: SupportedMovement;
+  onSave: (measurement: Measurement) => Promise<void>;
+  saving: boolean;
+}) {
+  const [result, setResult] = useState<Measurement>();
   const [side, setSide] = useState<Side>('left');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
@@ -55,6 +61,7 @@ export default function MediaReview({ exercise }: { exercise: SupportedMovement 
     active.current = request;
     const current = () => active.current === request;
     setBusy(true);
+    setResult(undefined);
     setMessage('Choose a file from your library.');
     let uri = '';
     try {
@@ -81,6 +88,7 @@ export default function MediaReview({ exercise }: { exercise: SupportedMovement 
         }
         const { visible, angle } = measurePhoto(exercise, toSample(frames[0], exercise, side));
         const label = exercise === 'Squat' ? 'knee' : 'elbow';
+        if (angle !== null) setResult({ kind: 'photo', side, angle });
         setMessage(`Visible on the ${side} side · ${visible.join(', ') || 'none'}. ` +
           (angle === null ? 'Use a clearer side view to measure the angle.'
             : `Estimated ${label} angle · ${angle}°. A photo shows one position only.`));
@@ -101,6 +109,10 @@ export default function MediaReview({ exercise }: { exercise: SupportedMovement 
       const frames = await request.task.frames;
       if (!current()) return;
       const result = measureClip(exercise, frames.map(f => toSample(f, exercise, side)), duration);
+      if (result.reps !== null && result.expected <= 240) setResult({
+        kind: 'video', side, reps: result.reps, seconds: Math.ceil(duration / 1000),
+        clear: result.clear, expected: result.expected,
+      });
       const coverage = `${result.clear} of about ${result.expected} samples clear.`;
       setMessage(result.reps === null ? `${coverage} Tracking was too brief. Try a clearer side view.`
         : `${exercise} · ${side} side · ${result.reps} estimated reps. ${coverage} Missed positions can change the count.`);
@@ -120,13 +132,13 @@ export default function MediaReview({ exercise }: { exercise: SupportedMovement 
       <Text style={ui.eyebrow}>ON-DEVICE REVIEW · BETA</Text>
       <Text style={ui.body}>
         Choose the side facing the camera. Use a side view of one person. Files stay on your device.
-        Results are temporary and do not assess safety or technique.
+        Save measurements to compare later. Only the numbers sync to your account.
       </Text>
       <View style={ui.row}>
         {(['left', 'right'] as const).map(value => (
           <Pressable key={value} accessibilityRole="radio" accessibilityState={{ checked: side === value }}
-            disabled={busy} style={[ui.chip, side === value && ui.chipActive]}
-            onPress={() => { setMessage(''); setSide(value); }}>
+            disabled={busy || saving} style={[ui.chip, side === value && ui.chipActive]}
+            onPress={() => { setMessage(''); setResult(undefined); setSide(value); }}>
             <Text style={[ui.chipText, side === value && ui.chipTextActive]}>
               {value === 'left' ? 'Left side' : 'Right side'}
             </Text>
@@ -140,15 +152,19 @@ export default function MediaReview({ exercise }: { exercise: SupportedMovement 
         </Pressable>
       ) : (
         <>
-          <Pressable accessibilityRole="button" style={ui.secondary} onPress={() => void review(false)}>
+          <Pressable accessibilityRole="button" disabled={saving} style={ui.secondary} onPress={() => void review(false)}>
             <Text style={ui.secondaryText}>Measure a photo</Text>
           </Pressable>
-          <Pressable accessibilityRole="button" style={ui.secondary} onPress={() => void review(true)}>
+          <Pressable accessibilityRole="button" disabled={saving} style={ui.secondary} onPress={() => void review(true)}>
             <Text style={ui.secondaryText}>Count video reps · 1–30 sec</Text>
           </Pressable>
         </>
       )}
       {!!message && <Text accessibilityLiveRegion="polite" style={ui.body}>{message}</Text>}
+      {result && <Pressable accessibilityRole="button" disabled={saving} style={ui.button}
+        onPress={() => void onSave(result)}>
+        <Text style={ui.buttonText}>{saving ? 'Saving…' : 'Save measurement'}</Text>
+      </Pressable>}
     </View>
   );
 }

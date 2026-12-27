@@ -143,7 +143,7 @@ export default function RepCounter({
           {!discard && (
             <>
               {automatic && !review && <Text style={ui.body}>
-                Start the camera and repeat one movement. Review the count and choose your exercise afterward.
+                Hold your starting position until Ready to start appears. Review the count and exercise afterward.
               </Text>}
               {!automatic && <ExercisePicker
                 value={exercise}
@@ -243,8 +243,12 @@ export default function RepCounter({
               {!review && (
                 <>
                   <View style={{ gap: 5 }}>
-                    <Text style={[ui.body, { fontWeight: '800' }]}>{pose.feedback.title}</Text>
-                    <Text style={ui.caption}>{pose.feedback.adjustment}</Text>
+                    <Text accessibilityLiveRegion="polite" style={[ui.body, { fontWeight: '800' }]}>{pose.feedback.title}</Text>
+                    {automatic && pose.active && pose.suggestion() && <Text style={ui.caption}>
+                      Possible exercise · {pose.suggestion()}
+                    </Text>}
+                    <Text style={ui.caption}>{automatic && !pose.active
+                      ? 'Start the camera when you are ready.' : pose.feedback.adjustment}</Text>
                     {pose.feedback.positives.map((text) => (
                       <Text key={text} style={ui.body}>
                         ✓ {text}

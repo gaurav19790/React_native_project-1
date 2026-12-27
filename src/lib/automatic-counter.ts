@@ -8,7 +8,7 @@ function visible(p: Point) {
   return p.visibility >= 0.7 && p.x > 0.02 && p.x < 0.98 && p.y > 0.02 && p.y < 0.98;
 }
 
-type Cycle = { origin: number; started: number; peak: number; direction: number; samples: number[] };
+type Cycle = { origin: number; started: number; peak: number; direction: number; samples: number[]; ready: boolean };
 export class AutomaticCounter {
   reps = 0;
   suggestion: SupportedMovement | null = null;
@@ -48,6 +48,8 @@ export class AutomaticCounter {
     const detected = this.recognizer.update(frame);
     if (!this.reps) this.suggestion = detected ?? this.suggestion;
     let tracked = false;
+    let ready = false;
+    let moving = false;
     let completed: Channel | undefined;
     let largest = 0;
     for (const key of channels) {
@@ -60,12 +62,18 @@ export class AutomaticCounter {
       tracked = true;
       const cycle = this.partial.get(key);
       if (!cycle) {
-        this.partial.set(key, { origin: angle, started: time, peak: 0, direction: 0, samples: [angle] });
+        this.partial.set(key, { origin: angle, started: time, peak: 0, direction: 0, samples: [angle], ready: false });
         continue;
       }
       cycle.samples = [...cycle.samples.slice(-2), angle];
       if (cycle.samples.length < 3) continue;
       const mean = cycle.samples.reduce((sum, value) => sum + value, 0) / 3;
+      if (!cycle.ready) {
+        if (Math.max(...cycle.samples) - Math.min(...cycle.samples) > 10) continue;
+        cycle.origin = mean;
+        cycle.ready = true;
+      }
+      ready = true;
       const delta = mean - cycle.origin;
       if (!cycle.direction) {
         if (Math.abs(delta) >= 12) {
@@ -75,6 +83,7 @@ export class AutomaticCounter {
         continue;
       }
       const distance = delta * cycle.direction;
+      moving = true;
       cycle.peak = Math.max(cycle.peak, distance);
       if (time - cycle.started > 12000 || distance < -15) {
         this.partial.delete(key);
@@ -98,6 +107,8 @@ export class AutomaticCounter {
       this.resetTracking();
       return feedback('untracked', 'Show the moving joints to the camera');
     }
-    return feedback('tracking', this.locked ? 'Tracking your movement' : 'Start from a steady position');
+    if (!ready) return feedback('calibrating', 'Hold still briefly');
+    if (moving) return feedback('tracking', 'Return to your starting position');
+    return feedback('tracking', this.locked ? 'Ready for the next rep' : 'Ready to start');
   }
 }

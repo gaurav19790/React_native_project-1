@@ -1,6 +1,6 @@
 import source from '../data/fitness-plans.json';
 import { UserProfile } from '../data/default-profile';
-import { EXERCISE_MAP } from './exercises';
+import { EXERCISE_MAP, EXERCISES } from './exercises';
 import { goalLabel } from './fitness-goals';
 
 export type Exercise = {
@@ -48,6 +48,18 @@ function available(id: string, p: UserProfile) {
     )[equipment] ?? equipment,
   );
 }
+export function exerciseAlternatives(exercise: Exercise, plan: Exercise[], profile: UserProfile) {
+  const original = EXERCISE_MAP.get(exercise.exerciseId ?? '');
+  if (!original || /sec|hold|min/i.test(exercise.reps)) return [];
+  const used = new Set(plan.map(item => item.exerciseId));
+  return EXERCISES.filter(item =>
+    !used.has(item.id) && item.category === original.category &&
+    item.force === original.force && item.mechanic === original.mechanic &&
+    item.primaryMuscles.some(muscle => original.primaryMuscles.includes(muscle)) &&
+    !/plank|hold|wall sit/i.test(item.name) && available(item.id, profile)
+  ).slice(0, 12);
+}
+
 function strengthMovements(p: UserProfile, kind: 'full' | 'upper' | 'legs', variant: number) {
   const core = variant % 2 ? ['Plank', 'Dead_Bug'] : ['Dead_Bug', 'Plank'];
   const slots =

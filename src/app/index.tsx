@@ -552,6 +552,10 @@ function FitnessApp({ userId }: { userId?: string }) {
           </Text>
         </View>
       </Card>
+      <MusclePicker onSelect={muscle => {
+        setMuscleFocus(muscle);
+        setBuilderOpen(true);
+      }} />
       <View style={styles.sectionHeading}>
         <Text style={styles.sectionTitle}>Your plan today</Text>
         <Pressable onPress={() => setTab('Profile')}>
@@ -602,10 +606,6 @@ function FitnessApp({ userId }: { userId?: string }) {
         </View>
         <Text style={styles.arrow}>›</Text>
       </Pressable>
-      <MusclePicker onSelect={muscle => {
-        setMuscleFocus(muscle);
-        setBuilderOpen(true);
-      }} />
       <View style={styles.sectionHeading}>
         <Text style={styles.sectionTitle}>Meals today</Text>
         <Pressable onPress={() => setTab('Food')}>
@@ -1802,7 +1802,7 @@ const useStyles = themed(COLORS => StyleSheet.create({
     padding: 17,
     marginBottom: 12,
   },
-  heroCard: { backgroundColor: COLORS.hero, borderColor: COLORS.hero, padding: 20, marginBottom: 26 },
+  heroCard: { backgroundColor: COLORS.hero, borderColor: COLORS.hero, padding: 20, marginBottom: 0 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   heroEyebrow: { fontSize: 10, fontWeight: '800', letterSpacing: 1.1, color: COLORS.heroMuted },

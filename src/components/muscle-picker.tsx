@@ -25,57 +25,51 @@ const regions = {
 
 export default function MusclePicker({ onSelect }: { onSelect: (muscle: string) => void }) {
   const { colors, ui } = useTheme();
-  const [expanded, setExpanded] = useState(false);
   const [side, setSide] = useState<keyof typeof regions>('Front');
   const [width, setWidth] = useState(0);
   const scale = width / 640;
   const offset = side === 'Front' ? 114 : 782;
   return (
     <View style={[ui.card, { padding: 14, marginTop: 12 }]}>
-      <Pressable accessibilityRole="button" accessibilityLabel="Choose a muscle"
-        accessibilityState={{ expanded }} onPress={() => setExpanded(!expanded)}
-        style={{ flexDirection: 'row', alignItems: 'center', minHeight: 48, gap: 12 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 48, gap: 12 }}>
         <Feather name="target" size={22} color={colors.green} />
         <View style={{ flex: 1 }}>
           <Text style={[ui.body, { color: colors.ink, fontSize: 16, fontWeight: '800' }]}>Choose a muscle</Text>
-          <Text style={ui.caption}>Tap the avatar to build a workout</Text>
+          <Text style={ui.caption}>Tap a muscle to see exercises</Text>
         </View>
-        <Feather name={expanded ? 'chevron-up' : 'chevron-down'} color={colors.green} size={20} />
-      </Pressable>
-      {expanded && <>
-        <View style={[ui.row, { justifyContent: 'center' }]}>
-          {(['Front', 'Back'] as const).map(view => (
-            <Pressable key={view} accessibilityRole="button" accessibilityState={{ selected: view === side }}
-              aria-pressed={view === side} style={[ui.chip, view === side && ui.chipActive]} onPress={() => setSide(view)}>
-              <Text style={[ui.chipText, view === side && ui.chipTextActive]}>{view}</Text>
-            </Pressable>
-          ))}
-        </View>
-        <View onLayout={event => setWidth(event.nativeEvent.layout.width)}
-          style={{ width: '100%', maxWidth: 280, alignSelf: 'center', aspectRatio: 640 / 1024, overflow: 'hidden' }}>
-          <Image source={require('../../assets/muscle-guide.png')} accessible={false}
-            style={{ position: 'absolute', width: 1536 * scale, height: 1024 * scale, left: -offset * scale }} />
-          {width > 0 && regions[side].map(([muscle, x, y]) => (
-            <Pressable key={x + '-' + y} accessibilityRole="button"
-              accessibilityLabel={`Avatar ${muscle}${x === offset + 320 ? '' : x < offset + 320 ? ', left side of screen' : ', right side of screen'}`}
-              onPress={() => onSelect(muscle)} style={({ pressed }) => ({
-                position: 'absolute', left: (x - offset) * scale - 20, top: y * scale - 20,
-                width: 40, height: 40, alignItems: 'center', justifyContent: 'center',
-                borderRadius: 20, backgroundColor: pressed ? colors.lime : 'transparent',
-              })}>
-              <View style={{ width: 14, height: 14, borderRadius: 7, backgroundColor: colors.lime,
-                borderColor: colors.onLime, borderWidth: 2 }} />
-            </Pressable>
-          ))}
-        </View>
-        <View style={[ui.row, { justifyContent: 'center' }]}>
-          {[...new Set(regions[side].map(([muscle]) => muscle))].map(muscle => (
-            <Pressable key={muscle} accessibilityRole="button" onPress={() => onSelect(muscle)} style={ui.chip}>
-              <Text style={[ui.chipText, { textTransform: 'capitalize' }]}>{muscle}</Text>
-            </Pressable>
-          ))}
-        </View>
-      </>}
+      </View>
+      <View style={[ui.row, { justifyContent: 'center' }]}>
+        {(['Front', 'Back'] as const).map(view => (
+          <Pressable key={view} accessibilityRole="button" accessibilityState={{ selected: view === side }}
+            aria-pressed={view === side} style={[ui.chip, view === side && ui.chipActive]} onPress={() => setSide(view)}>
+            <Text style={[ui.chipText, view === side && ui.chipTextActive]}>{view}</Text>
+          </Pressable>
+        ))}
+      </View>
+      <View onLayout={event => setWidth(event.nativeEvent.layout.width)}
+        style={{ width: '100%', maxWidth: 280, alignSelf: 'center', aspectRatio: 640 / 1024, overflow: 'hidden' }}>
+        <Image source={require('../../assets/muscle-guide.png')} accessible={false}
+          style={{ position: 'absolute', width: 1536 * scale, height: 1024 * scale, left: -offset * scale }} />
+        {width > 0 && regions[side].map(([muscle, x, y]) => (
+          <Pressable key={x + '-' + y} accessibilityRole="button"
+            accessibilityLabel={`Avatar ${muscle}${x === offset + 320 ? '' : x < offset + 320 ? ', left side of screen' : ', right side of screen'}`}
+            onPress={() => onSelect(muscle)} style={({ pressed }) => ({
+              position: 'absolute', left: (x - offset) * scale - 20, top: y * scale - 20,
+              width: 40, height: 40, alignItems: 'center', justifyContent: 'center',
+              borderRadius: 20, backgroundColor: pressed ? colors.lime : 'transparent',
+            })}>
+            <View style={{ width: 14, height: 14, borderRadius: 7, backgroundColor: colors.lime,
+              borderColor: colors.onLime, borderWidth: 2 }} />
+          </Pressable>
+        ))}
+      </View>
+      <View style={[ui.row, { justifyContent: 'center' }]}>
+        {[...new Set(regions[side].map(([muscle]) => muscle))].map(muscle => (
+          <Pressable key={muscle} accessibilityRole="button" onPress={() => onSelect(muscle)} style={ui.chip}>
+            <Text style={[ui.chipText, { textTransform: 'capitalize' }]}>{muscle}</Text>
+          </Pressable>
+        ))}
+      </View>
     </View>
   );
 }

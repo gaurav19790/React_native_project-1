@@ -36,8 +36,10 @@ test('the dashboard muscle picker opens matching exercises and keeps the workout
   const button = (name: string) => page.getByRole('button', { name, exact: true });
   await page.goto('/');
   await page.getByRole('button', { name: /Explore local demo/ }).click();
-  await button('Choose a muscle').click();
   const biceps = page.getByRole('button', { name: /^Avatar biceps/ }).first();
+  await expect(biceps).toBeVisible();
+  await expect(button('Choose a muscle')).toHaveCount(0);
+  await expect(page.getByText('Choose a muscle', { exact: true })).toBeVisible();
   await biceps.scrollIntoViewIfNeeded();
   await expect.poll(() => page.locator('img[src*="muscle-guide"]').evaluateAll(images =>
     images.some(image => (image as HTMLImageElement).naturalWidth > 0))).toBe(true);

@@ -22,7 +22,7 @@ export type UserProfile = {
   targetWeightKg: number;
   fitnessGoal: FitnessGoal;
   experienceLevel: 'beginner' | 'intermediate' | 'advanced';
-  workoutLocation: 'gym' | 'home';
+  workoutLocation: 'gym' | 'home' | 'both';
   workoutDaysPerWeek: number;
   sessionDurationMinutes: number;
   dietPreference: DietPreference;

@@ -25,6 +25,36 @@ async function readable(field: Locator, placeholder = false) {
   expect(ratio).toBeGreaterThanOrEqual(4.5);
 }
 
+test('the dashboard muscle picker opens matching exercises and keeps the workout draft', async ({ page }, info) => {
+  await page.addInitScript(state => {
+    localStorage.setItem('gymcoach:welcome:v1', 'seen');
+    localStorage.setItem('fitform:mvp-state:v1', JSON.stringify(state));
+  }, {
+    ...INITIAL_STATE, onboardingComplete: true,
+    profile: { ...DEFAULT_PROFILE, name: 'Alex', city: 'Pune', dateOfBirth: '1996-06-15', age: 30 },
+  });
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  await page.goto('/');
+  await page.getByRole('button', { name: /Explore local demo/ }).click();
+  await button('Choose a muscle').click();
+  const biceps = page.getByRole('button', { name: /^Avatar biceps/ }).first();
+  await biceps.scrollIntoViewIfNeeded();
+  await expect.poll(() => page.locator('img[src*="muscle-guide"]').evaluateAll(images =>
+    images.some(image => (image as HTMLImageElement).naturalWidth > 0))).toBe(true);
+  await page.screenshot({ path: `artifacts/arm-picker-${info.project.name}.png`, scale: 'css' });
+  await biceps.click();
+  await expect(page.getByText('biceps exercises', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: /^Add / }).first().click();
+  await expect(button('My workout (1)')).toBeVisible();
+  await button('Close library').click();
+  await button('Back').click();
+  await page.getByRole('button', { name: /^Avatar triceps/ }).first().click();
+  await expect(page.getByText('triceps exercises', { exact: true })).toBeVisible();
+  await expect(button('My workout (1)')).toBeVisible();
+  await button('Browse all exercises').click();
+  await expect(page.getByText('Muscle group', { exact: true })).toBeVisible();
+});
+
 test('the system theme and saved preferences keep profile, food and set inputs readable', async ({ page }, info) => {
   await page.emulateMedia({ colorScheme: 'dark' });
   await page.addInitScript(state => {

@@ -25,40 +25,13 @@ export default function WelcomeScreen({
   const pages = [
     {
       title: 'Know your next move.',
-      subtitle: 'Ordered workouts that fit your level, available equipment and time.',
-      features: [
-        ['01', 'Prepare first', 'Warm-up guidance before your working sets.'],
-        [
-          '02',
-          'Follow a balanced session',
-          'Six movements on strength days, with recovery days between.',
-        ],
-        ['03', 'Learn as you train', 'Visual exercise references and your own set history.'],
-      ],
+      subtitle: RELEASE_FEATURES.formGuidance
+        ? 'Use your camera to count reps, then review the count before saving.'
+        : 'Choose exercises that fit your equipment and experience.',
     },
     {
-      title: 'See your full day.',
-      subtitle: 'Keep workouts, food and progress together in one account.',
-      features: [
-        ['01', 'Log your meals', 'Review portions, calories and macros before saving.'],
-        ['02', 'Track your training', 'Record sets, reps, weights and timed exercises.'],
-        ['03', 'Keep your progress', 'Saved account data and clear device/cloud sync status.'],
-      ],
-    },
-    {
-      title: 'Start free. Build consistency.',
-      subtitle: 'Create an account, choose your goal and build a routine you can repeat.',
-      features: [
-        ['01', 'Core tools stay free', 'Workout plans, manual food tracking and basic progress.'],
-        ['02', 'Choose your own exercises', 'Starter includes three saved custom routines.'],
-        [
-          '03',
-          RELEASE_FEATURES.newPurchases ? 'More room with Coach Plus' : 'Your next step',
-          RELEASE_FEATURES.newPurchases
-            ? 'Ad-free use, up to 50 routines and longer activity summaries.'
-            : 'Begin with your goal and adjust the plan as you learn.',
-        ],
-      ],
+      title: 'See your weekly progress.',
+      subtitle: 'Compare your workouts and see how your strength changes over time.',
     },
   ];
   const current = pages[showTour ? page : 0];
@@ -78,22 +51,24 @@ export default function WelcomeScreen({
         </View>
         <View style={[s.main, { flexDirection: wide ? 'row' : 'column' }]}>
           <View style={{ flex: 1, gap: 20 }}>
-            <Text style={ui.eyebrow}>A LITTLE MORE YOU. EVERY DAY.</Text>
             <Text style={[s.headline, { fontSize: wide ? 62 : 44, lineHeight: wide ? 68 : 49 }]}>
               {current.title}
             </Text>
             <Text style={[ui.subtitle, { maxWidth: 430 }]}>{current.subtitle}</Text>
-            <View style={{ gap: 18, marginVertical: 8 }}>
-              {current.features.map(([n, title, body]) => (
-                <View key={n} style={{ flexDirection: 'row', gap: 16 }}>
-                  <Text style={s.number}>{n}</Text>
-                  <View style={{ flex: 1 }}>
-                    <Text style={s.stepTitle}>{title}</Text>
-                    <Text style={ui.caption}>{body}</Text>
-                  </View>
+            {showTour && page === 1 && (
+              <View style={[ui.card, { padding: 16 }]}>
+                <Text style={ui.label}>Sample · workouts per week</Text>
+                <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-around' }}>
+                  {[2, 3, 3, 4].map((count, i) => (
+                    <View key={i} style={{ alignItems: 'center', gap: 6 }}>
+                      <Text style={ui.body}>{count}</Text>
+                      <View style={{ width: 30, height: count * 15, backgroundColor: colors.green, borderRadius: 8 }} />
+                      <Text style={ui.caption}>Week {i + 1}</Text>
+                    </View>
+                  ))}
                 </View>
-              ))}
-            </View>
+              </View>
+            )}
             <Pressable
               accessibilityRole="button"
               onPress={() => (showTour && page < pages.length - 1 ? setPage(page + 1) : onStart())}
@@ -122,12 +97,10 @@ export default function WelcomeScreen({
                 </Pressable>
               </View>
             )}
-            <Text style={ui.caption}>
-              An account is required. Core tracking stays free. Cloud AI is off in this release.
-            </Text>
+            <Text style={ui.caption}>Free to start · Account required</Text>
           </View>
           <View style={[s.preview, { flex: wide ? 1 : undefined }]}>
-            <Text style={[ui.eyebrow, { color: colors.heroMuted }]}>YOUR EVERYDAY, WITH A PLAN</Text>
+            <Text style={[ui.eyebrow, { color: colors.heroMuted }]}>GYMCOACH</Text>
             <Svg
               width="100%"
               height={wide ? 250 : 200}
@@ -159,26 +132,9 @@ export default function WelcomeScreen({
                 strokeLinejoin="round"
               />
             </Svg>
-            <View style={s.previewCard}>
-              <Text style={s.previewLabel}>TRAIN YOUR WAY</Text>
-              <Text style={s.previewTitle}>A routine that works for you.</Text>
-              <Text style={s.previewBody}>
-                868 exercises · visual instructions · your own workouts
-              </Text>
-            </View>
-            <View style={s.previewCard}>
-              <Text style={s.previewLabel}>SEE THE BIGGER PICTURE</Text>
-              <Text style={s.previewTitle}>One place to keep showing up.</Text>
-              <Text style={s.previewBody}>Meals, movement, weight, and consistency.</Text>
-            </View>
-            <Text style={[ui.caption, { color: colors.heroMuted, marginTop: 8 }]}>
-              A plan preview, not a promise of results. Progress looks different for everyone.
-            </Text>
+            <Text style={s.previewTitle}>{page === 0 ? 'Track your sets' : 'Review your progress'}</Text>
           </View>
         </View>
-        <Text style={[ui.caption, { textAlign: 'center', paddingTop: 26 }]}>
-          YOUR BODY. YOUR GOALS. YOUR COACH.
-        </Text>
       </ScrollView>
     </SafeAreaView>
   );

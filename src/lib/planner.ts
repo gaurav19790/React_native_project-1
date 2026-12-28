@@ -27,12 +27,13 @@ const bodyFallback = [
   'Single_Leg_Glute_Bridge',
   'Side_Bridge',
 ];
-function available(id: string, p: UserProfile) {
+export function available(id: string, p: UserProfile) {
   const e = EXERCISE_MAP.get(id);
-  if (!e || (p.experienceLevel === 'beginner' && e.level !== 'beginner')) return false;
+  if (!e || (p.experienceLevel === 'beginner' && e.level !== 'beginner') ||
+      (p.experienceLevel === 'intermediate' && e.level === 'expert')) return false;
   if (
     ['Barbell_Bench_Press_-_Medium_Grip', 'Dumbbell_Bench_Press'].includes(id) &&
-    p.workoutLocation !== 'gym'
+    p.workoutLocation === 'home'
   )
     return false;
   const equipment = e.equipment;
@@ -47,6 +48,16 @@ function available(id: string, p: UserProfile) {
       } as Record<string, string>
     )[equipment] ?? equipment,
   );
+}
+export function muscleExercises(muscle: string, profile: UserProfile) {
+  const preferCompound = goalStrategy(profile).template !== 'bulking';
+  const rank = (exercise: (typeof EXERCISES)[number]) =>
+    (exercise.mechanic === (preferCompound ? 'compound' : 'isolation') ? 0 : 1) +
+    (exercise.level === 'beginner' ? 0 : 2);
+  return EXERCISES.filter(item =>
+    item.primaryMuscles.includes(muscle) && item.category === 'strength' &&
+    item.equipment !== null && available(item.id, profile)
+  ).sort((a, b) => rank(a) - rank(b));
 }
 export function exerciseAlternatives(exercise: Exercise, plan: Exercise[], profile: UserProfile) {
   const original = EXERCISE_MAP.get(exercise.exerciseId ?? '');
@@ -174,7 +185,13 @@ export function buildPlan(p: UserProfile) {
         : strengthIndex % 2 === 0
           ? 'upper'
           : 'legs';
-    const chosen = recovery ? [] : strengthMovements(p, kind, strengthIndex);
+    const location = p.workoutLocation === 'both'
+      ? (strengthIndex % 2 === 0 ? 'gym' : 'home')
+      : p.workoutLocation;
+    const sessionProfile = p.workoutLocation === 'both' && location === 'home'
+      ? { ...p, workoutLocation: location, availableEquipment: [] }
+      : p;
+    const chosen = recovery ? [] : strengthMovements(sessionProfile, kind, strengthIndex);
     let sets = preferredSets;
     while (sets > 1 && estimate(chosen.length, sets) > p.sessionDurationMinutes) sets--;
     const exercises: Exercise[] = recovery
@@ -203,6 +220,7 @@ export function buildPlan(p: UserProfile) {
         }));
     return {
       day: weekdays[day],
+      location: recovery ? 'home' : location,
       estimatedMinutes: recovery
         ? Math.min(20, Math.max(5, p.sessionDurationMinutes - 5)) + 5
         : estimate(exercises.length, sets),

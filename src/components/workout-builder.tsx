@@ -35,9 +35,12 @@ import { callService, supabase } from '../lib/supabase';
 import { useSession } from './session-provider';
 import ExerciseDetail from './exercise-detail';
 import { useTheme } from './ui';
+import { muscleExercises } from '../lib/planner';
+import { goalLabel } from '../lib/fitness-goals';
 
 type Suggestion = { title: string; explanation: string; entries: WorkoutEntry[] };
 export default function WorkoutBuilder({
+  initialMuscle,
   visible,
   onClose,
   profile,
@@ -49,6 +52,7 @@ export default function WorkoutBuilder({
   onUpgrade,
 }: {
   visible: boolean;
+  initialMuscle?: string;
   onClose: () => void;
   profile: UserProfile;
   workouts: SavedWorkout[];
@@ -77,7 +81,6 @@ export default function WorkoutBuilder({
   const [suggestion, setSuggestion] = useState<Suggestion | null>(null);
   const [source, setSource] = useState<'manual' | 'ai'>('manual');
   const [catalog, setCatalog] = useState(EXERCISES);
-  const [catalogStatus, setCatalogStatus] = useState('Offline-ready bundled catalog');
   useEffect(() => {
     if (!visible || !session || !supabase) return;
     let active = true;
@@ -89,33 +92,41 @@ export default function WorkoutBuilder({
       .then(({ data, error }) => {
         if (!active) return;
         // A missing migration or partial upload should not hide the offline catalog.
-        if (error || !data?.length) {
-          setCatalogStatus('Bundled catalog · cloud catalog unavailable');
-          return;
-        }
+        if (error || !data?.length) return;
         const valid = data
           .map((r) => r.record as CatalogExercise)
           .filter((r) => EXERCISE_MAP.has(r?.id));
         const merged = new Map(EXERCISES.map((e) => [e.id, e]));
         for (const item of valid) merged.set(item.id, EXERCISE_MAP.get(item.id)!);
         setCatalog([...merged.values()].sort((a, b) => a.name.localeCompare(b.name)));
-        setCatalogStatus('Cloud catalog connected · bundled copy available offline');
       });
     return () => {
       active = false;
     };
   }, [visible, session]);
-  const filtered = useMemo(
-    () => searchExercises(catalog, query, muscle, equipment),
-    [catalog, query, muscle, equipment],
-  );
+  const [personalized, setPersonalized] = useState(false);
+  const [wasVisible, setWasVisible] = useState(visible);
+  if (wasVisible !== visible) {
+    setWasVisible(visible);
+    setSection('browse');
+    setQuery('');
+    setEquipment('All');
+    setMuscle(initialMuscle ?? 'All');
+    setPersonalized(Boolean(initialMuscle));
+    setMessage('');
+  }
+  const filtered = useMemo(() => {
+    const list = personalized ? muscleExercises(muscle, profile) : catalog;
+    return searchExercises(list, query, muscle, equipment);
+  }, [catalog, query, muscle, equipment, personalized, profile]);
   const add = (id: string) => {
     if (entries.some((e) => e.exerciseId === id)) return;
     if (entries.length >= 12) {
       setMessage('Keep a workout to 12 exercises or fewer.');
       return;
     }
-    setEntries((current) => [...current, { exerciseId: id, sets: 3, reps: 10, restSeconds: 60 }]);
+    const sets = personalized && profile.experienceLevel === 'beginner' ? 2 : 3;
+    setEntries((current) => [...current, { exerciseId: id, sets, reps: 10, restSeconds: 60 }]);
     setMessage('');
   };
   const updateEntry = (index: number, patch: Partial<WorkoutEntry>) =>
@@ -227,23 +238,32 @@ export default function WorkoutBuilder({
           gap: 12,
         }}
       >
-        <Text style={ui.eyebrow}>THE MOVEMENT LIBRARY</Text>
+        <Text style={ui.eyebrow}>EXERCISE LIBRARY</Text>
         <Pressable accessibilityRole="button" onPress={onClose}>
           <Text style={ui.link}>Close library</Text>
         </Pressable>
       </View>
-      <Text style={ui.largeTitle}>Build your kind{'\n'}of strong.</Text>
-      <Text style={ui.body}>
-        {catalog.length} exercises. Pick your movements, see how they work, and make a workout
-        that’s yours.
-      </Text>
-      <Text style={ui.caption}>{catalogStatus}</Text>
+      {personalized ? (
+        <View style={{ gap: 6 }}>
+          <Text style={[ui.title, { textTransform: 'capitalize' }]}>{muscle} exercises</Text>
+          <Text style={ui.body}>{goalLabel(profile.fitnessGoal)} · {profile.experienceLevel} · {profile.workoutLocation}</Text>
+          <Text style={ui.caption}>Tap + to add an exercise.</Text>
+          <Pressable accessibilityRole="button" onPress={() => {
+            setPersonalized(false);
+            setMuscle('All');
+            setQuery('');
+            setEquipment('All');
+          }}>
+            <Text style={ui.link}>Browse all exercises</Text>
+          </Pressable>
+        </View>
+      ) : <Text style={ui.title}>{catalog.length} exercises</Text>}
       <View style={ui.row}>
         {(
           [
             { value: 'browse', label: 'Browse' },
             { value: 'draft', label: `My workout (${entries.length})` },
-            { value: 'coach', label: 'AI coach' },
+            ...(AI_ENABLED ? [{ value: 'coach', label: 'AI coach' } as const] : []),
             { value: 'saved', label: 'Saved workouts' },
           ] as const
         ).map((tab) => (
@@ -499,7 +519,6 @@ export default function WorkoutBuilder({
       ) : null}
       {section === 'browse' && (
         <>
-          <Text style={ui.title}>Find your next movement</Text>
           <TextInput
             accessibilityLabel="Search exercises"
             style={ui.input}
@@ -508,10 +527,10 @@ export default function WorkoutBuilder({
             value={query}
             onChangeText={setQuery}
           />
-          {filters(MUSCLES, muscle, setMuscle, 'Muscle group')}
-          {filters(EQUIPMENT, equipment, setEquipment, 'Equipment')}
+          {!personalized && filters(MUSCLES, muscle, setMuscle, 'Muscle group')}
+          {!personalized && filters(EQUIPMENT, equipment, setEquipment, 'Equipment')}
           <Text style={ui.caption}>
-            {filtered.length} exercises found · tap an exercise to see its photos and instructions
+            {filtered.length} matches · Tap a name for photos and instructions
           </Text>
         </>
       )}
@@ -543,7 +562,7 @@ export default function WorkoutBuilder({
           ListEmptyComponent={
             section === 'browse' ? (
               <Text style={ui.body}>
-                No matching exercises. Try another name or clear a filter.
+                {personalized ? 'No matches for your equipment and experience. Check your training preferences in Profile or browse all exercises.' : 'No matching exercises. Try another name or clear a filter.'}
               </Text>
             ) : undefined
           }

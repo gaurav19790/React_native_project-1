@@ -4,7 +4,7 @@ import { DEFAULT_PROFILE, getNutritionTargets } from '../src/data/default-profil
 import { FITNESS_GOALS, goalLabel, goalNutritionGuide } from '../src/lib/fitness-goals';
 import { EXERCISE_MAP } from '../src/lib/exercises';
 import { ageFromBirthDate, coachingContext, profileSchema } from '../src/lib/profile';
-import { buildPlan } from '../src/lib/planner';
+import { buildPlan, muscleExercises } from '../src/lib/planner';
 
 const validProfile = () => ({
   ...DEFAULT_PROFILE,
@@ -39,6 +39,20 @@ test('profile rejects minors, non-finite measurements and conflicting weight goa
       .success,
   );
 });
+test('mixed locations alternate gym and bodyweight sessions and the avatar respects equipment', () => {
+  const profile = { ...validProfile(), workoutLocation: 'both' as const };
+  const days = buildPlan(profile).workout.split;
+  assert.deepEqual(days.map(day => day.location), ['gym', 'home', 'gym']);
+  assert.ok(days[1].exercises.every(e => {
+    const item = EXERCISE_MAP.get(e.exerciseId!);
+    return item?.equipment === 'body only' || item?.id === 'Bodyweight_Walking_Lunge';
+  }));
+  const curls = muscleExercises('biceps', { ...profile, availableEquipment: ['dumbbells'] });
+  assert.ok(curls.length > 0);
+  assert.ok(curls.every(e => e.primaryMuscles.includes('biceps') && e.level === 'beginner' &&
+    ['dumbbell', 'body only'].includes(e.equipment!)));
+});
+
 test('all schedules respect requested days, equipment, session budget and recovery', () => {
   for (const days of [2, 3, 4, 5, 6, 7]) {
     const p = {

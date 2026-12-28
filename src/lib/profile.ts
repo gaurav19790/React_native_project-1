@@ -29,7 +29,7 @@ export const profileSchema = z
     targetWeightKg: z.number().min(25).max(350),
     fitnessGoal: z.enum(['cutting', 'bulking', 'lean_muscle', 'normal']),
     experienceLevel: z.enum(['beginner', 'intermediate', 'advanced']),
-    workoutLocation: z.enum(['gym', 'home']),
+    workoutLocation: z.enum(['gym', 'home', 'both']),
     workoutDaysPerWeek: z.number().int().min(2).max(7),
     sessionDurationMinutes: z.number().int().min(15).max(180),
     dietPreference: z.enum(['vegetarian', 'omnivore']),

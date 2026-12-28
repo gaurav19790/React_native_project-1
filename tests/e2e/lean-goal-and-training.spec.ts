@@ -24,7 +24,6 @@ test('lean muscle onboarding persists and working sets can be saved, updated and
   if (process.env.EXPO_PUBLIC_AI_ENABLED !== 'true') {
     await expect(page.getByRole('button', { name: '✦ Help me choose with AI' })).toHaveCount(0);
     await expect(page.getByRole('checkbox', { name: /Use AI to interpret my goal/ })).toHaveCount(0);
-    await expect(page.getByText('Choose a goal below. AI assistance is off in this release.')).toBeVisible();
   }
   const leanGoal = page.getByRole('button', {
     name: /Build lean muscle Gradual|Build lean muscle Build strength/,
@@ -38,28 +37,34 @@ test('lean muscle onboarding persists and working sets can be saved, updated and
     scale: 'css',
   });
   await page.getByRole('button', { name: 'Continue →' }).click();
+  await page.getByRole('button', { name: 'Beginner', exact: true }).click();
+  await page.getByRole('button', { name: 'Continue →' }).click();
+  await page.getByRole('button', { name: 'At home', exact: true }).click();
+  await page.getByRole('button', { name: 'Continue →' }).click();
+  await page.getByRole('button', { name: '7', exact: true }).click();
+  await page.getByRole('button', { name: 'Continue →' }).click();
   await expect(page.getByRole('textbox', { name: 'Target weight · kg' })).toHaveValue('75');
   await page.getByRole('textbox', { name: 'Current weight · kg' }).fill('83');
   await page.getByRole('textbox', { name: 'Target weight · kg' }).fill('70');
   await expect(page.getByText(/fat loss with strength training/)).toBeVisible();
-  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  for (let step = 0; step < 4; step++) {
+    await page.getByRole('button', { name: 'Back', exact: true }).click();
+  }
   await page.getByRole('button', { name: /Lose body fat/ }).click();
   await leanGoal.click();
-  await page.getByRole('button', { name: 'Continue →' }).click();
+  for (let step = 0; step < 4; step++) {
+    await page.getByRole('button', { name: 'Continue →' }).click();
+  }
   await expect(page.getByRole('textbox', { name: 'Target weight · kg' })).toHaveValue('70');
-  await page.getByRole('button', { name: 'Beginner', exact: true }).click();
-  await page.getByRole('button', { name: 'Continue →' }).click();
-  await page.getByRole('button', { name: 'At home', exact: true }).click();
-  await page.getByRole('button', { name: '7', exact: true }).click();
-  await page.getByRole('button', { name: 'Continue →' }).click();
-  await page.getByRole('button', { name: 'Continue →' }).click();
+  for (let step = 0; step < 4; step++) {
+    await page.getByRole('button', { name: 'Continue →' }).click();
+  }
   await expect(
     page.getByText(/Build lean muscle · 3 strength sessions · 4 recovery sessions/),
   ).toBeVisible();
   await expect(page.getByText('Fat loss & strength', { exact: true })).toBeVisible();
   await expect(page.getByText(/83 kg → 70 kg/)).toBeVisible();
   await page.getByRole('button', { name: 'Start my journey →' }).click();
-  await page.getByRole('button', { name: 'Continue with Starter — free' }).click();
   await page.reload();
   await page.getByRole('button', { name: /Explore local demo/ }).click();
   await expect(page.getByText('83 → 70 kg', { exact: true })).toBeVisible();

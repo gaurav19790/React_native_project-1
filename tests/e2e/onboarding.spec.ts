@@ -42,13 +42,16 @@ test('onboarding validates, resumes, personalizes and persists tracking', async 
     'I want to gain muscle and get stronger.',
   );
   await page.getByRole('button', { name: 'Continue →' }).click();
-  await page.getByRole('textbox', { name: 'Target weight · kg' }).fill('80');
   await page.getByRole('button', { name: 'Continue →' }).click();
   await page.getByRole('button', { name: 'At home', exact: true }).click();
+  await page.getByRole('button', { name: 'Continue →' }).click();
   await page.getByRole('button', { name: '3', exact: true }).click();
   await page.getByRole('button', { name: '30 min', exact: true }).click();
   await page.getByRole('button', { name: 'Continue →' }).click();
-  await page.getByRole('button', { name: 'Continue →' }).click();
+  await page.getByRole('textbox', { name: 'Target weight · kg' }).fill('80');
+  for (let step = 0; step < 4; step++) {
+    await page.getByRole('button', { name: 'Continue →' }).click();
+  }
   await expect(page.getByText('3 days / week · 30 min · home')).toBeVisible();
   await page.getByText('Meet your next chapter.').scrollIntoViewIfNeeded();
   await page.screenshot({
@@ -57,11 +60,7 @@ test('onboarding validates, resumes, personalizes and persists tracking', async 
     scale: 'css',
   });
   await page.getByRole('button', { name: 'Start my journey →' }).click();
-  await expect(page.getByRole('radio')).toHaveCount(2);
-  await page.getByRole('radio', { name: /Annual/ }).click();
-  await expect(page.getByRole('radio', { name: /Annual/ })).toHaveAttribute('aria-checked', 'true');
-  await page.screenshot({ path: `artifacts/membership-${testInfo.project.name}.png`, scale: 'css', fullPage: true });
-  await page.getByRole('button', { name: 'Continue with Starter — free' }).click();
+  await expect(page.getByRole('radio')).toHaveCount(0);
   await expect(page.getByText('Hey, Alex')).toBeVisible();
   await page.getByRole('tab', { name: 'Workout' }).click();
   await expect(page.getByText('Full body', { exact: true })).toBeVisible();

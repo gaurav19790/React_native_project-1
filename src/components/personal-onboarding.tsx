@@ -23,7 +23,6 @@ import {
   FITNESS_GOALS,
   goalLabel,
   goalNutritionGuide,
-  trainingGuide,
 } from '../lib/fitness-goals';
 import { callService } from '../lib/supabase';
 import { useSession } from './session-provider';
@@ -31,28 +30,39 @@ import { prefillAccountName } from '../lib/account-profile';
 import { useTheme, themed } from './ui';
 
 const steps = [
-  'The introduction',
-  'Your direction',
-  'Your starting point',
-  'Your routine',
-  'Food & wellbeing',
-  'Your personal plan',
+  'About you', 'Goal', 'Experience', 'Location', 'Schedule',
+  'Measurements', 'Activity', 'Food', 'Training limits', 'Your plan',
 ];
 const titles = [
   'First, let’s meet.',
   'What are you working toward?',
-  'Every journey has a starting point.',
-  'Make room for you.',
-  'A plan for real life.',
+  'How long have you trained?',
+  'Where do you train?',
+  'How often can you train?',
+  'Your starting point',
+  'How active is your day?',
+  'What do you eat?',
+  'Any pain or injury?',
   'Meet your next chapter.',
 ];
 const subtitles = [
-  'A few details to make this feel a little more personal.',
-  'Tell us in your own words, or choose a goal below.',
-  'These details help estimate your daily energy needs.',
-  'The best routine is the one that fits your week.',
-  'Your preferences matter as much as your goals.',
-  'Review your details. You can change your plan whenever life changes.',
+  'Your name and birth date help personalize your account and estimates.',
+  'Choose a goal. You can also describe it in your own words.',
+  'Your experience helps us choose exercises and set counts.',
+  'Choose the equipment you can use.',
+  'Choose your weekly schedule and session length.',
+  'Your measurements help estimate your daily energy needs.',
+  'Think about your typical day outside workouts.',
+  'We use this to filter meal suggestions.',
+  'Optional. Tell us about movements you need to avoid.',
+  'Review your plan before you start. You can change it in Profile.',
+];
+const lastStep = steps.length - 1;
+const stepFields = [
+  ['name', 'dateOfBirth', 'city', 'country'], ['goalDescription'], ['experienceLevel'],
+  ['workoutLocation', 'availableEquipment'], ['workoutDaysPerWeek', 'sessionDurationMinutes'],
+  ['heightCm', 'weightKg', 'targetWeightKg', 'gender'], ['activityLevel'],
+  ['foodAllergies', 'dietPreference'], ['healthNotes'],
 ];
 
 export default function PersonalOnboarding({
@@ -107,7 +117,9 @@ export default function PersonalOnboarding({
               ),
             );
             setMeasurements(saved.measurements ?? {});
-            setStep(Math.max(0, Math.min(5, Number(saved.step) || 0)));
+            const previous = Number(saved.step) || 0;
+            const restored = saved.version === 2 ? previous : [0, 1, 2, 3, 7, 9][previous] ?? 0;
+            setStep(Math.max(0, Math.min(lastStep, Math.trunc(restored))));
           } catch {}
         }
       })
@@ -123,7 +135,7 @@ export default function PersonalOnboarding({
   }, [draftKey, initialProfile, session?.user.displayName, preview]);
   useEffect(() => {
     if (loaded && !preview)
-      AsyncStorage.setItem(draftKey, JSON.stringify({ profile: draft, step, measurements })).catch(() => {});
+      AsyncStorage.setItem(draftKey, JSON.stringify({ version: 2, profile: draft, step, measurements })).catch(() => {});
   }, [draft, step, loaded, draftKey, preview, measurements]);
   const patch = (p: Partial<UserProfile>) => {
     setDraft((current) => ({ ...current, ...p }));
@@ -201,18 +213,7 @@ export default function PersonalOnboarding({
   const next = () => {
     const candidate = { ...draft, age: ageFromBirthDate(draft.dateOfBirth) };
     const result = profileSchema.safeParse(candidate);
-    const fields =
-      step === 0
-        ? ['name', 'dateOfBirth', 'city', 'country']
-        : step === 1
-          ? ['goalDescription']
-          : step === 2
-            ? ['heightCm', 'weightKg', 'targetWeightKg']
-            : step === 3
-              ? ['workoutDaysPerWeek', 'sessionDurationMinutes']
-              : step === 4
-                ? ['foodAllergies', 'healthNotes']
-                : null;
+    const fields = stepFields[step];
     if (!result.success) {
       const issue = result.error.issues.find((i) => !fields || fields.includes(String(i.path[0])));
       if (issue) {
@@ -221,7 +222,7 @@ export default function PersonalOnboarding({
       }
     }
     setError('');
-    if (step === 5 && result.success) {
+    if (step === lastStep && result.success) {
       onComplete(result.data);
       if (!preview) void AsyncStorage.removeItem(draftKey);
     } else {
@@ -297,7 +298,7 @@ export default function PersonalOnboarding({
                 <View key={label} style={s.stepRow}>
                   <View style={[s.stepCircle, i <= step && s.stepCircleActive]}>
                     <Text style={[s.stepNumber, i <= step && { color: colors.onLime }]}>
-                      {i < step ? '✓' : `0${i + 1}`}
+                      {i < step ? '✓' : String(i + 1).padStart(2, '0')}
                     </Text>
                   </View>
                   <Text style={{ color: i <= step ? '#f2f6ed' : '#899485', fontSize: 13 }}>
@@ -339,7 +340,7 @@ export default function PersonalOnboarding({
               ))}
             </View>
             <Text style={[ui.eyebrow, { marginTop: 30 }]}>
-              STEP 0{step + 1} / 06 · {steps[step].toUpperCase()}
+              STEP {step + 1} / {steps.length} · {steps[step].toUpperCase()}
             </Text>
             <Text
               style={[
@@ -358,10 +359,6 @@ export default function PersonalOnboarding({
                   <Text style={ui.caption}>Signed in as {session.user.email}</Text>
                 )}
                 {text('What should we call you?', 'name', 'Your name')}
-                <Text style={ui.caption}>
-                  Google can supply your name and email. Enter your birth date and fitness details
-                  below.
-                </Text>
                 <View style={{ gap: 8, marginBottom: 12 }}>
                   <Text style={ui.label}>Date of birth</Text>
                   <BirthDatePicker value={draft.dateOfBirth} onChange={(dateOfBirth) => patch({ dateOfBirth, age: ageFromBirthDate(dateOfBirth) })} />
@@ -371,12 +368,7 @@ export default function PersonalOnboarding({
                   <View style={{ flex: 1 }}>{text('City', 'city', 'e.g. Bengaluru')}</View>
                   <View style={{ flex: 1 }}>{text('Country', 'country', 'e.g. India')}</View>
                 </View>
-                <View style={s.note}>
-                  <Text style={ui.body}>
-                    Your plan starts with your life. Your name, birth date, and city are kept out of
-                    AI requests.
-                  </Text>
-                </View>
+
               </>
             )}
             {step === 1 && (
@@ -408,11 +400,7 @@ export default function PersonalOnboarding({
                     </Pressable>
                   </>
                 )}
-                {!AI_ENABLED && (
-                  <Text style={ui.caption}>
-                    Choose a goal below. AI assistance is off in this release.
-                  </Text>
-                )}
+
                 {AI_ENABLED && suggestion && (
                   <View style={s.note}>
                     <Text style={ui.body}>{suggestion.explanation}</Text>
@@ -461,6 +449,72 @@ export default function PersonalOnboarding({
             )}
             {step === 2 && (
               <>
+
+                {chips(
+                  ['beginner', 'intermediate', 'advanced'].map((v) => ({
+                    value: v as UserProfile['experienceLevel'],
+                    label: v[0].toUpperCase() + v.slice(1),
+                  })),
+                  draft.experienceLevel,
+                  (v) => patch({ experienceLevel: v }),
+                )}
+              </>
+            )}
+            {step === 3 && (
+              <>
+                {chips(
+                  [
+                    { value: 'gym', label: 'At the gym' },
+                    { value: 'home', label: 'At home' },
+                    { value: 'both', label: 'Both' },
+                  ],
+                  draft.workoutLocation,
+                  (v) =>
+                    patch({
+                      workoutLocation: v,
+                      availableEquipment:
+                        v === 'home' ? [] : ['dumbbells', 'barbell', 'cable_machine', 'machines'],
+                    }),
+                )}
+                <Text style={ui.label}>Available equipment</Text>
+                {['dumbbells', 'barbell', 'cable_machine', 'machines'].map((v) =>
+                  check(
+                    v === 'machines' ? 'Gym machines' : v.replace('_', ' '),
+                    draft.availableEquipment.includes(v),
+                    () =>
+                      patch({
+                        availableEquipment: draft.availableEquipment.includes(v)
+                          ? draft.availableEquipment.filter((x) => x !== v)
+                          : [...draft.availableEquipment, v],
+                      }),
+                  ),
+                )}
+                <Text style={ui.caption}>
+                  No equipment? Leave all options unchecked for bodyweight training.
+                </Text>
+              </>
+            )}
+            {step === 4 && (
+              <>
+                <Text style={ui.label}>Days of movement per week</Text>
+                {chips(
+                  [2, 3, 4, 5, 6, 7].map((v) => ({ value: v, label: String(v) })),
+                  draft.workoutDaysPerWeek,
+                  (v) => patch({ workoutDaysPerWeek: v }),
+                )}
+                <Text style={ui.caption}>
+                  Six- and seven-day routines include gentle recovery sessions.
+                </Text>
+                <Text style={ui.label}>Time per session</Text>
+                {chips(
+                  [15, 30, 45, 60, 75, 90].map((v) => ({ value: v, label: `${v} min` })),
+                  draft.sessionDurationMinutes,
+                  (v) => patch({ sessionDurationMinutes: v }),
+                )}
+              </>
+            )}
+            {step === 5 && (
+              <>
                 <View style={ui.row}>
                   {number('Height · cm', 'heightCm')}
                   {number('Current weight · kg', 'weightKg')}
@@ -482,78 +536,10 @@ export default function PersonalOnboarding({
                   draft.gender,
                   (v) => patch({ gender: v }),
                 )}
-                <Text style={ui.caption}>
-                  Used only as an input to the calorie formula. Targets are estimates.
-                </Text>
-                <Text style={ui.label}>Training experience</Text>
-                {chips(
-                  ['beginner', 'intermediate', 'advanced'].map((v) => ({
-                    value: v as UserProfile['experienceLevel'],
-                    label: v[0].toUpperCase() + v.slice(1),
-                  })),
-                  draft.experienceLevel,
-                  (v) => patch({ experienceLevel: v }),
-                )}
-                <View style={s.note}>
-                  <Text style={ui.body}>
-                    Focus on habits and strength alongside the scale. Your target is a direction,
-                    with no promised deadline.
-                  </Text>
-                  <Text style={ui.caption}>
-                    You can review or change your target weight in Profile.
-                  </Text>
-                  <Text style={ui.caption}>{trainingGuide(draft).recovery}</Text>
-                </View>
               </>
             )}
-            {step === 3 && (
+            {step === 6 && (
               <>
-                <Text style={ui.label}>Where will you train?</Text>
-                {chips(
-                  [
-                    { value: 'gym', label: 'At the gym' },
-                    { value: 'home', label: 'At home' },
-                  ],
-                  draft.workoutLocation,
-                  (v) =>
-                    patch({
-                      workoutLocation: v,
-                      availableEquipment:
-                        v === 'home' ? [] : ['dumbbells', 'barbell', 'cable_machine', 'machines'],
-                    }),
-                )}
-                <Text style={ui.label}>Days of movement per week</Text>
-                {chips(
-                  [2, 3, 4, 5, 6, 7].map((v) => ({ value: v, label: String(v) })),
-                  draft.workoutDaysPerWeek,
-                  (v) => patch({ workoutDaysPerWeek: v }),
-                )}
-                <Text style={ui.caption}>
-                  Six- and seven-day routines include gentle recovery sessions.
-                </Text>
-                <Text style={ui.label}>Time per session</Text>
-                {chips(
-                  [15, 30, 45, 60, 75, 90].map((v) => ({ value: v, label: `${v} min` })),
-                  draft.sessionDurationMinutes,
-                  (v) => patch({ sessionDurationMinutes: v }),
-                )}
-                <Text style={ui.label}>Available equipment</Text>
-                {['dumbbells', 'barbell', 'cable_machine', 'machines'].map((v) =>
-                  check(
-                    v === 'machines' ? 'Gym machines' : v.replace('_', ' '),
-                    draft.availableEquipment.includes(v),
-                    () =>
-                      patch({
-                        availableEquipment: draft.availableEquipment.includes(v)
-                          ? draft.availableEquipment.filter((x) => x !== v)
-                          : [...draft.availableEquipment, v],
-                      }),
-                  ),
-                )}
-                <Text style={ui.caption}>
-                  No equipment? Leave all options unchecked for bodyweight training.
-                </Text>
-                <Text style={ui.label}>Outside training, my days are…</Text>
                 {chips(
                   [
                     { value: 'sedentary', label: 'Mostly sitting' },
@@ -566,7 +552,7 @@ export default function PersonalOnboarding({
                 )}
               </>
             )}
-            {step === 4 && (
+            {step === 7 && (
               <>
                 <Text style={ui.label}>Food preference</Text>
                 {chips(
@@ -597,22 +583,34 @@ export default function PersonalOnboarding({
                 <Text style={ui.caption}>
                   When allergies are listed, unverified meal suggestions are hidden.
                 </Text>
+              </>
+            )}
+            {step === 8 && (
+              <>
+                <View style={ui.row}>
+                  {['None', 'Knee', 'Back', 'Other'].map(area => {
+                    const selected = area === 'None' ? !draft.healthNotes.trim() : draft.healthNotes === area;
+                    return (
+                      <Pressable key={area} accessibilityRole="button" accessibilityState={{ selected }}
+                        onPress={() => patch({ healthNotes: area === 'None' ? '' : area })}
+                        style={[ui.chip, selected && ui.chipActive]}>
+                        <Text style={[ui.chipText, selected && ui.chipTextActive]}>{area}</Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
                 {text(
                   'Anything that affects your training? · optional',
                   'healthNotes',
                   'Injuries, limitations, or movements you avoid…',
                   true,
                 )}
-                <View style={s.note}>
-                  <Text style={ui.body}>
-                    If an injury or health condition affects exercise or nutrition, get a qualified
-                    professional’s guidance before following a starter plan. The app does not assess
-                    medical suitability.
-                  </Text>
-                </View>
+                {draft.healthNotes.trim() && (
+                  <Text style={ui.message}>Ask a qualified professional to review your plan before training.</Text>
+                )}
               </>
             )}
-            {step === 5 && (
+            {step === lastStep && (
               <>
                 <View style={s.planHero}>
                   <Text style={[ui.eyebrow, { color: colors.lime }]}>
@@ -648,6 +646,11 @@ export default function PersonalOnboarding({
                     </View>
                   </View>
                 </View>
+                {draft.healthNotes.trim() && (
+                  <View style={s.note}>
+                    <Text style={ui.message}>Review your training limits with a qualified professional before starting. This is a general plan.</Text>
+                  </View>
+                )}
                 <Text style={ui.label}>Your week at a glance</Text>
                 <Text style={ui.caption}>
                   {goalLabel(draft.fitnessGoal)} ·{' '}
@@ -659,21 +662,11 @@ export default function PersonalOnboarding({
                 {plan.workout.split.map((day) => (
                   <View key={day.day} style={s.reviewRow}>
                     <Text style={ui.body}>{day.day}</Text>
-                    <Text style={[ui.body, { fontWeight: '700' }]}>{day.focus}</Text>
+                    <Text style={[ui.body, { fontWeight: '700' }]}>{day.focus}{draft.workoutLocation === 'both' ? ' · ' + day.location : ''}</Text>
                   </View>
                 ))}
-                <View style={s.note}>
-                  <Text style={ui.body}>
-                    A profile-based starter plan, with{' '}
-                    {AI_ENABLED && draft.aiConsent
-                      ? 'optional AI guidance when you request it'
-                      : 'AI assistance turned off'}
-                    . Adjust exercise intensity to your ability. Nutrition targets and meal values
-                    are estimates.
-                  </Text>
-                </View>
                 <Text style={ui.caption}>
-                  {draft.city}, {draft.country} · {draft.weightKg} kg → {draft.targetWeightKg} kg ·{' '}
+                  {draft.weightKg} kg → {draft.targetWeightKg} kg ·{' '}
                   {draft.dietPreference}
                 </Text>
               </>
@@ -703,7 +696,7 @@ export default function PersonalOnboarding({
                 style={[ui.button, { flex: 1 }]}
               >
                 <Text style={ui.buttonText}>
-                  {step === 5
+                  {step === lastStep
                     ? preview
                       ? 'Close walkthrough →'
                       : 'Start my journey →'

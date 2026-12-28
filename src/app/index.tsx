@@ -33,6 +33,7 @@ import CoachPanel from '../components/coach-panel';
 import NutritionTracker from '../components/nutrition-tracker';
 import ProfileOverview, { type ProfileSection } from '../components/profile-overview';
 import WorkoutBuilder from '../components/workout-builder';
+import MusclePicker from '../components/muscle-picker';
 import ExerciseDetail from '../components/exercise-detail';
 import MembershipOffer from '../components/membership-offer';
 import NewAccountImport from '../components/new-account-import';
@@ -232,6 +233,7 @@ function FitnessApp({ userId }: { userId?: string }) {
   const [tab, setTab] = useState<TabKey>('Today');
   const [selectedDay, setSelectedDay] = useState<number | null>(null);
   const [builderOpen, setBuilderOpen] = useState(false);
+  const [muscleFocus, setMuscleFocus] = useState<string>();
   const [offerOpen, setOfferOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
   const [exerciseDetail, setExerciseDetail] = useState<CatalogExercise | null>(null);
@@ -326,7 +328,6 @@ function FitnessApp({ userId }: { userId?: string }) {
           ]
         : state.weighIns;
     save({ ...state, profile: nextProfile, weighIns: baseline, onboardingComplete: true });
-    setOfferOpen(RELEASE_FEATURES.newPurchases);
   };
   const profile = useMemo(
     () => ({
@@ -395,7 +396,11 @@ function FitnessApp({ userId }: { userId?: string }) {
   const canSwap = logIndex >= 0 && loggingExercise && !diaryOpen &&
     Boolean(loggingExercise.exerciseId) && !/sec|hold|min/i.test(loggingExercise.reps) &&
     !state.completedExercises.includes(`${today}:${workoutKey}:${logIndex}:${loggingExercise.name}`);
-  const alternatives = swapOriginal ? exerciseAlternatives(swapOriginal, currentDay.exercises, profile) : [];
+  const swapProfile = profile.workoutLocation === 'both' && !usingCustom &&
+    plan.workout.split[activeDayIndex].location === 'home'
+    ? { ...profile, workoutLocation: 'home' as const, availableEquipment: [] }
+    : profile;
+  const alternatives = swapOriginal ? exerciseAlternatives(swapOriginal, currentDay.exercises, swapProfile) : [];
   const doneCount = currentDay.exercises.filter((exercise, index) =>
     state.completedExercises.includes(`${today}:${workoutKey}:${index}:${exercise.name}`),
   ).length;
@@ -516,11 +521,6 @@ function FitnessApp({ userId }: { userId?: string }) {
         title={profile.name ? `Hey, ${profile.name.split(' ')[0]}` : 'Hey, welcome back'}
         right={localTime(undefined, now)}
       />
-      <CoachPanel
-        profile={profile}
-        summary={state.coachSummary}
-        onSummary={(coachSummary) => persistState((current) => ({ ...current, coachSummary }))}
-      />
       <Card style={styles.heroCard}>
         <View style={styles.rowBetween}>
           <View>
@@ -602,6 +602,10 @@ function FitnessApp({ userId }: { userId?: string }) {
         </View>
         <Text style={styles.arrow}>›</Text>
       </Pressable>
+      <MusclePicker onSelect={muscle => {
+        setMuscleFocus(muscle);
+        setBuilderOpen(true);
+      }} />
       <View style={styles.sectionHeading}>
         <Text style={styles.sectionTitle}>Meals today</Text>
         <Pressable onPress={() => setTab('Food')}>
@@ -637,6 +641,11 @@ function FitnessApp({ userId }: { userId?: string }) {
           {weighInsThisWeek} {weighInsThisWeek === 1 ? 'weigh-in' : 'weigh-ins'} since Monday
         </Text>
       </Card>
+      <CoachPanel
+        profile={profile}
+        summary={state.coachSummary}
+        onSummary={(coachSummary) => persistState((current) => ({ ...current, coachSummary }))}
+      />
       <Pressable
         onPress={() => setTab('Challenge')}
         style={({ pressed }) => [styles.challengeHomeCard, pressed && styles.pressed]}
@@ -721,7 +730,7 @@ function FitnessApp({ userId }: { userId?: string }) {
           <Text style={[styles.titleLarge, { fontSize: 22, lineHeight: 27 }]}>{day.focus}</Text>
           {!usingCustom && (
             <Text style={styles.cardHint}>
-              {goalLabel(profile.fitnessGoal)} · {profile.experienceLevel} · {profile.workoutLocation}
+              {goalLabel(profile.fitnessGoal)} · {profile.experienceLevel} · {plan.workout.split[activeDayIndex].location}
             </Text>
           )}
         </Card>
@@ -740,7 +749,7 @@ function FitnessApp({ userId }: { userId?: string }) {
               label: 'Library',
               name: 'Exercise library & workout builder',
               icon: 'grid' as const,
-              action: () => setBuilderOpen(true),
+              action: () => { setMuscleFocus(undefined); setBuilderOpen(true); },
             },
             ...(RELEASE_FEATURES.formGuidance
               ? [
@@ -1247,7 +1256,7 @@ function FitnessApp({ userId }: { userId?: string }) {
               <Text style={styles.infoIcon}>i</Text>
               <Text style={styles.infoText}>
                 Sharing includes only your milestone message. Your weight, food log, and photos are
-                not shared.
+``                not shared.
               </Text>
             </View>
             {challengeFinished ? (
@@ -1410,10 +1419,10 @@ function FitnessApp({ userId }: { userId?: string }) {
               </View>
               <Text style={styles.inputLabel}>Location</Text>
               <View style={styles.profileChoices}>
-                {(['gym', 'home'] as const).map((value) => (
+                {(['gym', 'home', 'both'] as const).map((value) => (
                   <Pill
                     key={value}
-                    label={value === 'gym' ? 'Gym' : 'Home'}
+                    label={value === 'gym' ? 'Gym' : value === 'home' ? 'Home' : 'Both'}
                     active={profileForm.workoutLocation === value}
                     onPress={() =>
                       patchProfileForm({
@@ -1587,6 +1596,7 @@ function FitnessApp({ userId }: { userId?: string }) {
         </SafeAreaView>
       </Modal>
       <WorkoutBuilder
+        initialMuscle={muscleFocus}
         onUpgrade={() => { setBuilderOpen(false); setOfferOpen(true); }}
         visible={builderOpen}
         onClose={() => setBuilderOpen(false)}

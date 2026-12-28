@@ -7,6 +7,7 @@ import { coachingContext, profileKey } from '../lib/profile';
 import { callService } from '../lib/supabase';
 import { useSession } from './session-provider';
 import { useTheme } from './ui';
+import { trainingGuide } from '../lib/fitness-goals';
 
 export default function CoachPanel({
   profile,
@@ -46,13 +47,8 @@ export default function CoachPanel({
   };
   return (
     <View style={[ui.card, { backgroundColor: colors.softGreen }]}>
-      <Text style={ui.eyebrow}>✦ YOUR COACH</Text>
-      <Text style={[ui.title, { fontSize: 19 }]}>A little guidance goes a long way.</Text>
-      <Text style={ui.body}>
-        {current
-          ? summary.text
-          : `${profile.workoutDaysPerWeek} days of movement, a ${profile.workoutLocation === 'home' ? 'home' : 'gym'} routine, and a goal that’s yours. Your starter plan is ready below.`}
-      </Text>
+      <Text style={ui.eyebrow}>COACH TIP</Text>
+      <Text style={ui.body}>{current ? summary.text : trainingGuide(profile).preparation}</Text>
       {current && <ReportAI source="coach" content={summary.text} />}
       {profile.healthNotes ? (
         <Text style={ui.message}>
@@ -75,22 +71,13 @@ export default function CoachPanel({
             </Text>
           )}
         </Pressable>
-      ) : (
-        <Text style={ui.caption}>
-          {!AI_ENABLED ? AI_DISABLED_MESSAGE : session
-            ? 'Enable AI assistance in onboarding to request personalized explanations.'
-            : 'Sign in and enable AI assistance for personalized explanations.'}
-        </Text>
-      )}
+      ) : null}
       {error ? (
         <Text accessibilityRole="alert" style={ui.message}>
           {error}
         </Text>
       ) : null}
-      <Text style={ui.caption}>
-        {current ? 'AI-generated guidance · ' : 'Profile-based starter plan · '}Fitness guidance and
-        nutrition estimates need your review.
-      </Text>
+      {current && <Text style={ui.caption}>AI-generated guidance</Text>}
     </View>
   );
 }

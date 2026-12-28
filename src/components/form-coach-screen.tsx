@@ -7,7 +7,6 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useFitnessData } from '../lib/fitness-context';
 import { DiaryUnavailableError, saveDiaryChange } from '../lib/diary-save';
 import { addFormHistory } from '../lib/form-history';
-import { StatusBar } from 'expo-status-bar';
 import { ActivityIndicator, Linking, Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Image } from 'expo-image';
@@ -178,7 +177,6 @@ export default function FormCoachScreen() {
   };
   return (
     <SafeAreaView style={ui.safe} edges={['top', 'bottom']}>
-      <StatusBar style="dark" />
       <ScrollView
         contentContainerStyle={{
           padding: 24,

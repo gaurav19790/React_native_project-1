@@ -59,13 +59,6 @@ export const profileSchema = z
         path: ['targetWeightKg'],
         message: 'For weight gain, choose a target above your current weight.',
       });
-    if (p.fitnessGoal === 'lean_muscle' && p.targetWeightKg < p.weightKg)
-      ctx.addIssue({
-        code: 'custom',
-        path: ['targetWeightKg'],
-        message:
-          'For lean muscle, keep your current weight or choose gradual gain. Choose fat loss if lowering your weight is the main goal.',
-      });
   });
 
 // Avoid including identifying details in AI payloads or cache keys.

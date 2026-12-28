@@ -23,7 +23,6 @@ import {
   FITNESS_GOALS,
   goalLabel,
   goalNutritionGuide,
-  selectFitnessGoal,
   trainingGuide,
 } from '../lib/fitness-goals';
 import { callService } from '../lib/supabase';
@@ -74,6 +73,7 @@ export default function PersonalOnboarding({
   const [draft, setDraft] = useState(() =>
     prefillAccountName(initialProfile, session?.user.displayName),
   );
+  const [measurements, setMeasurements] = useState<Partial<Record<'heightCm' | 'weightKg' | 'targetWeightKg', string>>>({});
   const [step, setStep] = useState(0);
   const [loaded, setLoaded] = useState(preview);
   const [error, setError] = useState('');
@@ -106,6 +106,7 @@ export default function PersonalOnboarding({
                 session?.user.displayName,
               ),
             );
+            setMeasurements(saved.measurements ?? {});
             setStep(Math.max(0, Math.min(5, Number(saved.step) || 0)));
           } catch {}
         }
@@ -122,8 +123,8 @@ export default function PersonalOnboarding({
   }, [draftKey, initialProfile, session?.user.displayName, preview]);
   useEffect(() => {
     if (loaded && !preview)
-      AsyncStorage.setItem(draftKey, JSON.stringify({ profile: draft, step })).catch(() => {});
-  }, [draft, step, loaded, draftKey, preview]);
+      AsyncStorage.setItem(draftKey, JSON.stringify({ profile: draft, step, measurements })).catch(() => {});
+  }, [draft, step, loaded, draftKey, preview, measurements]);
   const patch = (p: Partial<UserProfile>) => {
     setDraft((current) => ({ ...current, ...p }));
     setError('');
@@ -155,10 +156,11 @@ export default function PersonalOnboarding({
         accessibilityLabel={label}
         style={ui.input}
         keyboardType="decimal-pad"
-        value={Number.isNaN(draft[key]) ? '' : String(draft[key])}
-        onChangeText={(value) =>
-          patch({ [key]: value.trim() ? Number(value.replace(',', '.')) : NaN })
-        }
+        value={measurements[key] ?? String(draft[key] ?? '')}
+        onChangeText={(value) => {
+          setMeasurements(current => ({ ...current, [key]: value }));
+          patch({ [key]: value.trim() ? Number(value.replace(',', '.')) : NaN });
+        }}
       />
     </View>
   );
@@ -418,7 +420,7 @@ export default function PersonalOnboarding({
                     <Pressable
                       accessibilityRole="button"
                       onPress={() => {
-                        patch(selectFitnessGoal(draft, suggestion.fitnessGoal));
+                        patch({ fitnessGoal: suggestion.fitnessGoal });
                         setSuggestion(null);
                       }}
                     >
@@ -435,7 +437,7 @@ export default function PersonalOnboarding({
                     accessibilityRole="button"
                     aria-pressed={draft.fitnessGoal === g.value}
                     accessibilityState={{ selected: draft.fitnessGoal === g.value }}
-                    onPress={() => patch(selectFitnessGoal(draft, g.value))}
+                    onPress={() => patch({ fitnessGoal: g.value })}
                     style={[s.goal, draft.fitnessGoal === g.value && s.goalSelected]}
                   >
                     <Text style={s.goalIcon}>{g.symbol}</Text>
@@ -443,7 +445,7 @@ export default function PersonalOnboarding({
                       <Text style={s.goalTitle}>{g.label}</Text>
                       <Text style={ui.caption}>{g.detail}</Text>
                     </View>
-                    <Text>{draft.fitnessGoal === g.value ? '●' : '○'}</Text>
+                    <Text style={ui.secondaryText}>{draft.fitnessGoal === g.value ? '●' : '○'}</Text>
                   </Pressable>
                 ))}
                 <Text style={ui.caption}>
@@ -451,7 +453,9 @@ export default function PersonalOnboarding({
                   progress.
                 </Text>
                 <View style={s.note}>
-                  <Text style={ui.body}>{goalNutritionGuide(draft.fitnessGoal)}</Text>
+                  <Text style={ui.body}>{draft.fitnessGoal === 'lean_muscle'
+                    ? 'You can choose a lower, equal or higher target weight. Your next step sets the direction of your plan.'
+                    : goalNutritionGuide(draft)}</Text>
                 </View>
               </>
             )}
@@ -462,6 +466,13 @@ export default function PersonalOnboarding({
                   {number('Current weight · kg', 'weightKg')}
                   {number('Target weight · kg', 'targetWeightKg')}
                 </View>
+                {draft.fitnessGoal === 'lean_muscle' &&
+                  [draft.weightKg, draft.targetWeightKg].every(weight => weight >= 25 && weight <= 350) && (
+                    <View style={s.note}>
+                      <Text style={ui.label}>{draft.weightKg} kg → {draft.targetWeightKg} kg</Text>
+                      <Text style={ui.body}>{goalNutritionGuide(draft)}</Text>
+                    </View>
+                  )}
                 <Text style={ui.label}>Sex used for energy estimate</Text>
                 {chips(
                   [
@@ -489,9 +500,7 @@ export default function PersonalOnboarding({
                     with no promised deadline.
                   </Text>
                   <Text style={ui.caption}>
-                    {draft.fitnessGoal === 'lean_muscle'
-                      ? 'Lean muscle can start at your current weight. If your previous target was lower, it has been set to your current weight; review and edit it above.'
-                      : 'Your target weight is a direction you can review and change.'}
+                    You can review or change your target weight in Profile.
                   </Text>
                   <Text style={ui.caption}>{trainingGuide(draft).recovery}</Text>
                 </View>
@@ -610,7 +619,9 @@ export default function PersonalOnboarding({
                     {draft.name.toUpperCase()}’S STARTER PLAN
                   </Text>
                   <Text style={s.planTitle}>
-                    {draft.fitnessGoal === 'lean_muscle'
+                    {draft.fitnessGoal === 'lean_muscle' && draft.targetWeightKg < draft.weightKg
+                      ? 'Fat loss & strength'
+                      : draft.fitnessGoal === 'lean_muscle'
                       ? 'Grow at your own pace.'
                       : draft.fitnessGoal === 'bulking'
                         ? 'Build with purpose.'

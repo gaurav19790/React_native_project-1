@@ -1,7 +1,7 @@
 import source from '../data/fitness-plans.json';
 import { UserProfile } from '../data/default-profile';
 import { EXERCISE_MAP, EXERCISES } from './exercises';
-import { goalLabel } from './fitness-goals';
+import { goalLabel, goalStrategy } from './fitness-goals';
 
 export type Exercise = {
   exerciseId?: string;
@@ -130,7 +130,8 @@ const schedules: Record<number, number[]> = {
 const weekdays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
 export function buildPlan(p: UserProfile) {
-  const base = source.fitnessPlans[p.fitnessGoal === 'lean_muscle' ? 'bulking' : p.fitnessGoal];
+  const strategy = goalStrategy(p);
+  const base = source.fitnessPlans[strategy.template];
   const days = schedules[p.workoutDaysPerWeek] ?? schedules[3];
   const restSeconds =
     p.sessionDurationMinutes <= 20
@@ -242,18 +243,10 @@ export function buildPlan(p: UserProfile) {
   return {
     ...base,
     goal: goalLabel(p.fitnessGoal),
-    calorieStrategy:
-      p.fitnessGoal === 'lean_muscle'
-        ? p.targetWeightKg > p.weightKg
-          ? 'small_surplus'
-          : 'maintenance'
-        : base.calorieStrategy,
-    calorieAdjustment:
-      p.fitnessGoal === 'lean_muscle'
-        ? p.targetWeightKg > p.weightKg
-          ? '+100 kcal estimated starting point'
-          : '0 kcal estimated starting point'
-        : base.calorieAdjustment,
+    calorieStrategy: strategy.strategy,
+    calorieAdjustment: p.fitnessGoal === 'lean_muscle'
+      ? `${strategy.adjustment > 0 ? '+' : ''}${strategy.adjustment} kcal estimated starting point`
+      : base.calorieAdjustment,
     workout: { ...base.workout, daysPerWeek: days.length, split },
     diet: { ...base.diet, meals },
   };

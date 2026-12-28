@@ -39,6 +39,14 @@ test('lean muscle onboarding persists and working sets can be saved, updated and
   });
   await page.getByRole('button', { name: 'Continue →' }).click();
   await expect(page.getByRole('textbox', { name: 'Target weight · kg' })).toHaveValue('75');
+  await page.getByRole('textbox', { name: 'Current weight · kg' }).fill('83');
+  await page.getByRole('textbox', { name: 'Target weight · kg' }).fill('70');
+  await expect(page.getByText(/fat loss with strength training/)).toBeVisible();
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await page.getByRole('button', { name: /Lose body fat/ }).click();
+  await leanGoal.click();
+  await page.getByRole('button', { name: 'Continue →' }).click();
+  await expect(page.getByRole('textbox', { name: 'Target weight · kg' })).toHaveValue('70');
   await page.getByRole('button', { name: 'Beginner', exact: true }).click();
   await page.getByRole('button', { name: 'Continue →' }).click();
   await page.getByRole('button', { name: 'At home', exact: true }).click();
@@ -48,8 +56,16 @@ test('lean muscle onboarding persists and working sets can be saved, updated and
   await expect(
     page.getByText(/Build lean muscle · 3 strength sessions · 4 recovery sessions/),
   ).toBeVisible();
+  await expect(page.getByText('Fat loss & strength', { exact: true })).toBeVisible();
+  await expect(page.getByText(/83 kg → 70 kg/)).toBeVisible();
   await page.getByRole('button', { name: 'Start my journey →' }).click();
   await page.getByRole('button', { name: 'Continue with Starter — free' }).click();
+  await page.reload();
+  await page.getByRole('button', { name: /Explore local demo/ }).click();
+  await expect(page.getByText('83 → 70 kg', { exact: true })).toBeVisible();
+  await page.getByRole('tab', { name: 'Progress' }).click();
+  await expect(page.getByText('Starting 83 kg · Target 70 kg', { exact: true })).toBeVisible();
+  await page.getByRole('tab', { name: 'Today' }).click();
   await expect(page.getByText('Build lean muscle', { exact: true })).toBeVisible();
   await page.getByRole('tab', { name: 'Food' }).click();
   await expect(page.getByText('Build lean muscle', { exact: true })).toBeVisible();

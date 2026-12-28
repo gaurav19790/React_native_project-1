@@ -7,7 +7,6 @@ import ProgressInsights from '../components/progress-insights';
 import ExerciseTrends from '../components/exercise-trends';
 import { LOCAL_PREVIEW_ALLOWED } from '../lib/local-preview';
 import { RELEASE_FEATURES } from '../lib/release-features';
-import { StatusBar } from 'expo-status-bar';
 import Feather from '@expo/vector-icons/Feather';
 import { router, usePathname } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
@@ -54,7 +53,6 @@ import {
   FITNESS_GOALS,
   goalLabel,
   goalNutritionGuide,
-  selectFitnessGoal,
   trainingGuide,
 } from '../lib/fitness-goals';
 import {
@@ -1314,11 +1312,11 @@ function FitnessApp({ userId }: { userId?: string }) {
                     key={value}
                     label={label}
                     active={profileForm.fitnessGoal === value}
-                    onPress={() => patchProfileForm(selectFitnessGoal(profileForm, value))}
+                    onPress={() => patchProfileForm({ fitnessGoal: value })}
                   />
                 ))}
               </View>
-              <Text style={styles.cardHint}>{goalNutritionGuide(profileForm.fitnessGoal)}</Text>
+              <Text style={styles.cardHint}>{goalNutritionGuide(profileForm)}</Text>
             </Card>
           </>
         )}
@@ -1533,7 +1531,6 @@ function FitnessApp({ userId }: { userId?: string }) {
   if (!ready)
     return (
       <View style={styles.loading}>
-        <StatusBar style="dark" />
         <Text style={styles.brand}>fitform.</Text>
         <Text style={styles.cardHint}>Getting your plan ready…</Text>
       </View>
@@ -1583,7 +1580,6 @@ function FitnessApp({ userId }: { userId?: string }) {
           tab !== 'Profile'
         }
       />
-      <StatusBar style="dark" />
       <Modal visible={onboardingPreviewOpen} animationType="slide" presentationStyle="fullScreen" onRequestClose={() => setOnboardingPreviewOpen(false)}>
         <SafeAreaView style={{ flex: 1, backgroundColor: COLORS.paper }}>
           <View style={{ padding: 14, gap: 4 }}><Button label="Close onboarding preview" secondary onPress={() => setOnboardingPreviewOpen(false)} /><Text style={styles.cardHint}>Preview only. Changes here will not replace your saved profile.</Text></View>

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { DEFAULT_PROFILE, getNutritionTargets } from '../src/data/default-profile';
-import { FITNESS_GOALS, goalLabel, selectFitnessGoal } from '../src/lib/fitness-goals';
+import { FITNESS_GOALS, goalLabel, goalNutritionGuide } from '../src/lib/fitness-goals';
 import { EXERCISE_MAP } from '../src/lib/exercises';
 import { ageFromBirthDate, coachingContext, profileSchema } from '../src/lib/profile';
 import { buildPlan } from '../src/lib/planner';
@@ -83,7 +83,6 @@ test('AI context excludes name, exact birth date and location', () => {
 test('lean muscle is a distinct validated goal with a maintenance or smaller-surplus estimate', () => {
   const p = { ...validProfile(), fitnessGoal: 'lean_muscle' as const, targetWeightKg: 75 };
   assert.ok(profileSchema.safeParse(p).success);
-  assert.equal(profileSchema.safeParse({ ...p, targetWeightKg: 70 }).success, false);
   assert.equal(getNutritionTargets(p).calories, getNutritionTargets(p).maintenance);
   assert.equal(
     getNutritionTargets({ ...p, targetWeightKg: 77 }).calories,
@@ -95,7 +94,20 @@ test('lean muscle is a distinct validated goal with a maintenance or smaller-sur
   );
   assert.equal(buildPlan(p).goal, 'Build lean muscle');
   assert.equal(coachingContext(p).fitnessGoal, 'lean_muscle');
-  assert.equal(selectFitnessGoal(validProfile(), 'lean_muscle').targetWeightKg, 75);
+});
+
+test('lean muscle with a lower target preserves both weights and uses the fat-loss plan', () => {
+  const p = profileSchema.parse({ ...validProfile(), fitnessGoal: 'lean_muscle', weightKg: 83, targetWeightKg: 70 });
+  const plan = buildPlan(p);
+  const targets = getNutritionTargets(p);
+  assert.equal(p.weightKg, 83);
+  assert.equal(p.targetWeightKg, 70);
+  assert.equal(plan.goal, 'Build lean muscle');
+  assert.equal(plan.calorieStrategy, 'calorie_deficit');
+  assert.equal(targets.calories, getNutritionTargets({ ...p, fitnessGoal: 'cutting' }).calories);
+  assert.ok(targets.calories < targets.maintenance);
+  assert.match(goalNutritionGuide(p), /fat loss with strength training/);
+  assert.equal(buildPlan({ ...p, weightKg: 70 }).calorieStrategy, 'maintenance');
 });
 
 test('every goal and experience produces a usable plan with beginner recovery and catalog references', () => {

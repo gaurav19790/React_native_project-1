@@ -4,7 +4,7 @@ export const FITNESS_GOALS = [
   {
     value: 'lean_muscle',
     label: 'Build lean muscle',
-    detail: 'Build strength with gradual muscle growth',
+    detail: 'Build strength while losing, maintaining or gaining weight',
     symbol: '↗',
   },
   { value: 'bulking', label: 'Build muscle', detail: 'Get stronger and gain weight', symbol: '+' },
@@ -24,24 +24,31 @@ export const FITNESS_GOALS = [
 export function goalLabel(goal: FitnessGoal) {
   return FITNESS_GOALS.find((g) => g.value === goal)?.label ?? 'Stay fit & maintain';
 }
-export function goalNutritionGuide(goal: FitnessGoal) {
-  if (goal === 'lean_muscle')
-    return 'Start near estimated maintenance if keeping your weight, or with a small estimated surplus if gaining. Lean muscle is a gradual training goal; no plan can guarantee muscle gain without fat gain.';
-  if (goal === 'bulking')
+export function goalStrategy(profile: UserProfile) {
+  const { fitnessGoal, targetWeightKg, weightKg } = profile;
+  if (fitnessGoal === 'cutting' || (fitnessGoal === 'lean_muscle' && targetWeightKg < weightKg))
+    return { template: 'cutting', strategy: 'calorie_deficit', adjustment: -400 } as const;
+  if (fitnessGoal === 'bulking')
+    return { template: 'bulking', strategy: 'calorie_surplus', adjustment: 250 } as const;
+  if (fitnessGoal === 'lean_muscle' && targetWeightKg > weightKg)
+    return { template: 'bulking', strategy: 'small_surplus', adjustment: 100 } as const;
+  return { template: 'normal', strategy: 'maintenance', adjustment: 0 } as const;
+}
+
+export function goalNutritionGuide(profile: UserProfile) {
+  if (profile.fitnessGoal === 'lean_muscle') {
+    const { strategy } = goalStrategy(profile);
+    if (strategy === 'calorie_deficit')
+      return 'Your target is below your current weight. Your plan combines fat loss with strength training to help preserve muscle.';
+    if (strategy === 'small_surplus')
+      return 'Your target is higher. Your plan uses a small estimated calorie surplus alongside strength training.';
+    return 'Your target matches your current weight. Your plan starts near estimated maintenance with strength training.';
+  }
+  if (profile.fitnessGoal === 'bulking')
     return 'A modest estimated surplus supports gradual weight gain alongside resistance training. Monitor your weight trend, strength, appetite, and recovery rather than forcing rapid gain.';
-  if (goal === 'cutting')
+  if (profile.fitnessGoal === 'cutting')
     return 'An estimated calorie deficit supports weight loss. Keep resistance training and recovery in your routine. Food logs and calorie targets are estimates, not precise measurements.';
   return 'Start around estimated maintenance and build consistent movement, meals, and sleep. Review your energy and weight trend over several weeks.';
-}
-// Lean muscle can be pursued at the current weight; it does not require a bulk.
-export function selectFitnessGoal(
-  profile: UserProfile,
-  fitnessGoal: FitnessGoal,
-): Partial<UserProfile> {
-  const patch: Partial<UserProfile> = { fitnessGoal };
-  if (fitnessGoal === 'lean_muscle' && profile.targetWeightKg < profile.weightKg)
-    patch.targetWeightKg = profile.weightKg;
-  return patch;
 }
 export function trainingGuide(profile: UserProfile) {
   const level = profile.experienceLevel;

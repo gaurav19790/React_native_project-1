@@ -14,7 +14,6 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import Svg, { Path, Rect } from 'react-native-svg';
-import { StatusBar } from 'expo-status-bar';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '../lib/device-storage';
 import {
@@ -138,7 +137,6 @@ export default function FirebaseAuthScreen() {
   };
   return (
     <SafeAreaView style={s.safe}>
-      <StatusBar style="dark" />
       <KeyboardAvoidingView
         style={{ flex: 1 }}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}

@@ -3,6 +3,7 @@ import type { TrainingLog } from '../lib/training-log';
 import type { WorkoutSession } from '../lib/workout-session';
 import type { SavedMeal } from '../lib/nutrition';
 import type { FormHistoryRecord } from '../lib/form-history';
+import { goalStrategy } from '../lib/fitness-goals';
 
 export type FitnessGoal = 'cutting' | 'bulking' | 'lean_muscle' | 'normal';
 export type DietPreference = 'vegetarian' | 'omnivore';
@@ -132,17 +133,7 @@ export function getNutritionTargets(profile: UserProfile) {
       ? 10 * profile.weightKg + 6.25 * profile.heightCm - 5 * profile.age + 5
       : 10 * profile.weightKg + 6.25 * profile.heightCm - 5 * profile.age - 161;
   const maintenance = Math.round(bmr * activityMultiplier[profile.activityLevel]);
-  const calories = Math.max(
-    1200,
-    maintenance +
-      (profile.fitnessGoal === 'cutting'
-        ? -400
-        : profile.fitnessGoal === 'bulking'
-          ? 250
-          : profile.fitnessGoal === 'lean_muscle' && profile.targetWeightKg > profile.weightKg
-            ? 100
-            : 0),
-  );
+  const calories = Math.max(1200, maintenance + goalStrategy(profile).adjustment);
   const protein = Math.round(profile.weightKg * (profile.fitnessGoal === 'normal' ? 1.6 : 1.8));
   const fat = Math.round((calories * 0.25) / 9);
   const carbs = Math.max(0, Math.round((calories - protein * 4 - fat * 9) / 4));

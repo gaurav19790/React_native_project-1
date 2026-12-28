@@ -498,7 +498,7 @@ export default function NutritionTracker({
       {guideOpen && (
         <View style={ui.card}>
           <Text style={ui.label}>{goalLabel(profile.fitnessGoal)}</Text>
-          <Text style={ui.body}>{goalNutritionGuide(profile.fitnessGoal)}</Text>
+          <Text style={ui.body}>{goalNutritionGuide(profile)}</Text>
           <Text style={ui.caption}>
             Targets are starting estimates. Review your trend, energy and recovery before changing
             intake.

@@ -116,28 +116,3 @@ test('a failed device write keeps the editor open, retries once and rolls back c
     1,
   );
 });
-
-test('onboarding preview starts at step one and leaves the profile and real draft intact', async ({
-  page,
-}) => {
-  const savedDraft = JSON.stringify({ profile: { name: 'Existing draft' }, step: 4 });
-  await page.evaluate(
-    (value) => localStorage.setItem('gymcoach:onboarding:demo', value),
-    savedDraft,
-  );
-  await page.getByRole('tab', { name: 'Profile' }).click();
-  await page.getByRole('button', { name: 'View onboarding', exact: true }).click();
-  await page.getByRole('button', { name: 'Skip intro', exact: true }).click();
-  await expect(
-    page.getByRole('textbox', { name: 'What should we call you?', exact: true }),
-  ).toHaveValue('Alex');
-  await page
-    .getByRole('textbox', { name: 'What should we call you?', exact: true })
-    .fill('Preview change');
-  await page.getByRole('button', { name: 'Continue →', exact: true }).click();
-  await page.getByRole('button', { name: 'Close onboarding preview', exact: true }).click();
-  await expect(page.getByRole('textbox', { name: 'name', exact: true })).toHaveValue('Alex');
-  expect(await page.evaluate(() => localStorage.getItem('gymcoach:onboarding:demo'))).toBe(
-    savedDraft,
-  );
-});

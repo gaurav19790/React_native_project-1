@@ -6,7 +6,7 @@ import { FIREBASE_ACCOUNTS } from '../lib/account-mode';
 import { supabase } from '../lib/supabase';
 import { useSession } from './session-provider';
 import { useTheme } from './ui';
-export default function ProfileQuickActions({ onPreview }: { onPreview: () => void }) {
+export default function ProfileQuickActions() {
   const { ui, colors } = useTheme();
   const { session, setDemo } = useSession();
   const [busy, setBusy] = useState(false);
@@ -33,15 +33,6 @@ export default function ProfileQuickActions({ onPreview }: { onPreview: () => vo
   return (
     <View style={{ gap: 8, marginBottom: 16 }}>
       <View style={{ flexDirection: 'row', gap: 10 }}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="View onboarding"
-          style={[ui.secondary, { flex: 1, flexDirection: 'row', gap: 8 }]}
-          onPress={onPreview}
-        >
-          <Feather name="book-open" size={16} color={colors.green} />
-          <Text style={ui.secondaryText}>View onboarding</Text>
-        </Pressable>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={session ? 'Sign out / switch account' : 'Go to sign in'}

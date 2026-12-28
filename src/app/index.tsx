@@ -1,5 +1,4 @@
 import { themed, useTheme } from '../components/ui';
-import WelcomeScreen from '../components/welcome-screen';
 import BirthDatePicker from '../components/birth-date-picker';
 import ProfileQuickActions from '../components/profile-quick-actions';
 import { AppearanceSettings } from '../components/appearance';
@@ -245,8 +244,6 @@ function FitnessApp({ userId }: { userId?: string }) {
   const [trainingTipsOpen, setTrainingTipsOpen] = useState(false);
   const [profileSection, setProfileSection] = useState<ProfileSection>('details');
   const [foodEntryOpen, setFoodEntryOpen] = useState(false);
-  const [onboardingPreviewOpen, setOnboardingPreviewOpen] = useState(false);
-  const [onboardingPreviewStage, setOnboardingPreviewStage] = useState<'tour' | 'setup'>('tour');
   const [warmupOpen, setWarmupOpen] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [focus, setFocus] = useState<FocusFilter>('All');
@@ -1295,7 +1292,7 @@ function FitnessApp({ userId }: { userId?: string }) {
     return (
       <>
         <Header eyebrow="YOUR SPACE" title="Profile" />
-        <ProfileQuickActions onPreview={() => { setOnboardingPreviewStage('tour'); setOnboardingPreviewOpen(true); }} />
+        <ProfileQuickActions />
         <ProfileOverview
           profile={profileForm}
           email={session?.user.email}
@@ -1584,17 +1581,10 @@ function FitnessApp({ userId }: { userId?: string }) {
           !diaryOpen &&
           !counterExercise &&
           !foodEntryOpen &&
-          !onboardingPreviewOpen &&
           !conflict &&
           tab !== 'Profile'
         }
       />
-      <Modal visible={onboardingPreviewOpen} animationType="slide" presentationStyle="fullScreen" onRequestClose={() => setOnboardingPreviewOpen(false)}>
-        <SafeAreaView style={{ flex: 1, backgroundColor: COLORS.paper }}>
-          <View style={{ padding: 14, gap: 4 }}><Button label="Close onboarding preview" secondary onPress={() => setOnboardingPreviewOpen(false)} /><Text style={styles.cardHint}>Preview only. Changes here will not replace your saved profile.</Text></View>
-          {onboardingPreviewStage === 'tour' ? <WelcomeScreen startLabel="Continue to setup preview →" secondaryLabel="Close preview" onStart={() => setOnboardingPreviewStage('setup')} onSignIn={() => setOnboardingPreviewOpen(false)} /> : <OnboardingFlow preview initialProfile={profile} onComplete={() => setOnboardingPreviewOpen(false)} />}
-        </SafeAreaView>
-      </Modal>
       <WorkoutBuilder
         initialMuscle={muscleFocus}
         onUpgrade={() => { setBuilderOpen(false); setOfferOpen(true); }}

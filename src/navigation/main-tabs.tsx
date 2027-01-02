@@ -29,7 +29,7 @@ import { checkLogVersion } from '../features/workouts/workout-session';
 import { writeRoutine } from '../features/workouts/routine-editing';
 import { savedRoutineLimit, canUseNutritionTracking } from '../features/membership/feature-access';
 import { useMembership } from '../features/membership/membership-provider';
-import { AdScreenGate, FreeUserAdBanner } from '../features/ads/ads.native';
+import { AdScreenGate, FreeUserAdBanner } from '../features/ads/ads';
 import { Button, Card } from '../shared/ui/tab-elements';
 import { useStyles } from '../shared/ui/tab-styles';
 import { useMainTabs, type TabKey } from './use-main-tabs';

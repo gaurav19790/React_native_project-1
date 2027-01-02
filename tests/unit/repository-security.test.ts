@@ -5,7 +5,8 @@ import { credentialFindings, forbiddenRepositoryPath } from '../../scripts/secur
 
 test('repository guard rejects private credentials while allowing public SDK configuration', () => {
   for (const path of ['.env', 'firebase/.env.production', 'credentials/android/upload.jks',
-    'firebase/service-account.json', 'firebase/gymcoach-adminsdk-test.json', 'credentials.json'])
+    'firebase/service-account.json', 'firebase/gymcoach-adminsdk-test.json', 'credentials.json',
+    'firebase/ai-functions/.secret.local', 'firebase/ai-functions/.scan-usage.local.json', '.tester-accounts.local.json'])
     assert.equal(forbiddenRepositoryPath(path), true, path);
   for (const path of ['.env.example', 'firebase/.env.example', 'app.json', 'firebase/config/staging.json'])
     assert.equal(forbiddenRepositoryPath(path), false, path);
@@ -19,4 +20,5 @@ test('repository guard locates secrets without returning their values', () => {
   assert.deepEqual(findings, [{ category: 'RevenueCat secret', line: 2 }]);
   assert.equal(JSON.stringify(findings).includes(fake), false);
   assert.equal(credentialFindings('"type": "service_' + 'account"').length, 1);
+  assert.deepEqual(credentialFindings('AQ.'+'b'.repeat(40)),[{category:'Google AI secret',line:1}]);
 });

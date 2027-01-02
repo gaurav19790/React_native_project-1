@@ -1,0 +1,1 @@
+Compact weekly progress charts and date calendar. Starter includes 7-day history; Coach Plus unlocks full saved history and nutrition tracking. Improved training focus and preference saving. Cloud AI food scanning remains unavailable in this release.

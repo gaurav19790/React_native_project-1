@@ -4,7 +4,7 @@ import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { SessionProvider } from '../features/account/session-provider';
 import { MembershipProvider } from '../features/membership/membership-provider';
-import { AdsProvider } from '../features/ads/ads.native';
+import { AdsProvider } from '../features/ads/ads';
 import { FirebaseFoundationProbe } from '../services/diagnostics/firebase-foundation-probe';
 import { DiagnosticsInitializer } from '../services/diagnostics/diagnostics-initializer';
 import FitnessDataProvider from '../state/fitness-data-provider';

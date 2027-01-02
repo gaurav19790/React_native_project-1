@@ -1,0 +1,68 @@
+name: GymCoach quality checks
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: quality-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  application:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      CI: '1'
+      EXPO_NO_TELEMETRY: '1'
+      EXPO_PUBLIC_REVENUECAT_USE_TEST_STORE: 'false'
+      EXPO_PUBLIC_ADMOB_USE_TEST_ADS: 'true'
+      EXPO_PUBLIC_AI_ENABLED: 'false'
+      EXPO_PUBLIC_RELEASE_MODE: full
+      EXPO_PUBLIC_ACCOUNT_BACKEND: firebase
+      GYMCOACH_FIREBASE_ENV: staging
+      GYMCOACH_STAGING_APP: '1'
+      EXPO_PUBLIC_LOCAL_PREVIEW: 'true'
+      E2E_EXPORT_DIR: dist
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run check:secrets
+      - run: npm run check:foundation
+      - run: npm run check:store
+      - run: npm run check
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '25'
+      - run: npm run test:firebase-rules
+      - run: npm run test:firebase-customers
+      - run: npm run build:web
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+      - run: npm run build:native-bundles
+      - name: Export core release
+        run: node node_modules/expo/bin/cli export --platform web --output-dir artifacts/core-release-ci --max-workers 2
+        env:
+          EXPO_PUBLIC_RELEASE_MODE: core
+      - name: Verify core release routes
+        run: npm run test:e2e -- tests/e2e/core-release.spec.ts
+        env:
+          EXPO_PUBLIC_RELEASE_MODE: core
+          E2E_EXPORT_DIR: artifacts/core-release-ci
+      - name: Export customer authentication gate
+        run: node node_modules/expo/bin/cli export --platform web --output-dir artifacts/customer-auth-ci --max-workers 2
+        env:
+          EXPO_PUBLIC_LOCAL_PREVIEW: 'false'
+      - name: Verify customer login is required
+        run: npm run test:e2e -- tests/e2e/customer-access.spec.ts
+        env:
+          EXPO_PUBLIC_LOCAL_PREVIEW: 'false'
+          E2E_EXPORT_DIR: artifacts/customer-auth-ci
+
+# No deployments, production secrets, or cloud billing changes run in CI.

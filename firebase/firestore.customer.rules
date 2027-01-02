@@ -1,0 +1,83 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Private data model (no public profiles or client-writable entitlements):
+    // accounts/{uid}: ownerUid string, status active|deleting, createdAt timestamp,
+    // optional deletionAt timestamp. Ownership/creation time are immutable.
+    // accounts/{uid}/fitness/current: ownerUid string, schemaVersion 1,
+    // revision integer, updatedAt timestamp, payload bounded opaque JSON string.
+    // Payload contains private fitness state, NEVER authorization or billing state.
+    // A minimal deleting marker blocks replay by an already-issued auth token.
+    function isOwner(uid) {
+      return request.auth != null && request.auth.uid == uid &&
+        request.auth.token.email_verified == true;
+    }
+    function accountPath(uid) { return /databases/$(database)/documents/accounts/$(uid); }
+    function sessionPath(uid) { return /databases/$(database)/documents/deviceSessions/$(uid); }
+    function activeDevice(uid) {
+      // Legacy clients are allowed until an upgraded client claims this account.
+      // auth_time is signed by Firebase and survives ID-token refreshes.
+      return isOwner(uid) && (!exists(sessionPath(uid)) ||
+        request.auth.token.auth_time >= get(sessionPath(uid)).data.authTime);
+    }
+    function validSession(data) {
+      return data.keys().hasAll(['authTime', 'installationId', 'updatedAt']) &&
+        data.keys().hasOnly(['authTime', 'installationId', 'updatedAt']) &&
+        data.authTime is int && data.authTime > 0 && data.authTime == request.auth.token.auth_time &&
+        data.installationId is string && data.installationId.size() >= 16 && data.installationId.size() <= 128 &&
+        data.updatedAt == request.time;
+    }
+    match /deviceSessions/{uid} {
+      allow get: if isOwner(uid);
+      allow list, delete: if false;
+      allow create: if isOwner(uid) && validSession(request.resource.data) &&
+        (!exists(accountPath(uid)) || activeAccount(uid));
+      allow update: if isOwner(uid) && validSession(request.resource.data) &&
+        request.resource.data.authTime > resource.data.authTime &&
+        (!exists(accountPath(uid)) || activeAccount(uid));
+    }
+    function activeAccount(uid) {
+      return exists(accountPath(uid)) && get(accountPath(uid)).data.status == 'active';
+    }
+    function activeAfter(uid) { return getAfter(accountPath(uid)).data.status == 'active'; }
+    function validAccount(data, uid) {
+      return data.keys().hasAll(['ownerUid', 'status', 'createdAt']) &&
+        data.keys().hasOnly(['ownerUid', 'status', 'createdAt', 'deletionAt']) &&
+        data.ownerUid is string && data.ownerUid.size() <= 128 && data.ownerUid == uid &&
+        data.status in ['active', 'deleting'] && data.createdAt is timestamp &&
+        data.createdAt <= request.time &&
+        ((data.status == 'active' && !('deletionAt' in data)) ||
+         (data.status == 'deleting' && data.deletionAt is timestamp && data.deletionAt <= request.time));
+    }
+    function validFitness(data, uid) {
+      return data.keys().hasAll(['ownerUid', 'schemaVersion', 'revision', 'updatedAt', 'payload']) &&
+        data.keys().hasOnly(['ownerUid', 'schemaVersion', 'revision', 'updatedAt', 'payload']) &&
+        data.ownerUid is string && data.ownerUid.size() <= 128 && data.ownerUid == uid &&
+        data.schemaVersion == 1 && data.revision is int && data.revision > 0 && data.revision <= 1000000000 &&
+        data.updatedAt is timestamp && data.updatedAt == request.time &&
+        data.payload is string && data.payload.size() >= 2 && data.payload.size() <= 200000 &&
+        data.payload.matches('^[{].*[}]$');
+    }
+    match /accounts/{uid} {
+      allow read: if activeDevice(uid);
+      allow create: if activeDevice(uid) && validAccount(request.resource.data, uid) &&
+        request.resource.data.status == 'active' && request.resource.data.createdAt == request.time;
+      allow update: if activeDevice(uid) && validAccount(request.resource.data, uid) &&
+        request.resource.data.ownerUid == resource.data.ownerUid &&
+        request.resource.data.createdAt == resource.data.createdAt &&
+        resource.data.status == 'active' && request.resource.data.status == 'deleting' &&
+        request.resource.data.deletionAt == request.time;
+      allow delete: if false;
+      match /fitness/current {
+        allow read: if activeDevice(uid) && activeAccount(uid);
+        allow create: if activeDevice(uid) && activeAfter(uid) && validFitness(request.resource.data, uid) &&
+          request.resource.data.revision == 1;
+        allow update: if activeDevice(uid) && activeAfter(uid) && validFitness(request.resource.data, uid) &&
+          request.resource.data.ownerUid == resource.data.ownerUid &&
+          request.resource.data.revision == resource.data.revision + 1;
+        allow delete: if activeDevice(uid) && exists(accountPath(uid));
+      }
+    }
+    match /{document=**} { allow read, write: if false; }
+  }
+}

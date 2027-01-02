@@ -1,0 +1,22 @@
+{
+  "staging": {
+    "projectId": "gymcoach-19790-staging",
+    "appId": "1:282223196272:web:26d0902198ca5b4d2a5cb5",
+    "storageBucket": "gymcoach-19790-staging.firebasestorage.app",
+    "apiKey": "AIzaSyCmazqFtW6raENzJ1ceTLg-i-WabqVsPpE",
+    "authDomain": "gymcoach-19790-staging.firebaseapp.com",
+    "messagingSenderId": "282223196272",
+    "projectNumber": "282223196272",
+    "version": "2"
+  },
+  "production": {
+    "projectId": "gymcoach-19790-prod",
+    "appId": "1:980714449844:web:14369eeccf2ea467c4a0e1",
+    "storageBucket": "gymcoach-19790-prod.firebasestorage.app",
+    "apiKey": "AIzaSyCTaTK2RYPoiSRGZTfOZxnP2wxyUfr5NrY",
+    "authDomain": "gymcoach-19790-prod.firebaseapp.com",
+    "messagingSenderId": "980714449844",
+    "projectNumber": "980714449844",
+    "version": "2"
+  }
+}

@@ -1,0 +1,135 @@
+{
+  "cli": {
+    "appVersionSource": "remote"
+  },
+  "build": {
+    "firebase-foundation": {
+      "extends": "device-preview",
+      "environment": "preview",
+      "developmentClient": true,
+      "autoIncrement": false,
+      "env": {
+        "GYMCOACH_FIREBASE_ENV": "staging",
+        "GYMCOACH_FOUNDATION_CHECK": "1",
+        "EXPO_PUBLIC_ADMOB_USE_TEST_ADS": "true"
+      },
+      "android": {
+        "buildType": "apk",
+        "withoutCredentials": true,
+        "resourceClass": "medium"
+      }
+    },
+    "development": {
+      "developmentClient": true,
+      "distribution": "internal"
+    },
+    "preview": {
+      "distribution": "internal",
+      "env": {
+        "EXPO_PUBLIC_REVENUECAT_USE_TEST_STORE": "false",
+        "EXPO_PUBLIC_ADMOB_USE_TEST_ADS": "true"
+      },
+      "android": {
+        "buildType": "apk"
+      },
+      "ios": {
+        "simulator": true
+      }
+    },
+    "production": {
+      "autoIncrement": true,
+      "env": {
+        "EXPO_PUBLIC_STAGING_TEST_CONTROLS": "false",
+        "EXPO_PUBLIC_REVENUECAT_USE_TEST_STORE": "false",
+        "EXPO_PUBLIC_ADMOB_USE_TEST_ADS": "false",
+        "EXPO_PUBLIC_AI_ENABLED": "false",
+        "EXPO_PUBLIC_RELEASE_MODE": "core"
+      },
+      "android": {
+        "buildType": "app-bundle"
+      }
+    },
+    "signing-check": {
+      "extends": "production",
+      "credentialsSource": "local",
+      "autoIncrement": false
+    },
+    "release-candidate": {
+      "extends": "production",
+      "credentialsSource": "local",
+      "autoIncrement": true,
+      "environment": "production"
+    },
+    "device-preview": {
+      "extends": "release-candidate",
+      "distribution": "internal",
+      "environment": "production",
+      "env": {
+        "EXPO_PUBLIC_REVENUECAT_USE_TEST_STORE": "false",
+        "EXPO_PUBLIC_ADMOB_USE_TEST_ADS": "true"
+      },
+      "android": {
+        "buildType": "apk"
+      }
+    },
+    "android-ui-test": {
+      "extends": "firebase-foundation",
+      "developmentClient": false,
+      "env": {
+        "GYMCOACH_FOUNDATION_CHECK": "0",
+        "GYMCOACH_SANDBOX_UI": "1",
+        "EXPO_PUBLIC_AI_ENABLED": "false"
+      }
+    },
+    "firebase-customer-preview": {
+      "extends": "firebase-foundation",
+      "developmentClient": false,
+      "env": {
+        "EXPO_PUBLIC_STAGING_TEST_CONTROLS": "true",
+        "GYMCOACH_FOUNDATION_CHECK": "0",
+        "GYMCOACH_STAGING_APP": "1",
+        "EXPO_PUBLIC_ACCOUNT_BACKEND": "firebase",
+        "EXPO_PUBLIC_AI_ENABLED": "false",
+        "EXPO_PUBLIC_RELEASE_MODE": "full"
+      }
+    },
+    "firebase-play-internal": {
+      "extends": "release-candidate",
+      "developmentClient": false,
+      "env": {
+        "GYMCOACH_FIREBASE_ENV": "production",
+        "GYMCOACH_FOUNDATION_CHECK": "0",
+        "GYMCOACH_SANDBOX_UI": "0",
+        "GYMCOACH_STAGING_APP": "0",
+        "EXPO_PUBLIC_LOCAL_PREVIEW": "false",
+        "EXPO_PUBLIC_ACCOUNT_BACKEND": "firebase",
+        "EXPO_PUBLIC_PRIVACY_POLICY_URL": "https://gymcoach-19790-prod.web.app/privacy.html",
+        "EXPO_PUBLIC_TERMS_URL": "https://gymcoach-19790-prod.web.app/terms.html",
+        "EXPO_PUBLIC_DELETION_URL": "https://gymcoach-19790-prod.web.app/delete-account.html",
+        "EXPO_PUBLIC_STAGING_TEST_CONTROLS": "false",
+        "EXPO_PUBLIC_REVENUECAT_USE_TEST_STORE": "false",
+        "EXPO_PUBLIC_ADMOB_USE_TEST_ADS": "false",
+        "EXPO_PUBLIC_AI_ENABLED": "false",
+        "EXPO_PUBLIC_RELEASE_MODE": "full"
+      },
+      "android": {
+        "buildType": "app-bundle"
+      }
+    },
+    "firebase-core-preview": {
+      "extends": "firebase-foundation",
+      "developmentClient": false,
+      "env": {
+        "EXPO_PUBLIC_STAGING_TEST_CONTROLS": "true",
+        "GYMCOACH_FOUNDATION_CHECK": "0",
+        "GYMCOACH_STAGING_APP": "1",
+        "EXPO_PUBLIC_ACCOUNT_BACKEND": "firebase",
+        "EXPO_PUBLIC_AI_ENABLED": "false",
+        "EXPO_PUBLIC_RELEASE_MODE": "core"
+      }
+    }
+  },
+  "submit": {
+    "production": {}
+  }
+}

@@ -1,0 +1,15 @@
+# GymCoach 1.0.8 release review
+
+Source commit a40683680190f964b1038db168487766edd581cd includes the workout diary, kg/lb input, warm-up sets, exercise notes, previous-set comparisons, working-set records, date rollover handling, weekly dashboard corrections and Form Studio. Form Studio contains 25 reference entries, three live counters, manual practice history and comparison, and experimental on-device photo/video review for three movements. Cloud AI remains disabled. Physical counting accuracy has not been established.
+
+The isolated GymCoach Test APK was installed over the existing test app with data preservation. Its final screen inspection awaits an unlocked phone. This test APK reuses the compatible existing native runtime and replaces its JavaScript. The production bundle is compiled separately from source on GitHub.
+
+Local TypeScript, lint and 100 unit tests passed. The browser checks covered saving, editing, warm-up and notes persistence, previous sessions, rest timing, midnight rollover, diary input in kg and lb, dashboard date filtering, Form Studio history, and the first-screen workout layout. The initial two diary failures were caused by an exact test locator omitting the demo button's arrow. The corrected desktop and mobile tests passed. Both GitHub quality workflows for the source commit completed successfully, including database rules tests and full browser checks.
+
+Direct Play Console inspection found version 10 (1.0.7) live in Production with target SDK 36. Version 4 (1.0.3) remains active in Open testing with target SDK 31. The older active testing release is consistent with the target-API warning. Replace it with a compliant bundle or end that test as appropriate, then recheck Policy status. Version 11 also targets SDK 36. No Play publishing or testing-track change was performed during this review.
+
+The configured AdMob app, banner, interstitial and rewarded IDs match the owner's supplied IDs. Ads require known free membership and consent eligibility. Verified paid and unknown membership states suppress ads. The optional reward pauses banners and interstitials for 30 minutes. The live Android RevenueCat default offering returned no packages on this check. Actual purchase, restoration, expiration and paid ad removal need a Play-installed purchase test after the offering is configured.
+
+No GymCoach-specific Terms or deletion page was found on the supplied blogs, their public page sitemaps or the signed-in Blogger profile. The current Play listing uses another generic blog privacy page. Reviewed local publication files are in artifacts/gymcoach-site. Publishing them under the owner's identity remains pending approval. The release points to the planned GymCoach Firebase URLs, and checks that app-specific policy pages are available before enabling new purchases. These URLs alone do not prove publication.
+
+Full dark mode remains a separate feature cycle. See DARK_MODE_ACCEPTANCE.md. The release currently requests a light interface. This report does not certify medical outcomes, counting accuracy or Google Play approval.

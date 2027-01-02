@@ -27,7 +27,7 @@ test('Today follows the local schedule and counts only completed days and weigh-
   await page.getByText('Mon', { exact: true }).click();
   await expect(page.getByText('Upper body', { exact: true })).toBeVisible();
   await page.getByRole('tab', { name: 'Today' }).click();
-  await expect(page.getByText('Legs and core', { exact: true })).toBeVisible();
+  await expect(page.getByText('Legs', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'See plan', exact: true }).click();
-  await expect(page.getByText('Legs and core', { exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Legs', exact: true })).toBeVisible();
 });

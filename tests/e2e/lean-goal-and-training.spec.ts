@@ -31,7 +31,7 @@ test('lean muscle onboarding persists and working sets can be saved, updated and
   await leanGoal.click();
   await expect(leanGoal).toHaveAttribute('aria-pressed', 'true');
   await page.screenshot({
-    path: `artifacts/lean-goal-${testInfo.project.name}.png`,
+    path: `artifacts/qa/screenshots/lean-goal-${testInfo.project.name}.png`,
     animations: 'disabled',
     fullPage: true,
     scale: 'css',
@@ -77,9 +77,7 @@ test('lean muscle onboarding persists and working sets can be saved, updated and
   await page.getByRole('tab', { name: 'Workout' }).click();
   await page.getByText('Mon', { exact: true }).click();
   await expect(page.getByText('Your first weeks, made simple', { exact: true })).toHaveCount(0);
-  await page.getByRole('button', { name: 'Workout tips', exact: true }).click();
-  await expect(page.getByText('Your first weeks, made simple', { exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Workout tips', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Workout tips', exact: true })).toHaveCount(0);
   const logButton = page.getByRole('button', { name: /^Log sets for / }).first();
   await logButton.click();
   await page.getByRole('button', { name: 'Save working sets', exact: true }).click();
@@ -116,7 +114,7 @@ test('lean muscle onboarding persists and working sets can be saved, updated and
     .click();
   await expect(page.getByRole('textbox', { name: 'Set 1 reps', exact: true })).toHaveValue('10');
   await page.screenshot({
-    path: `artifacts/working-sets-${testInfo.project.name}.png`,
+    path: `artifacts/qa/screenshots/working-sets-${testInfo.project.name}.png`,
     animations: 'disabled',
     fullPage: true,
     scale: 'css',

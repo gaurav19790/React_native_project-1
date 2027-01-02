@@ -2,6 +2,7 @@ import { defineConfig, devices } from '@playwright/test';
 
 export default defineConfig({
   testDir: './tests/e2e',
+  outputDir: './artifacts/qa/test-results',
   timeout: 180000,
   fullyParallel: false,
   workers: 1,

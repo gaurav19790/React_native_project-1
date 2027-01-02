@@ -1,0 +1,3 @@
+{
+  "functions": [{ "source": "firebase/ai-functions", "codebase": "gymcoach-ai", "predeploy": ["npm --prefix firebase/ai-functions run prepare:catalog"] }]
+}

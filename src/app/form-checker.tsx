@@ -1,9 +1,9 @@
 import { Redirect } from 'expo-router';
-import FormCoachScreen from '../components/form-coach-screen';
-import { RELEASE_FEATURES } from '../lib/release-features';
-import { useSession } from '../components/session-provider';
-import { LOCAL_PREVIEW_ALLOWED } from '../lib/local-preview';
-import { useFitnessData } from '../lib/fitness-context';
+import FormCoachScreen from '../features/form-tracking/ui/form-coach-screen';
+import { RELEASE_FEATURES } from '../config/release-features';
+import { useSession } from '../features/account/session-provider';
+import { LOCAL_PREVIEW_ALLOWED } from '../config/local-preview';
+import { useFitnessData } from '../state/fitness-context';
 export default function FormCheckerRoute() {
   const { session, demo, loading } = useSession();
   const { ready } = useFitnessData();

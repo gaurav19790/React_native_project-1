@@ -100,7 +100,7 @@ test('credential labels stay visible and password visibility is controlled', asy
   await page.getByRole('button', { name: 'Already a member? Sign in' }).click();
   await expect(page.getByText('Use the email and password you registered with GymCoach.')).toBeVisible();
   await expect(password).toHaveAttribute('type', 'password');
-  await page.screenshot({ path: `artifacts/login-redesign-${testInfo.project.name}.png`, fullPage: true, animations: 'disabled' });
+  await page.screenshot({ path: `artifacts/qa/screenshots/login-redesign-${testInfo.project.name}.png`, fullPage: true, animations: 'disabled' });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
 

@@ -17,7 +17,7 @@ test('onboarding validates, resumes, personalizes and persists tracking', async 
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto('/');
   await expect(page.getByText('Know your next move.', { exact: true })).toBeVisible();
-  await page.screenshot({ path: `artifacts/welcome-${testInfo.project.name}.png`, scale: 'css', fullPage: true });
+  await page.screenshot({ path: `artifacts/qa/screenshots/welcome-${testInfo.project.name}.png`, scale: 'css', fullPage: true });
   await page.getByRole('button', { name: /^(Build my plan →|Explore local demo)$/ }).click();
   await expect(page.getByText('First, let’s meet.')).toBeVisible();
   await page.getByRole('button', { name: 'Continue →' }).click();
@@ -55,7 +55,7 @@ test('onboarding validates, resumes, personalizes and persists tracking', async 
   await expect(page.getByText('3 days / week · 30 min · home')).toBeVisible();
   await page.getByText('Meet your next chapter.').scrollIntoViewIfNeeded();
   await page.screenshot({
-    path: `artifacts/onboarding-${testInfo.project.name}.png`,
+    path: `artifacts/qa/screenshots/onboarding-${testInfo.project.name}.png`,
     fullPage: true,
     scale: 'css',
   });
@@ -63,7 +63,7 @@ test('onboarding validates, resumes, personalizes and persists tracking', async 
   await expect(page.getByRole('radio')).toHaveCount(0);
   await expect(page.getByText('Hey, Alex')).toBeVisible();
   await page.getByRole('tab', { name: 'Workout' }).click();
-  await expect(page.getByText('Full body', { exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Legs', exact: true })).toBeVisible();
   await expect(page.getByText(/Dumbbell|Cable Row|Bench Press/)).toHaveCount(0);
   await page.getByRole('button', { name: 'Mark workout complete', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Mark workout as not done' })).toBeVisible();
@@ -110,7 +110,7 @@ test('onboarding validates, resumes, personalizes and persists tracking', async 
     .toBeGreaterThanOrEqual(1);
   await expect(page.getByText('Loading reference photo…')).toHaveCount(0);
   await page.screenshot({
-    path: `artifacts/exercise-photos-${testInfo.project.name}.png`,
+    path: `artifacts/qa/screenshots/exercise-photos-${testInfo.project.name}.png`,
     scale: 'css',
     fullPage: true,
   });

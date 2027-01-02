@@ -38,3 +38,20 @@ firebase/*adminsdk*.json
 firebase/config/*.local.json
 google-services.json
 GoogleService-Info.plist
+
+# Machine-specific IDE connections and owner-supplied planning documents
+.vscode/mcp.json
+/docs/reference-local/
+
+# Local native toolchain paths
+/.android-local.json
+
+# Gemini backend local secrets and generated catalog asset
+/firebase/ai-functions/.secret.local
+/firebase/ai-functions/.env*
+/firebase/ai-functions/exercises.json
+/.tester-accounts.local.json
+.scan-usage.local.json*
+
+# Explicit source-only backup of native configuration; signing files stay ignored.
+!/native-config/android/

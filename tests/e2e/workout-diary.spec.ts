@@ -52,7 +52,7 @@ test('quick logging outside the plan keeps the date, exact load, notes and earli
   await expect(page.getByText('1. 22.5 lb × 10 reps')).toBeVisible();
   await expect(page.getByText('2. 22.5 lb × 8 reps')).toBeVisible();
   await expect(page.getByText('183.7', { exact: true }).last()).toBeVisible();
-  await page.screenshot({ path: `artifacts/diary-${info.project.name}.png`, scale: 'css' });
+  await page.screenshot({ path: `artifacts/qa/screenshots/diary-${info.project.name}.png`, scale: 'css' });
   await button('Diary for 2026-11-19').click();
   await expect(page.getByText('1. Bodyweight / unloaded × 12 reps')).toBeVisible();
   const logs = await page.evaluate(() => JSON.parse(localStorage.getItem('fitform:mvp-state:v1')!).trainingLogs);

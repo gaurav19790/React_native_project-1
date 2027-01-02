@@ -1,0 +1,19 @@
+{
+  "name": "gymcoach-ai-functions",
+  "private": true,
+  "type": "module",
+  "main": "index.mjs",
+  "engines": {
+    "node": "22"
+  },
+  "scripts": {
+    "prepare:catalog": "node prepare-catalog.mjs",
+    "test": "node --test policy.test.mjs handler.test.mjs scan-allowance.test.mjs"
+  },
+  "dependencies": {
+    "firebase-admin": "^13.0.0",
+    "firebase-functions": "^6.0.0",
+    "GymCoachPro": "file:../..",
+    "zod": "^4.0.0"
+  }
+}

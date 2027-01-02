@@ -1,10 +1,11 @@
 import { expect, test } from '@playwright/test';
 import { DEFAULT_PROFILE, INITIAL_STATE } from '../../src/data/default-profile';
-import { trainingGuide } from '../../src/lib/fitness-goals';
+import { trainingGuide } from '../../src/features/profile/fitness-goals';
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(
     (state) => {
+      if (localStorage.getItem('fitform:mvp-state:v1')) return;
       const now = new Date();
       const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
       state.completedExercises = [`${today}:0:0:Retired exercise`];
@@ -31,7 +32,7 @@ async function expectPlanInFirstScreen(page: import('@playwright/test').Page) {
   expect(bounds!.y + 35).toBeLessThan(page.viewportSize()!.height - 80);
 }
 
-test('the workout plan starts in the first screen and long guidance opens on demand', async ({
+test('the workout plan starts in the first screen without the removed guidance controls', async ({
   page,
 }, info) => {
   await expectPlanInFirstScreen(page);
@@ -49,14 +50,34 @@ test('the workout plan starts in the first screen and long guidance opens on dem
     page.getByText(trainingGuide(DEFAULT_PROFILE).preparation, { exact: true }),
   ).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Check my form', exact: true })).toBeVisible();
-  await page.screenshot({ path: `artifacts/workout-grid-${info.project.name}.png`, scale: 'css' });
-  await page.getByRole('button', { name: 'Workout tips', exact: true }).click();
-  await expect(
-    page.getByText(trainingGuide(DEFAULT_PROFILE).preparation, { exact: true }),
-  ).toBeVisible();
+  await page.screenshot({ path: `artifacts/qa/screenshots/workout-grid-${info.project.name}.png`, scale: 'css' });
+  await expect(page.getByRole('button', { name: 'Workout tips', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Warm-up and session guidance', exact: true })).toHaveCount(0);
   await page.getByRole('tab', { name: 'Today' }).click();
   await page.getByRole('tab', { name: 'Workout' }).click();
   await expectPlanInFirstScreen(page);
+});
+
+test('choosing a weekday focus survives reopening and keeps the original day intact', async ({ page }) => {
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  await page.getByRole('checkbox', { name: 'Complete Dumbbell Squat' }).click();
+  await button('Wed').click();
+  await expect(page.getByText('Upper body', { exact: true })).toBeVisible();
+  await button('Change Wednesday focus').click();
+  await expect(page.getByText(/Log working sets on two Wednesdays/)).toBeVisible();
+  await button('Arms & biceps').click();
+  await expect(page.getByText('Arms & biceps', { exact: true })).toBeVisible();
+  await expect(page.getByRole('checkbox')).toHaveCount(6);
+  await button('Mon').click();
+  await expect(page.getByRole('checkbox', { name: 'Complete Dumbbell Squat' })).toBeChecked();
+  await page.reload();
+  await page.getByRole('button', { name: 'Explore local demo' }).click();
+  await page.getByRole('tab', { name: 'Workout' }).click();
+  await button('Wed').click();
+  await expect(page.getByText('Arms & biceps', { exact: true })).toBeVisible();
+  await button('Change Wednesday focus').click();
+  await button('Restore plan · Upper body').click();
+  await expect(page.getByText('Upper body', { exact: true })).toBeVisible();
 });
 
 test('a temporary swap opens the correct exercise log and can be undone', async ({ page }) => {
@@ -76,17 +97,11 @@ test('a temporary swap opens the correct exercise log and can be undone', async 
   await expect(button('Log sets for Bodyweight Squat')).toHaveCount(0);
 });
 
-test('focus filters collapse and restore the full exercise list', async ({ page }) => {
-  const filter = page.getByRole('button', { name: 'Filter exercises' });
-  const push = page.getByRole('button', { name: 'Push', exact: true });
-  await expect(push).toHaveCount(0);
-  await filter.click();
-  await push.click();
-  await expect(filter.getByText('Push', { exact: true })).toBeVisible();
-  await expect(push).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Log sets for Dumbbell Squat' })).toHaveCount(0);
-  await filter.click();
-  await page.getByRole('button', { name: 'All', exact: true }).click();
+test('muscle buttons remain available without a second exercise filter', async ({ page }) => {
+  await expect(page.getByRole('button', { name: 'Filter exercises' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Push', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Train Chest every Monday', exact: true })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Train Back every Monday', exact: true })).toBeEnabled();
   await expect(page.getByRole('checkbox')).toHaveCount(6);
 });
 
@@ -120,7 +135,7 @@ test('camera exercise dropdown filters and closes without showing a row of exerc
     page.getByRole('textbox', { name: 'Search camera exercises', exact: true }),
   ).toHaveCount(0);
   await expect(page.getByLabel('0 tracked reps')).toBeVisible();
-  await page.screenshot({ path: `artifacts/camera-layout-${info.project.name}.png`, scale: 'css' });
+  await page.screenshot({ path: `artifacts/qa/screenshots/camera-layout-${info.project.name}.png`, scale: 'css' });
   await page.getByRole('button', { name: 'Choose exercise', exact: true }).click();
   await page
     .getByRole('textbox', { name: 'Search camera exercises', exact: true })

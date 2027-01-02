@@ -28,6 +28,8 @@ test('counter reviews, validates, appends once and persists multiple sets', asyn
   await page.getByRole('button', { name: 'Exercise rep counter', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Choose exercise', exact: true })).toHaveCount(0);
   await expect(page.getByLabel('0 tracked reps')).toBeVisible();
+  await expect(page.getByText(/Both sides are tracked automatically/)).toBeVisible();
+  await expect(page.getByRole('button', { name: /^(Left|Right) side$/ })).toHaveCount(0);
   await expect(page.getByText('Live camera guidance on mobile', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Finish set & review', exact: true }).click();
   await page.getByRole('textbox', { name: 'Find exercise for this set' }).fill('Pushups');
@@ -39,11 +41,13 @@ test('counter reviews, validates, appends once and persists multiple sets', asyn
   await expect(page.getByRole('button', { name: 'Set added', exact: true })).toBeDisabled();
   await page.getByRole('button', { name: 'Start next set', exact: true }).click();
   await page.getByRole('button', { name: 'Finish set & review', exact: true }).click();
-  await page.getByRole('textbox', { name: 'Find exercise for this set' }).fill('Pushups');
-  await page.getByRole('button', { name: 'Pushups', exact: true }).click();
+  await page.getByRole('button', { name: 'Repeat Pushups', exact: true }).click();
   await page.getByRole('textbox', { name: 'Reviewed reps', exact: true }).fill('8');
   await page.getByRole('button', { name: 'Save reviewed set', exact: true }).click();
-  await page.screenshot({ path: `artifacts/rep-counter-${info.project.name}.png`, fullPage: true });
+  await page.screenshot({
+    path: `artifacts/qa/screenshots/rep-counter-${info.project.name}.png`,
+    fullPage: true,
+  });
   await page.getByRole('button', { name: 'Close counter', exact: true }).click();
   await page.reload();
   await page.getByRole('button', { name: 'Explore local demo' }).click();

@@ -4,7 +4,7 @@ import { resolve, sep, extname } from 'node:path';
 const root = resolve(process.env.E2E_EXPORT_DIR ?? 'dist');
 const types = { '.html': 'text/html', '.js': 'application/javascript', '.json': 'application/json',
   '.css': 'text/css', '.png': 'image/png', '.webp': 'image/webp', '.svg': 'image/svg+xml',
-  '.ico': 'image/x-icon', '.ttf': 'font/ttf', '.woff': 'font/woff', '.woff2': 'font/woff2' };
+  '.mp4': 'video/mp4', '.ico': 'image/x-icon', '.ttf': 'font/ttf', '.woff': 'font/woff', '.woff2': 'font/woff2' };
 createServer(async (request, response) => {
   try {
     const pathname = decodeURIComponent(new URL(request.url, 'http://localhost').pathname);

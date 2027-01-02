@@ -64,3 +64,31 @@ test('deletion is one-way and blocks token replay, undelete and writes in the de
   await assertFails(setDoc(parent, account('a')));
   await assertFails(deleteDoc(parent));
 });
+
+test('new authenticated device replaces old tokens without allowing replay, forgery or cross-user access', async () => {
+  const login = (uid, authTime) => env.authenticatedContext(uid, { email_verified: true, auth_time: authTime }).firestore();
+  const first = login('device-user', 100);
+  const second = login('device-user', 101);
+  const path = 'deviceSessions/device-user';
+  const session = (authTime, installationId) => ({ authTime, installationId, updatedAt: serverTimestamp() });
+  await setDoc(doc(first, 'accounts/device-user'), account('device-user'));
+  await setDoc(doc(first, 'accounts/device-user/fitness/current'), fitness('device-user'));
+  await assertSucceeds(setDoc(doc(first, path), session(100, 'first-installation')));
+  await assertFails(setDoc(doc(first, path), session(999, 'forged-installation')));
+  await assertFails(setDoc(doc(first, path), session(100, 'other-installation')));
+  await assertFails(deleteDoc(doc(first, path)));
+  await assertFails(getDoc(doc(login('other', 102), path)));
+  await assertFails(getDocs(collection(first, 'deviceSessions')));
+  await assertSucceeds(setDoc(doc(second, path), session(101, 'second-installation')));
+  await assertFails(getDoc(doc(first, 'accounts/device-user')));
+  await assertFails(getDoc(doc(first, 'accounts/device-user/fitness/current')));
+  await assertFails(setDoc(doc(first, 'accounts/device-user/fitness/current'), fitness('device-user', 2)));
+  await assertFails(deleteDoc(doc(first, 'accounts/device-user/fitness/current')));
+  await assertFails(setDoc(doc(first, path), session(100, 'first-installation')));
+  await assertSucceeds(getDoc(doc(first, path))); // previous app can observe replacement and sign out
+  await assertSucceeds(getDoc(doc(second, 'accounts/device-user/fitness/current')));
+  await assertSucceeds(setDoc(doc(second, 'accounts/device-user/fitness/current'), fitness('device-user', 2)));
+  const back = login('device-user', 102);
+  await assertSucceeds(setDoc(doc(back, path), session(102, 'first-installation')));
+  await assertFails(getDoc(doc(second, 'accounts/device-user/fitness/current')));
+});

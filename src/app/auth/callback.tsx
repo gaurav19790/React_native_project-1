@@ -2,8 +2,8 @@ import { useEffect } from 'react';
 import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useSession } from '../../components/session-provider';
-import { useTheme } from '../../components/ui';
+import { useSession } from '../../features/account/session-provider';
+import { useTheme } from '../../shared/ui/theme';
 
 export default function AuthCallbackScreen() {
   const { ui, colors } = useTheme();

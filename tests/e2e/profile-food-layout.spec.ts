@@ -30,7 +30,7 @@ test('profile groups preferences and keeps account controls out of personal deta
   await expect(page.getByRole('textbox', { name: 'name', exact: true })).toHaveValue('Alex');
   await expect(page.getByRole('button', { name: 'Explore Coach Plus options' })).toHaveCount(0);
   await page.screenshot({
-    path: `artifacts/profile-dashboard-${testInfo.project.name}.png`,
+    path: `artifacts/qa/screenshots/profile-dashboard-${testInfo.project.name}.png`,
     fullPage: false,
   });
   await page.getByRole('button', { name: 'Training preferences', exact: true }).click();
@@ -57,7 +57,7 @@ test('nutrition actions are visible immediately and cancelling entry does not lo
   expect(bounds!.y + bounds!.height).toBeLessThan(page.viewportSize()!.height - 70);
   await expect(page.getByRole('textbox', { name: 'Meal name', exact: true })).toHaveCount(0);
   await page.screenshot({
-    path: `artifacts/nutrition-dashboard-${testInfo.project.name}.png`,
+    path: `artifacts/qa/screenshots/nutrition-dashboard-${testInfo.project.name}.png`,
     fullPage: false,
   });
   await scan.click();

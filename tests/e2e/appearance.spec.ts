@@ -43,7 +43,7 @@ test('the dashboard muscle picker opens matching exercises and keeps the workout
   await biceps.scrollIntoViewIfNeeded();
   await expect.poll(() => page.locator('img[src*="muscle-guide"]').evaluateAll(images =>
     images.some(image => (image as HTMLImageElement).naturalWidth > 0))).toBe(true);
-  await page.screenshot({ path: `artifacts/arm-picker-${info.project.name}.png`, scale: 'css' });
+  await page.screenshot({ path: `artifacts/qa/screenshots/arm-picker-${info.project.name}.png`, scale: 'css' });
   await biceps.click();
   await expect(page.getByText('biceps exercises', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: /^Add / }).first().click();
@@ -69,7 +69,7 @@ test('the system theme and saved preferences keep profile, food and set inputs r
   const button = (name: string) => page.getByRole('button', { name, exact: true });
   const tab = (name: string) => page.getByRole('tab', { name, exact: true });
   const field = page.getByRole('textbox', { name: 'name', exact: true });
-  const capture = (name: string) => page.screenshot({ path: `artifacts/${name}-${info.project.name}.png`, scale: 'css' });
+  const capture = (name: string) => page.screenshot({ path: `artifacts/qa/screenshots/${name}-${info.project.name}.png`, scale: 'css' });
   await page.goto('/');
   await page.getByRole('button', { name: /Explore local demo/ }).click();
   await tab('Profile').click();

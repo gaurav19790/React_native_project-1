@@ -1,9 +1,10 @@
-import type { SavedWorkout } from '../lib/exercises';
-import type { TrainingLog } from '../lib/training-log';
-import type { WorkoutSession } from '../lib/workout-session';
-import type { SavedMeal } from '../lib/nutrition';
-import type { FormHistoryRecord } from '../lib/form-history';
-import { goalStrategy } from '../lib/fitness-goals';
+import type { WeeklyFocus } from '../features/workouts/weekly-focus';
+import type { SavedWorkout } from '../features/workouts/exercises';
+import type { TrainingLog } from '../features/workouts/training-log';
+import type { WorkoutSession } from '../features/workouts/workout-session';
+import type { SavedMeal } from '../features/nutrition/nutrition';
+import type { FormHistoryRecord } from '../features/form-tracking/form-history';
+import { goalStrategy } from '../features/profile/fitness-goals';
 
 export type FitnessGoal = 'cutting' | 'bulking' | 'lean_muscle' | 'normal';
 export type DietPreference = 'vegetarian' | 'omnivore';
@@ -84,6 +85,7 @@ export type AppState = {
   workoutSessions: WorkoutSession[];
   savedWorkouts: SavedWorkout[];
   activeWorkoutId: string | null;
+  weeklyFocus?: WeeklyFocus;
   coachSummary?: { text: string; profileKey: string; createdAt: string };
   profile: UserProfile;
   completedExercises: string[];
@@ -102,6 +104,7 @@ export const INITIAL_STATE: AppState = {
   workoutSessions: [],
   savedWorkouts: [],
   activeWorkoutId: null,
+  weeklyFocus: {},
   profile: DEFAULT_PROFILE,
   completedExercises: [],
   completedWorkoutDays: [],

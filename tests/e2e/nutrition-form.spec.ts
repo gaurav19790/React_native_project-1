@@ -33,9 +33,14 @@ test('food diary scales portions, edits once, separates days and persists', asyn
   await page.getByRole('textbox', { name: 'Meal name', exact: true }).fill('Home lunch');
   await page.getByRole('textbox', { name: 'Meal calories', exact: true }).fill('225');
   await page.getByRole('textbox', { name: 'Number of portions', exact: true }).fill('2');
-  await page.getByRole('textbox', { name: 'Meal protein', exact: true }).fill('12');
+  await page.getByRole('textbox', { name: 'Meal protein', exact: true }).fill('12,5');
+  await page.getByRole('textbox', { name: 'Meal carbs', exact: true }).fill('30,5');
+  await page.getByRole('textbox', { name: 'Meal fat', exact: true }).fill('6,5');
   await page.getByRole('button', { name: 'Log meal', exact: true }).click();
   await expect(page.getByLabel('450 calories logged')).toBeVisible();
+  for (const total of ['25g', '61g', '13g']) {
+    await expect(page.getByText(total, { exact: true })).toBeVisible();
+  }
   await page.getByRole('button', { name: 'Edit Home lunch', exact: true }).click();
   await expect(page.getByRole('textbox', { name: 'Meal calories', exact: true })).toHaveValue(
     '225',
@@ -55,7 +60,7 @@ test('food diary scales portions, edits once, separates days and persists', asyn
   await expect(page.getByLabel('665 calories logged')).toBeVisible();
   await page.getByText('Your nutrition', { exact: true }).scrollIntoViewIfNeeded();
   await page.screenshot({
-    path: `artifacts/calorie-diary-${testInfo.project.name}.png`,
+    path: `artifacts/qa/screenshots/calorie-diary-${testInfo.project.name}.png`,
     scale: 'css',
     fullPage: true,
   });
@@ -63,6 +68,52 @@ test('food diary scales portions, edits once, separates days and persists', asyn
   await page.getByRole('button', { name: 'Explore local demo' }).click();
   await page.getByRole('tab', { name: 'Food' }).click();
   await expect(page.getByLabel('665 calories logged')).toBeVisible();
+});
+
+test('failed edits cannot overwrite a meal after cancel and failed removals stay recoverable', async ({ page }) => {
+  await page.getByRole('tab', { name: 'Food' }).click();
+  const fillMeal = async (name: string, calories: string) => {
+    await page.getByRole('textbox', { name: 'Meal name', exact: true }).fill(name);
+    await page.getByRole('textbox', { name: 'Meal calories', exact: true }).fill(calories);
+    await page.getByRole('button', { name: 'Log meal', exact: true }).click();
+  };
+  const failNextWrite = () => page.evaluate(() => {
+    const original = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key, value) {
+      if (key === 'fitform:mvp-state:v1') {
+        Storage.prototype.setItem = original;
+        throw new Error('Simulated device storage failure');
+      }
+      return original.call(this, key, value);
+    };
+  });
+  await page.getByRole('button', { name: 'Quick log', exact: true }).click();
+  await fillMeal('Breakfast oats', '150');
+  await page.getByRole('button', { name: 'Edit Breakfast oats', exact: true }).click();
+  await page.getByRole('textbox', { name: 'Meal calories', exact: true }).fill('300');
+  await failNextWrite();
+  await page.getByRole('button', { name: 'Save meal changes', exact: true }).click();
+  await expect(page.getByText(/Meal was not saved to device storage/)).toBeVisible();
+  await page.getByRole('button', { name: 'Cancel edit', exact: true }).click();
+  await fillMeal('Berries', '50');
+  await expect(page.getByLabel('200 calories logged', { exact: true })).toBeVisible();
+
+  const remove = page.getByRole('button', { name: 'Remove Berries', exact: true });
+  await failNextWrite();
+  await remove.click();
+  await expect(page.getByText(/Meal could not be removed/)).toBeVisible();
+  await expect(remove).toBeVisible();
+  await expect(page.getByLabel('200 calories logged', { exact: true })).toBeVisible();
+  await remove.click();
+  await expect(page.getByLabel('150 calories logged', { exact: true })).toBeVisible();
+  await expect.poll(() => page.evaluate(() =>
+    JSON.parse(localStorage.getItem('fitform:mvp-state:v1')!).meals.length,
+  )).toBe(1);
+  await page.reload();
+  await page.getByRole('button', { name: 'Explore local demo' }).click();
+  await page.getByRole('tab', { name: 'Food' }).click();
+  await expect(page.getByLabel('150 calories logged', { exact: true })).toBeVisible();
+  await expect(remove).toHaveCount(0);
 });
 
 test('photo selection is local and disabled AI makes no remote request', async ({ page }) => {
@@ -114,7 +165,7 @@ test('form guide explains corrections and never fabricates a live score on web',
   await expect(page.getByText('Stop the set if you have pain', { exact: true })).toBeVisible();
   await page.getByText('Understand your form.', { exact: true }).scrollIntoViewIfNeeded();
   await page.screenshot({
-    path: `artifacts/form-guide-${testInfo.project.name}.png`,
+    path: `artifacts/qa/screenshots/form-guide-${testInfo.project.name}.png`,
     scale: 'css',
     fullPage: true,
   });

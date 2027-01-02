@@ -13,6 +13,29 @@ service cloud.firestore {
         request.auth.token.email_verified == true;
     }
     function accountPath(uid) { return /databases/$(database)/documents/accounts/$(uid); }
+    function sessionPath(uid) { return /databases/$(database)/documents/deviceSessions/$(uid); }
+    function activeDevice(uid) {
+      // Legacy clients are allowed until an upgraded client claims this account.
+      // auth_time is signed by Firebase and survives ID-token refreshes.
+      return isOwner(uid) && (!exists(sessionPath(uid)) ||
+        request.auth.token.auth_time >= get(sessionPath(uid)).data.authTime);
+    }
+    function validSession(data) {
+      return data.keys().hasAll(['authTime', 'installationId', 'updatedAt']) &&
+        data.keys().hasOnly(['authTime', 'installationId', 'updatedAt']) &&
+        data.authTime is int && data.authTime > 0 && data.authTime == request.auth.token.auth_time &&
+        data.installationId is string && data.installationId.size() >= 16 && data.installationId.size() <= 128 &&
+        data.updatedAt == request.time;
+    }
+    match /deviceSessions/{uid} {
+      allow get: if isOwner(uid);
+      allow list, delete: if false;
+      allow create: if isOwner(uid) && validSession(request.resource.data) &&
+        (!exists(accountPath(uid)) || activeAccount(uid));
+      allow update: if isOwner(uid) && validSession(request.resource.data) &&
+        request.resource.data.authTime > resource.data.authTime &&
+        (!exists(accountPath(uid)) || activeAccount(uid));
+    }
     function activeAccount(uid) {
       return exists(accountPath(uid)) && get(accountPath(uid)).data.status == 'active';
     }
@@ -36,23 +59,23 @@ service cloud.firestore {
         data.payload.matches('^[{].*[}]$');
     }
     match /accounts/{uid} {
-      allow read: if isOwner(uid);
-      allow create: if isOwner(uid) && validAccount(request.resource.data, uid) &&
+      allow read: if activeDevice(uid);
+      allow create: if activeDevice(uid) && validAccount(request.resource.data, uid) &&
         request.resource.data.status == 'active' && request.resource.data.createdAt == request.time;
-      allow update: if isOwner(uid) && validAccount(request.resource.data, uid) &&
+      allow update: if activeDevice(uid) && validAccount(request.resource.data, uid) &&
         request.resource.data.ownerUid == resource.data.ownerUid &&
         request.resource.data.createdAt == resource.data.createdAt &&
         resource.data.status == 'active' && request.resource.data.status == 'deleting' &&
         request.resource.data.deletionAt == request.time;
       allow delete: if false;
       match /fitness/current {
-        allow read: if isOwner(uid) && activeAccount(uid);
-        allow create: if isOwner(uid) && activeAfter(uid) && validFitness(request.resource.data, uid) &&
+        allow read: if activeDevice(uid) && activeAccount(uid);
+        allow create: if activeDevice(uid) && activeAfter(uid) && validFitness(request.resource.data, uid) &&
           request.resource.data.revision == 1;
-        allow update: if isOwner(uid) && activeAfter(uid) && validFitness(request.resource.data, uid) &&
+        allow update: if activeDevice(uid) && activeAfter(uid) && validFitness(request.resource.data, uid) &&
           request.resource.data.ownerUid == resource.data.ownerUid &&
           request.resource.data.revision == resource.data.revision + 1;
-        allow delete: if isOwner(uid) && exists(accountPath(uid));
+        allow delete: if activeDevice(uid) && exists(accountPath(uid));
       }
     }
     match /{document=**} { allow read, write: if false; }

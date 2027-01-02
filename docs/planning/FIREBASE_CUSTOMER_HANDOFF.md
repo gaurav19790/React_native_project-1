@@ -10,7 +10,7 @@ Updated 12 December 2026. Android release remains blocked pending real-device an
 - Customer auth, verified-email gate, private sync, export, reauthentication and deletion implemented behind `EXPO_PUBLIC_ACCOUNT_BACKEND=firebase`.
 - Three customer security-rule emulator suites passed. Staging rules deployed; no production customer access opened.
 - Final 12 December checks: TypeScript, lint and 59 tests passed. Fresh staging web export passed all 20 browser checks with mocked auth requests.
-- Minified Android customer-preview build `f28f0bd6-067a-4b8c-90e9-9dc5738b4a80` succeeded within the included free EAS allowance. Download: `artifacts/GymCoach-Firebase-Customer-Test.apk`. Signature/package/API36, ZIP alignment and 74 64-bit ELF libraries passed. Physical Samsung cold-start reached the account screen without startup exceptions; no Metro connection is needed. Real Google login and customer journeys still need owner testing. Source also corrects low-contrast status-bar icons for the next candidate.
+- Minified Android customer-preview build `f28f0bd6-067a-4b8c-90e9-9dc5738b4a80` succeeded within the included free EAS allowance. Download: `artifacts/history/builds/GymCoach-Firebase-Customer-Test.apk`. Signature/package/API36, ZIP alignment and 74 64-bit ELF libraries passed. Physical Samsung cold-start reached the account screen without startup exceptions; no Metro connection is needed. Real Google login and customer journeys still need owner testing. Source also corrects low-contrast status-bar icons for the next candidate.
 - `firebase-customer-preview` builds the separate `com.gaurav19790.gymcoach.foundation` test package. Google test ads only; production RevenueCat purchases disabled.
 
 ## Test order
